@@ -1,13 +1,15 @@
-# Data Science Cheatsheet
+# 📚 Data Science Cheatsheet
 
-An interactive, comprehensive guide to Data Science, Machine Learning, Deep Learning, Computer Vision, LLMs, and more.
+An interactive, comprehensive guide to Data Science fundamentals and advanced topics. Perfect for students, practitioners, and anyone looking to understand ML/DL concepts through clear explanations, mathematical foundations, and visual examples.
 
-## 🎯 Features
+## ✨ Features
 
-- **Interactive Visualizations**: Understand algorithms through visual examples
-- **Comprehensive Coverage**: From basic ML to advanced topics like 3D CV and LLMs
+- **Interactive Visualizations**: Understand algorithms through visual examples with Plotly.js
+- **60+ Topics**: Comprehensive coverage from basic ML to advanced topics like 3D CV and LLMs
 - **Mathematical Foundations**: LaTeX-formatted formulas with clear explanations
 - **Practical Examples**: Step-by-step calculations and real-world applications
+- **Responsive Design**: Intuitive sidebar navigation for easy browsing
+- **No Dependencies**: Just open `index.html` and start learning!
 
 ## 📚 Topics Covered
 
@@ -65,7 +67,7 @@ Simply open `index.html` in your browser to start exploring!
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/ds-cheatsheet.git
+git clone https://github.com/alexkhrystoforov/ds-cheatsheet.git
 
 # Open in browser
 open index.html
@@ -73,7 +75,9 @@ open index.html
 
 ## 🌐 Live Demo
 
-Visit the live site: [Your GitHub Pages URL]
+**Visit the live site: [https://alexkhrystoforov.github.io/ds-cheatsheet/](https://alexkhrystoforov.github.io/ds-cheatsheet/)**
+
+> Perfect for: Interview prep, quick reference, learning fundamentals, or teaching others!
 
 ## 🛠️ Technologies Used
 
@@ -116,6 +120,10 @@ Contributions are welcome! Feel free to:
 
 MIT License - feel free to use this for learning and teaching!
 
+## 🏷️ Topics & Tags
+
+`data-science` `machine-learning` `deep-learning` `computer-vision` `statistics` `probability` `llm` `transformers` `cheatsheet` `interactive` `visualization` `linear-algebra` `mathematics` `educational`
+
 ## 👤 Author
 
 Created as a comprehensive learning resource for data science practitioners and students.
@@ -123,3 +131,5 @@ Created as a comprehensive learning resource for data science practitioners and 
 ---
 
 **Note**: This is a living document that will continue to grow with new topics and improvements!
+
+⭐ **If you find this helpful, please give it a star!**
