@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Naive Bayes - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Naive Bayes Classifier</h2>
+            <p>Simple, fast, and surprisingly effective probabilistic classifier based on Bayes' Theorem</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Click on the plot to add data points (left-click for Class 0, right-click for Class 1). Watch how the Naive Bayes decision boundary updates in real-time!
+            </div>
+
+            <div class="controls">
+                <button class="btn" onclick="generateData()">Generate Sample Data</button>
+                <button class="btn btn-secondary" onclick="clearData()">Clear Data</button>
+                <button class="btn" onclick="trainClassifier()">Train Classifier</button>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <div id="plot-nb"></div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Classification Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card" style="border-left: 4px solid #4a90e2;">
+                    <div class="stat-label">Class 0 Samples</div>
+                    <div class="stat-value" id="stat-class0">0</div>
+                    <div style="font-size: 12px; color: #666;">blue points</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid #e74c3c;">
+                    <div class="stat-label">Class 1 Samples</div>
+                    <div class="stat-value" id="stat-class1">0</div>
+                    <div style="font-size: 12px; color: #666;">red points</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid #f39c12;">
+                    <div class="stat-label">Accuracy</div>
+                    <div class="stat-value" id="stat-accuracy">-</div>
+                    <div style="font-size: 12px; color: #666;">on training data</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid #9b59b6;">
+                    <div class="stat-label">Prior P(C₀)</div>
+                    <div class="stat-value" id="stat-prior">-</div>
+                    <div style="font-size: 12px; color: #666;">class proportion</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Naive Bayes is a probabilistic classifier based on Bayes' Theorem with the <strong>"naive" assumption</strong> that features are conditionally independent given the class. Despite this unrealistic assumption, it works surprisingly well in practice! It's fast, simple, works well with high-dimensional data, and requires relatively little training data.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training data: \(\{(\mathbf{x}_1, y_1), (\mathbf{x}_2, y_2), ..., (\mathbf{x}_n, y_n)\}\)<br>
+                    • Features: \(\mathbf{x} = (x_1, x_2, ..., x_d)\)<br>
+                    • Class labels: \(y \in \{C_1, C_2, ..., C_k\}\)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Predicted class: \(\hat{y} = \arg\max_{C_k} P(C_k | \mathbf{x})\)<br>
+                    • Class probabilities for each class<br>
+                    • Learned parameters: priors and likelihoods
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+
+            <div class="formula-box">
+                <div class="label">Bayes' Theorem</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$P(C_k | \mathbf{x}) = \frac{P(\mathbf{x} | C_k) \cdot P(C_k)}{P(\mathbf{x})}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(P(C_k | \mathbf{x})\) - <strong>Posterior</strong>: probability of class \(C_k\) given features \(\mathbf{x}\)<br>
+                    • \(P(\mathbf{x} | C_k)\) - <strong>Likelihood</strong>: probability of observing \(\mathbf{x}\) given class \(C_k\)<br>
+                    • \(P(C_k)\) - <strong>Prior</strong>: probability of class \(C_k\) (before seeing data)<br>
+                    • \(P(\mathbf{x})\) - <strong>Evidence</strong>: probability of observing \(\mathbf{x}\) (marginal probability)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Naive Independence Assumption</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$P(\mathbf{x} | C_k) = P(x_1, x_2, ..., x_d | C_k) = \prod_{i=1}^{d} P(x_i | C_k)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>The "Naive" Assumption:</strong><br>
+                    Features \(x_1, x_2, ..., x_d\) are conditionally independent given the class<br>
+                    This means: knowing the value of one feature doesn't affect the probability of another, given the class<br>
+                    <strong>Why "naive"?</strong> This assumption is often violated in real data (e.g., height and weight are correlated), but the classifier still works well!
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Classification Rule</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\hat{y} = \arg\max_{C_k} P(C_k) \prod_{i=1}^{d} P(x_i | C_k)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Simplified:</strong><br>
+                    We can ignore \(P(\mathbf{x})\) since it's the same for all classes<br>
+                    Choose class with highest: Prior × Product of Likelihoods<br><br>
+                    <strong>In practice (log-space to avoid underflow):</strong><br>
+                    $$\hat{y} = \arg\max_{C_k} \left[\log P(C_k) + \sum_{i=1}^{d} \log P(x_i | C_k)\right]$$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Prior Probability</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$P(C_k) = \frac{n_{C_k}}{n}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(n_{C_k}\) - number of training samples in class \(C_k\)<br>
+                    • \(n\) - total number of training samples<br>
+                    Simply the proportion of each class in training data
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Likelihood for Gaussian Naive Bayes</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$P(x_i | C_k) = \frac{1}{\sqrt{2\pi\sigma_{ik}^2}} \exp\left(-\frac{(x_i - \mu_{ik})^2}{2\sigma_{ik}^2}\right)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>For continuous features (Gaussian/Normal distribution):</strong><br>
+                    • \(\mu_{ik}\) - mean of feature \(i\) for class \(C_k\)<br>
+                    • \(\sigma_{ik}^2\) - variance of feature \(i\) for class \(C_k\)<br>
+                    Each feature in each class follows a normal distribution
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Likelihood for Multinomial Naive Bayes</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$P(x_i | C_k) = \frac{N_{ik} + \alpha}{N_k + \alpha d}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>For discrete/count features (text classification):</strong><br>
+                    • \(N_{ik}\) - count of feature \(i\) in class \(C_k\)<br>
+                    • \(N_k\) - total count of all features in class \(C_k\)<br>
+                    • \(\alpha\) - smoothing parameter (Laplace smoothing, typically 1)<br>
+                    • \(d\) - number of features<br>
+                    Smoothing prevents zero probabilities for unseen features
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Variants of Naive Bayes</h3>
+
+            <div class="formula-box" style="background: #e3f2fd; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Gaussian Naive Bayes</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Continuous features (real-valued data)<br>
+                    <strong>Assumption:</strong> Features follow normal/Gaussian distribution<br>
+                    <strong>Parameters:</strong> Mean μ and variance σ² for each feature per class<br>
+                    <strong>Example:</strong> Height, weight, temperature measurements
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff8e1; border-left-color: #f39c12;">
+                <div class="label" style="color: #f39c12;">Multinomial Naive Bayes</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Discrete count features (word counts, frequencies)<br>
+                    <strong>Assumption:</strong> Features represent counts or frequencies<br>
+                    <strong>Parameters:</strong> Probability of each feature value per class<br>
+                    <strong>Example:</strong> Text classification, document categorization, spam filtering
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">Bernoulli Naive Bayes</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Binary features (presence/absence)<br>
+                    <strong>Assumption:</strong> Features are binary (0 or 1)<br>
+                    <strong>Parameters:</strong> Probability of feature being 1 for each class<br>
+                    <strong>Example:</strong> Document classification with word presence/absence
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>Why "Naive"?</strong> The assumption that features are independent is naive because in real data, features are often correlated. For example, in text, words like "king" and "queen" often appear together. Despite this, Naive Bayes works well!<br><br>
+
+                <strong>Why It Works Despite Being Naive:</strong><br>
+                • Classification only needs correct ranking of probabilities, not exact values<br>
+                • Even if probabilities are wrong, the highest one is often correct<br>
+                • Works well when the independence assumption is approximately true<br>
+                • Performs well with small training datasets<br><br>
+
+                <strong>Advantages:</strong><br>
+                • Fast training and prediction (just counting and multiplying)<br>
+                • Works well with high-dimensional data<br>
+                • Requires little training data<br>
+                • Handles missing values naturally<br>
+                • Provides probability estimates<br>
+                • No hyperparameters to tune (except smoothing)<br><br>
+
+                <strong>Disadvantages:</strong><br>
+                • Independence assumption rarely holds<br>
+                • Cannot learn feature interactions<br>
+                • Probability estimates may be poor (but classification often still good)<br>
+                • Gaussian assumption may not fit data<br>
+                • Sensitive to irrelevant features<br><br>
+
+                <strong>When to Use:</strong><br>
+                • Text classification (spam detection, sentiment analysis)<br>
+                • Document categorization<br>
+                • Real-time prediction (very fast)<br>
+                • Small training datasets<br>
+                • Baseline model for comparison<br><br>
+
+                <strong>Laplace Smoothing:</strong> Adding α (usually 1) to counts prevents zero probabilities for unseen features. Without smoothing, one unseen word can make P(document|class) = 0!
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Example: Spam Classification</h3>
+
+            <div class="formula-box" style="background: #fff3e0; border-left-color: #ff9800;">
+                <div class="label" style="color: #ff9800;">Problem Setup</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Task:</strong> Classify email as spam or not spam<br>
+                    <strong>Features:</strong> Word counts in email (e.g., "free", "money", "click")<br>
+                    <strong>Classes:</strong> C₁ = Spam, C₂ = Not Spam<br><br>
+
+                    <strong>Training Data:</strong><br>
+                    • 100 emails: 40 spam, 60 not spam<br>
+                    • Count word frequencies in each class<br><br>
+
+                    <strong>Priors:</strong><br>
+                    • P(Spam) = 40/100 = 0.4<br>
+                    • P(Not Spam) = 60/100 = 0.6<br><br>
+
+                    <strong>New Email:</strong> "Win free money now!"<br>
+                    <strong>Features:</strong> contains "free", "money"<br><br>
+
+                    <strong>Classification:</strong><br>
+                    P(Spam | email) ∝ P(Spam) × P("free"|Spam) × P("money"|Spam)<br>
+                    P(Not Spam | email) ∝ P(Not Spam) × P("free"|Not Spam) × P("money"|Not Spam)<br><br>
+
+                    Compare values → Classify as class with higher probability!
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Complexity Analysis</h3>
+            <div class="info-text">
+                <strong>Training Time:</strong> O(nd) where n = samples, d = features<br>
+                • Just need to calculate means/variances or count frequencies<br>
+                • Very fast compared to most classifiers<br><br>
+
+                <strong>Prediction Time:</strong> O(kd) where k = classes, d = features<br>
+                • Multiply d probabilities for each of k classes<br>
+                • Extremely fast real-time prediction<br><br>
+
+                <strong>Space:</strong> O(kd)<br>
+                • Store mean and variance (or counts) for each feature per class
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/ml/naive-bayes.js"></script>
+</body>
+</html>

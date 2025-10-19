@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Quantization - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Model Quantization</h2>
+            <p>Reduce model size and improve inference speed through precision reduction</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Quantization Impact</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> See how different quantization levels affect model size, speed, and accuracy.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="compareQuantization()">Compare Quantization Methods</button>
+            </div>
+            <div id="quantization-comparison"></div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">FP32 Size</div>
+                    <div class="stat-value" id="stat-fp32-size">100 MB</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">INT8 Size</div>
+                    <div class="stat-value" id="stat-int8-size">25 MB</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Size Reduction</div>
+                    <div class="stat-value" id="stat-reduction">4x</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Precision Formats</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the slider to see how different precisions represent the same number.
+            </div>
+            <div class="controls">
+                <div style="margin-top: 10px;">
+                    <label>Value: <span id="precision-value">3.14159</span></label>
+                    <input type="range" min="-10" max="10" value="3.14159" step="0.01"
+                           oninput="updatePrecision(this.value)" style="width: 300px;">
+                </div>
+            </div>
+            <div id="precision-plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>What is Quantization?</h3>
+            <p>Quantization reduces the numerical precision of model weights and activations, trading accuracy for efficiency.</p>
+
+            <div class="formula-box">
+                <strong>Quantization Formula:</strong>
+                $$x_q = \text{round}\left(\frac{x - z}{s}\right)$$
+                $$x_{\text{dequant}} = x_q \cdot s + z$$
+            </div>
+
+            <p><strong>Where:</strong></p>
+            <ul>
+                <li>$x$ - original floating-point value</li>
+                <li>$x_q$ - quantized integer value</li>
+                <li>$s$ - scale factor</li>
+                <li>$z$ - zero-point offset</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Precision Formats</h3>
+
+            <h4>1. FP32 (Float32) - Full Precision</h4>
+            <div class="formula-box">
+                $$\text{FP32: } 1 \text{ sign bit} + 8 \text{ exponent bits} + 23 \text{ mantissa bits} = 32 \text{ bits}$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $\pm 3.4 \times 10^{38}$</li>
+                <li><strong>Precision:</strong> ~7 decimal digits</li>
+                <li><strong>Size:</strong> 4 bytes per parameter</li>
+                <li><strong>Use case:</strong> Training, highest accuracy requirements</li>
+            </ul>
+
+            <h4>2. FP16 (Float16) - Half Precision</h4>
+            <div class="formula-box">
+                $$\text{FP16: } 1 \text{ sign bit} + 5 \text{ exponent bits} + 10 \text{ mantissa bits} = 16 \text{ bits}$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $\pm 6.5 \times 10^{4}$</li>
+                <li><strong>Precision:</strong> ~3 decimal digits</li>
+                <li><strong>Size:</strong> 2 bytes per parameter (50% reduction)</li>
+                <li><strong>Use case:</strong> Mixed precision training, faster inference</li>
+            </ul>
+
+            <h4>3. INT8 (8-bit Integer)</h4>
+            <div class="formula-box">
+                $$\text{INT8: } 8 \text{ bits (signed)} \rightarrow \text{range: } [-128, 127]$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> [-128, 127] or [0, 255] (unsigned)</li>
+                <li><strong>Size:</strong> 1 byte per parameter (75% reduction)</li>
+                <li><strong>Accuracy loss:</strong> ~1-2% typical</li>
+                <li><strong>Use case:</strong> Edge devices, mobile deployment</li>
+            </ul>
+
+            <h4>4. INT4 (4-bit Integer)</h4>
+            <div class="formula-box">
+                $$\text{INT4: } 4 \text{ bits (signed)} \rightarrow \text{range: } [-8, 7]$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> [-8, 7] or [0, 15] (unsigned)</li>
+                <li><strong>Size:</strong> 0.5 bytes per parameter (87.5% reduction)</li>
+                <li><strong>Accuracy loss:</strong> ~3-5% typical</li>
+                <li><strong>Use case:</strong> Extreme compression (LLMs like LLaMA, Mistral)</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Quantization Methods</h3>
+
+            <h4>1. Post-Training Quantization (PTQ)</h4>
+            <p>Quantize pre-trained model without retraining.</p>
+
+            <div class="formula-box">
+                <strong>Steps:</strong><br>
+                1. Train model in FP32<br>
+                2. Calibrate on small dataset to find optimal scale/zero-point<br>
+                3. Convert weights and activations to INT8<br>
+                4. Deploy quantized model
+            </div>
+
+            <ul>
+                <li><strong>Pros:</strong> Fast, no retraining needed, minimal code changes</li>
+                <li><strong>Cons:</strong> Higher accuracy loss (1-3%)</li>
+                <li><strong>Types:</strong>
+                    <ul>
+                        <li><strong>Dynamic quantization:</strong> Weights quantized, activations computed on-the-fly</li>
+                        <li><strong>Static quantization:</strong> Both weights and activations pre-quantized</li>
+                    </ul>
+                </li>
+            </ul>
+
+            <h4>2. Quantization-Aware Training (QAT)</h4>
+            <p>Simulate quantization during training to minimize accuracy loss.</p>
+
+            <div class="formula-box">
+                <strong>Fake Quantization:</strong>
+                $$\text{forward: } y = Q(Wx + b) \quad \text{(quantize then dequantize)}$$
+                $$\text{backward: } \text{gradients computed in FP32}$$
+            </div>
+
+            <ul>
+                <li><strong>Pros:</strong> Minimal accuracy loss (<1%), model adapts to quantization</li>
+                <li><strong>Cons:</strong> Requires retraining, more complex setup</li>
+                <li><strong>Use when:</strong> Accuracy is critical, have training resources</li>
+            </ul>
+
+            <h4>3. Mixed Precision</h4>
+            <p>Use different precisions for different layers.</p>
+
+            <ul>
+                <li><strong>Sensitive layers:</strong> Keep in FP16/FP32 (first/last layers, batch norm)</li>
+                <li><strong>Robust layers:</strong> Quantize to INT8 (middle conv/linear layers)</li>
+                <li><strong>Result:</strong> Better accuracy-performance tradeoff</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Symmetric vs Asymmetric Quantization</h3>
+
+            <h4>Symmetric Quantization</h4>
+            <div class="formula-box">
+                $$x_q = \text{round}\left(\frac{x}{s}\right), \quad z = 0$$
+                $$s = \frac{\max(|x_{\min}|, |x_{\max}|)}{127}$$
+            </div>
+            <ul>
+                <li><strong>Zero-point:</strong> Always 0</li>
+                <li><strong>Pros:</strong> Simpler, faster computation</li>
+                <li><strong>Cons:</strong> Wastes range if distribution is skewed</li>
+            </ul>
+
+            <h4>Asymmetric Quantization</h4>
+            <div class="formula-box">
+                $$x_q = \text{round}\left(\frac{x - z}{s}\right)$$
+                $$s = \frac{x_{\max} - x_{\min}}{255}, \quad z = -\text{round}\left(\frac{x_{\min}}{s}\right)$$
+            </div>
+            <ul>
+                <li><strong>Zero-point:</strong> Adjustable offset</li>
+                <li><strong>Pros:</strong> Better utilizes full range, higher accuracy</li>
+                <li><strong>Cons:</strong> More complex, slight computational overhead</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Practical Impact</h3>
+
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Precision</th>
+                        <th>Model Size</th>
+                        <th>Memory</th>
+                        <th>Speed</th>
+                        <th>Accuracy</th>
+                        <th>Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>FP32</strong></td>
+                        <td>100%</td>
+                        <td>100%</td>
+                        <td>1x</td>
+                        <td>Baseline</td>
+                        <td>Training, research</td>
+                    </tr>
+                    <tr>
+                        <td><strong>FP16</strong></td>
+                        <td>50%</td>
+                        <td>50%</td>
+                        <td>2-3x</td>
+                        <td>-0.1%</td>
+                        <td>Cloud inference, training</td>
+                    </tr>
+                    <tr>
+                        <td><strong>INT8</strong></td>
+                        <td>25%</td>
+                        <td>25%</td>
+                        <td>3-4x</td>
+                        <td>-1-2%</td>
+                        <td>Edge devices, mobile</td>
+                    </tr>
+                    <tr>
+                        <td><strong>INT4</strong></td>
+                        <td>12.5%</td>
+                        <td>12.5%</td>
+                        <td>4-5x</td>
+                        <td>-3-5%</td>
+                        <td>Extreme compression (LLMs)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p><strong>Example:</strong> 100M parameter model (ResNet-50)</p>
+            <ul>
+                <li><strong>FP32:</strong> 400 MB, 100 ms latency</li>
+                <li><strong>FP16:</strong> 200 MB, 50 ms latency, 99.9% accuracy</li>
+                <li><strong>INT8:</strong> 100 MB, 30 ms latency, 99% accuracy</li>
+                <li><strong>INT4:</strong> 50 MB, 25 ms latency, 96% accuracy</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Hardware Acceleration</h3>
+
+            <h4>1. TensorRT (NVIDIA)</h4>
+            <ul>
+                <li><strong>Target:</strong> NVIDIA GPUs</li>
+                <li><strong>Optimizations:</strong> Layer fusion, kernel auto-tuning, INT8 calibration</li>
+                <li><strong>Speedup:</strong> 3-10x over native PyTorch/TensorFlow</li>
+                <li><strong>Use case:</strong> Production inference on NVIDIA hardware</li>
+            </ul>
+
+            <h4>2. ONNX Runtime</h4>
+            <ul>
+                <li><strong>Target:</strong> Cross-platform (CPU, GPU, edge)</li>
+                <li><strong>Optimizations:</strong> Graph optimizations, quantization, operator fusion</li>
+                <li><strong>Framework:</strong> Supports PyTorch, TensorFlow, scikit-learn models</li>
+                <li><strong>Use case:</strong> Framework-agnostic deployment</li>
+            </ul>
+
+            <h4>3. Neural Compute Stick / TPU</h4>
+            <ul>
+                <li><strong>Target:</strong> Edge devices (Raspberry Pi, mobile)</li>
+                <li><strong>Precision:</strong> Typically INT8 or FP16</li>
+                <li><strong>Power:</strong> 1-5W power consumption</li>
+                <li><strong>Use case:</strong> On-device inference, IoT</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Quantization Workflow</h3>
+
+            <div class="formula-box">
+                <strong>Typical Pipeline:</strong><br>
+                1. Train model in FP32<br>
+                2. Evaluate baseline accuracy<br>
+                3. Apply post-training quantization (PTQ)<br>
+                4. If accuracy drop > 2%, use QAT<br>
+                5. Benchmark speed/size improvements<br>
+                6. Deploy to target hardware
+            </div>
+
+            <h4>Decision Tree:</h4>
+            <ul>
+                <li><strong>Accuracy drop < 1%?</strong> → Use PTQ (faster)</li>
+                <li><strong>Accuracy drop > 2%?</strong> → Use QAT (retraining)</li>
+                <li><strong>Extreme compression needed?</strong> → Try INT4 with QAT</li>
+                <li><strong>First/last layers sensitive?</strong> → Use mixed precision</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <ul>
+                <li><strong>Size reduction:</strong> FP32→INT8 = 4x smaller, FP32→INT4 = 8x smaller</li>
+                <li><strong>Speed improvement:</strong> INT8 typically 2-4x faster than FP32</li>
+                <li><strong>Accuracy tradeoff:</strong> INT8 loses 1-2%, INT4 loses 3-5%</li>
+                <li><strong>PTQ vs QAT:</strong> PTQ is fast but less accurate, QAT requires retraining</li>
+                <li><strong>Calibration dataset:</strong> Use 100-1000 representative samples</li>
+                <li><strong>Layer sensitivity:</strong> First/last layers most sensitive, middle layers robust</li>
+                <li><strong>Hardware support:</strong> Most modern hardware has INT8 acceleration</li>
+                <li><strong>LLMs:</strong> INT4 quantization enables running 7B models on consumer GPUs</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Common Pitfalls</h3>
+            <ul>
+                <li><strong>Calibration data mismatch:</strong> Use data similar to production distribution</li>
+                <li><strong>Batch norm layers:</strong> Fuse with previous conv layers before quantization</li>
+                <li><strong>Outliers:</strong> Can cause poor quantization range selection</li>
+                <li><strong>Per-channel vs per-tensor:</strong> Per-channel quantization more accurate</li>
+                <li><strong>Dynamic range:</strong> Clipping too aggressively loses information</li>
+            </ul>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/quantization.js"></script>
+</body>
+</html>

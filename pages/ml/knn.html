@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Nearest Neighbors - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>K-Nearest Neighbors (KNN)</h2>
+            <p>Instance-based classification algorithm. Add labeled points and see decision boundaries!</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Select a class, enable add point mode, and click on the plot. Adjust K to see how it affects decision boundaries!
+            </div>
+            <div class="controls">
+                <button class="btn" id="class-0-btn" onclick="selectClass(0)" style="background: #4a90e2;">Add Class 0 (Blue)</button>
+                <button class="btn" id="class-1-btn" onclick="selectClass(1)" style="background: #e74c3c;">Add Class 1 (Red)</button>
+                <button class="btn" id="add-point-btn" onclick="toggleAddPointMode()">Enable Add Point Mode</button>
+                <button class="btn btn-secondary" onclick="addRandomPoints()">Add Random Points</button>
+                <button class="btn btn-secondary" onclick="resetData()">Reset Data</button>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <div style="display: flex; align-items: center; gap: 15px; flex: 1;">
+                    <label style="font-weight: 500;">K (neighbors):</label>
+                    <input type="range" id="k-slider" min="1" max="15" value="3" 
+                           style="flex: 1; max-width: 200px;" oninput="updateK()">
+                    <span id="k-value" style="font-weight: 600; color: #ff6b35; min-width: 30px;">3</span>
+                </div>
+                <button class="btn" onclick="updatePlot()" style="background: #4caf50;">
+                    Update Decision Boundary
+                </button>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" id="show-neighbors-check" onchange="updatePlot()">
+                    <span>Show Nearest Neighbors</span>
+                </label>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">K Value</div>
+                    <div class="stat-value" id="stat-k">3</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Class 0 Points</div>
+                    <div class="stat-value" id="stat-class0">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Class 1 Points</div>
+                    <div class="stat-value" id="stat-class1">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Points</div>
+                    <div class="stat-value" id="stat-total">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    K-Nearest Neighbors (KNN) is a simple, instance-based learning algorithm that classifies new data points based on the majority class among its K nearest neighbors in the feature space. Unlike parametric models, KNN is a "lazy learner" - it stores all training data and makes predictions at query time by finding the K closest training examples using distance metrics (typically Euclidean distance). The algorithm is non-parametric and can capture complex decision boundaries.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training data: labeled points (x, y, class)<br>
+                    • <strong>K</strong> - number of nearest neighbors to consider<br>
+                    • <strong>Distance metric</strong> - typically Euclidean distance<br>
+                    • Query point to classify
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • <strong>Predicted class</strong> - majority vote among K neighbors<br>
+                    • <strong>Class probabilities</strong> - proportion of each class in K neighbors<br>
+                    • <strong>Decision boundary</strong> - visualization of prediction regions
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Steps</h3>
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Store:</strong> Store all training examples (no training phase)<br>
+                    <strong>2. Calculate:</strong> For a new point, compute distance to all training points<br>
+                    <strong>3. Select:</strong> Find the K nearest neighbors (smallest distances)<br>
+                    <strong>4. Vote:</strong> Take majority vote among K neighbors' classes<br>
+                    <strong>5. Predict:</strong> Assign the majority class to the new point
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Euclidean Distance (2D)</div>
+                <div style="font-size: 18px; margin: 10px 0;">d(p, q) = √[(x_p - x_q)² + (y_p - y_q)²]</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>p</strong> - query point with coordinates (x_p, y_p)<br>
+                    • <strong>q</strong> - training point with coordinates (x_q, y_q)<br>
+                    • <strong>d(p, q)</strong> - distance between points p and q<br>
+                    • Most common distance metric for KNN
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">General Minkowski Distance</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    d(p, q) = (Σ|x_p - x_q|^r)^(1/r)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>r = 1</strong> → Manhattan distance<br>
+                    • <strong>r = 2</strong> → Euclidean distance<br>
+                    • <strong>r = ∞</strong> → Chebyshev distance
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">KNN Classification Rule</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    ŷ = argmax_c Σ_{i∈N_K(x)} I(y_i = c)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>ŷ</strong> - predicted class for query point x<br>
+                    • <strong>N_K(x)</strong> - set of K nearest neighbors to x<br>
+                    • <strong>y_i</strong> - class label of neighbor i<br>
+                    • <strong>I(·)</strong> - indicator function (1 if true, 0 if false)<br>
+                    • <strong>argmax</strong> - class with most votes
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Class Probability Estimate</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    P(y = c | x) = (1/K) Σ_{i∈N_K(x)} I(y_i = c)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • Probability = proportion of neighbors belonging to class c<br>
+                    • For K=5, if 3 neighbors are class 1 → P(class 1) = 3/5 = 0.6<br>
+                    • Useful for confidence estimation
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Weighted KNN (Distance-Weighted)</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    ŷ = argmax_c Σ_{i∈N_K(x)} w_i · I(y_i = c)<br>
+                    where w_i = 1 / d(x, x_i)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>w_i</strong> - weight inversely proportional to distance<br>
+                    • Closer neighbors have more influence<br>
+                    • Helps when K is large or data is imbalanced
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>When to use:</strong> KNN works well for small-to-medium datasets with clear class separation, especially when decision boundaries are irregular or non-linear (image recognition, recommendation systems, anomaly detection).<br><br>
+                <strong>Advantages:</strong> No training phase, simple to understand and implement, naturally handles multi-class problems, non-parametric (no assumptions about data distribution), adapts well to new training data.<br><br>
+                <strong>Limitations:</strong> Slow prediction time (must calculate all distances), sensitive to irrelevant features and feature scaling, memory-intensive (stores all training data), struggles with high-dimensional data (curse of dimensionality), imbalanced classes can bias predictions.<br><br>
+                <strong>Choosing K:</strong> Small K (e.g., 1-3) captures local patterns but is sensitive to noise. Large K smooths decision boundaries but may ignore local structure. Use cross-validation to find optimal K. Odd K values help avoid ties in binary classification.<br><br>
+                <strong>Feature Scaling:</strong> CRITICAL for KNN! Features with large ranges dominate distance calculations. Always normalize or standardize features before using KNN.<br><br>
+                <strong>Decision Boundary:</strong> The visualization shows regions where points would be classified as each class. The boundary becomes smoother as K increases.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/knn.js"></script>
+</body>
+</html>

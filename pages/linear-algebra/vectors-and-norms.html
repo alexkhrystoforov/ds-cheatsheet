@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vectors & Norms - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Vectors & Norms</h2>
+            <p>Vector operations, distance metrics, and similarity measures in Linear Algebra</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Vector Calculator</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust vector components to see norms, dot product, and cosine similarity update in real-time. Visualize vectors in 2D space!
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">2D Vector Visualization</h4>
+                    <div id="vector-plot" style="width: 100%; height: 500px;"></div>
+                </div>
+                
+                <!-- Right Column: Controls and Calculations -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Vector A</h4>
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">A₁ (x-component): <span id="a1-val" style="color: #ff6b35;">3</span></label>
+                            <input type="range" id="a1" min="-5" max="5" step="0.5" value="3" style="width: 100%;" oninput="updateVectors()">
+                        </div>
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">A₂ (y-component): <span id="a2-val" style="color: #ff6b35;">4</span></label>
+                            <input type="range" id="a2" min="-5" max="5" step="0.5" value="4" style="width: 100%;" oninput="updateVectors()">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Vector B</h4>
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">B₁ (x-component): <span id="b1-val" style="color: #4a90e2;">2</span></label>
+                            <input type="range" id="b1" min="-5" max="5" step="0.5" value="2" style="width: 100%;" oninput="updateVectors()">
+                        </div>
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">B₂ (y-component): <span id="b2-val" style="color: #4a90e2;">1</span></label>
+                            <input type="range" id="b2" min="-5" max="5" step="0.5" value="1" style="width: 100%;" oninput="updateVectors()">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Calculations</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">||A|| (L2)</div>
+                                <div class="stat-value" id="norm-a-l2" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">||B|| (L2)</div>
+                                <div class="stat-value" id="norm-b-l2" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">||A|| (L1)</div>
+                                <div class="stat-value" id="norm-a-l1" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">||B|| (L1)</div>
+                                <div class="stat-value" id="norm-b-l1" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card" style="grid-column: 1 / -1;">
+                                <div class="stat-label">Dot Product (A·B)</div>
+                                <div class="stat-value" id="dot-product" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card" style="grid-column: 1 / -1;">
+                                <div class="stat-label">Cosine Similarity</div>
+                                <div class="stat-value" id="cosine-sim" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card" style="grid-column: 1 / -1;">
+                                <div class="stat-label">Angle (degrees)</div>
+                                <div class="stat-value" id="angle-deg" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Vector Basics</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is a Vector?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    A vector is an ordered list of numbers representing magnitude and direction in space. Fundamental building block of linear algebra and ML!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Vector Notation</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\mathbf{v} = \begin{bmatrix} v_1 \\ v_2 \\ \vdots \\ v_n \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Example in 2D:</strong> v = [3, 4]<br>
+                    <strong>Example in 3D:</strong> v = [1, 2, 3]<br><br>
+                    <strong>Components:</strong><br>
+                    • v₁ - first component (x-coordinate)<br>
+                    • v₂ - second component (y-coordinate)<br>
+                    • v₃ - third component (z-coordinate), etc.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Vector Operations</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Addition:</strong><br>
+                    $$\mathbf{a} + \mathbf{b} = \begin{bmatrix} a_1 + b_1 \\ a_2 + b_2 \\ \vdots \\ a_n + b_n \end{bmatrix}$$<br>
+                    
+                    <strong>Scalar Multiplication:</strong><br>
+                    $$c \cdot \mathbf{v} = \begin{bmatrix} c \cdot v_1 \\ c \cdot v_2 \\ \vdots \\ c \cdot v_n \end{bmatrix}$$<br>
+                    
+                    <strong>Properties:</strong><br>
+                    • Commutative: a + b = b + a<br>
+                    • Associative: (a + b) + c = a + (b + c)<br>
+                    • Distributive: c(a + b) = ca + cb
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Norms (Vector Length)</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is a Norm?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    A norm measures the "size" or "length" of a vector. Different norms emphasize different aspects of distance. Essential for ML (regularization, distance metrics).
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">L2 Norm (Euclidean Distance)</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$||\mathbf{v}||_2 = \sqrt{v_1^2 + v_2^2 + \cdots + v_n^2} = \sqrt{\sum_{i=1}^{n} v_i^2}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Most common norm!</strong> Straight-line distance from origin<br><br>
+                    <strong>Example:</strong> v = [3, 4]<br>
+                    ||v||₂ = √(3² + 4²) = √(9 + 16) = √25 = 5<br><br>
+                    <strong>Properties:</strong><br>
+                    • Also called Euclidean norm or magnitude<br>
+                    • Used in Ridge regression (L2 regularization)<br>
+                    • Sensitive to outliers (squares large values)<br>
+                    • Differentiable everywhere (good for optimization)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">L1 Norm (Manhattan Distance)</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$||\mathbf{v}||_1 = |v_1| + |v_2| + \cdots + |v_n| = \sum_{i=1}^{n} |v_i|$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Sum of absolute values!</strong> Distance traveling along axes (like city blocks)<br><br>
+                    <strong>Example:</strong> v = [3, 4]<br>
+                    ||v||₁ = |3| + |4| = 3 + 4 = 7<br><br>
+                    <strong>Properties:</strong><br>
+                    • Also called taxicab norm or L1 distance<br>
+                    • Used in Lasso regression (L1 regularization)<br>
+                    • Promotes sparsity (drives coefficients to exactly 0)<br>
+                    • More robust to outliers than L2<br>
+                    • Not differentiable at 0 (minor issue in optimization)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">L∞ Norm (Max Norm / Chebyshev Distance)</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$||\mathbf{v}||_\infty = \max(|v_1|, |v_2|, \ldots, |v_n|)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Maximum absolute component!</strong><br><br>
+                    <strong>Example:</strong> v = [3, 4, -5]<br>
+                    ||v||∞ = max(|3|, |4|, |-5|) = max(3, 4, 5) = 5<br><br>
+                    <strong>Properties:</strong><br>
+                    • Represents worst-case distance<br>
+                    • Used in game theory, optimization<br>
+                    • Computationally cheapest (just find max)<br>
+                    • Very robust to outliers (only cares about largest)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">General Lp Norm</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$||\mathbf{v}||_p = \left(\sum_{i=1}^{n} |v_i|^p\right)^{1/p}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Generalization of all norms!</strong><br>
+                    • p = 1: L1 norm<br>
+                    • p = 2: L2 norm<br>
+                    • p = ∞: L∞ norm<br>
+                    • p < 1: Not a true norm (doesn't satisfy triangle inequality)<br><br>
+                    As p increases, norm approaches L∞
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Dot Product (Inner Product)</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is Dot Product?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Dot product measures how much two vectors point in the same direction. Returns a scalar (number), not a vector!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Dot Product Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\mathbf{a} \cdot \mathbf{b} = a_1b_1 + a_2b_2 + \cdots + a_nb_n = \sum_{i=1}^{n} a_i b_i$$
+                </div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\mathbf{a} \cdot \mathbf{b} = ||\mathbf{a}|| \cdot ||\mathbf{b}|| \cdot \cos(\theta)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Example:</strong> a = [3, 4], b = [2, 1]<br>
+                    a·b = (3)(2) + (4)(1) = 6 + 4 = 10<br><br>
+                    
+                    <strong>Geometric interpretation:</strong><br>
+                    • θ = angle between vectors<br>
+                    • Measures projection of one vector onto another<br><br>
+                    
+                    <strong>Properties:</strong><br>
+                    • Commutative: a·b = b·a<br>
+                    • Distributive: a·(b + c) = a·b + a·c<br>
+                    • a·a = ||a||²
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Dot Product Interpretation</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Positive (> 0):</strong> Vectors point in similar direction (angle < 90°)<br>
+                    <strong>Zero (= 0):</strong> Vectors are orthogonal/perpendicular (angle = 90°)<br>
+                    <strong>Negative (< 0):</strong> Vectors point in opposite directions (angle > 90°)<br><br>
+                    
+                    <strong>Applications:</strong><br>
+                    • Finding angle between vectors<br>
+                    • Checking orthogonality<br>
+                    • Matrix multiplication<br>
+                    • Neural network forward pass<br>
+                    • Calculating work done (physics)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Cosine Similarity</h3>
+            
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">What is Cosine Similarity?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Measures angle between vectors, ignoring magnitude. Range: [-1, 1]. Widely used in NLP, recommendation systems, and ML!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Cosine Similarity Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\cos(\theta) = \frac{\mathbf{a} \cdot \mathbf{b}}{||\mathbf{a}|| \cdot ||\mathbf{b}||} = \frac{\sum_{i=1}^{n} a_i b_i}{\sqrt{\sum_{i=1}^{n} a_i^2} \cdot \sqrt{\sum_{i=1}^{n} b_i^2}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Example:</strong> a = [3, 4], b = [6, 8]<br>
+                    a·b = 18 + 32 = 50<br>
+                    ||a|| = 5, ||b|| = 10<br>
+                    cos(θ) = 50 / (5 × 10) = 50/50 = 1.0<br>
+                    (Perfectly aligned! b = 2a)<br><br>
+                    
+                    <strong>Range and Interpretation:</strong><br>
+                    • <strong>+1:</strong> Same direction (angle = 0°)<br>
+                    • <strong>0:</strong> Orthogonal/perpendicular (angle = 90°)<br>
+                    • <strong>-1:</strong> Opposite direction (angle = 180°)<br><br>
+                    
+                    <strong>Key advantage:</strong> Scale-invariant! [1,2] and [100,200] have cosine = 1
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Applications of Cosine Similarity</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Text Similarity (NLP):</strong><br>
+                    Compare document vectors (TF-IDF, word embeddings)<br>
+                    Measures semantic similarity regardless of document length<br><br>
+                    
+                    <strong>2. Recommendation Systems:</strong><br>
+                    Find similar users or items based on preferences<br>
+                    User A rated [5,3,0,4], User B rated [4,2,0,5] → similar taste!<br><br>
+                    
+                    <strong>3. Image Similarity:</strong><br>
+                    Compare feature vectors from CNN embeddings<br><br>
+                    
+                    <strong>4. Anomaly Detection:</strong><br>
+                    Find vectors that don't align with typical patterns<br><br>
+                    
+                    <strong>Why use cosine over Euclidean?</strong><br>
+                    • Robust to magnitude differences<br>
+                    • Better for high-dimensional sparse data<br>
+                    • Focuses on direction/orientation, not scale
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Norm Comparison</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">L1 Norm</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Sum of absolutes</strong><br><br>
+                        ✅ Promotes sparsity<br>
+                        ✅ Robust to outliers<br>
+                        ✅ Used in Lasso<br>
+                        ❌ Not differentiable at 0<br><br>
+                        <strong>Use when:</strong> Want sparse solutions, feature selection
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">L2 Norm</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Euclidean distance</strong><br><br>
+                        ✅ Smooth & differentiable<br>
+                        ✅ Unique solution<br>
+                        ✅ Used in Ridge<br>
+                        ❌ Sensitive to outliers<br><br>
+                        <strong>Use when:</strong> Standard distance, optimization, general ML
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">L∞ Norm</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Maximum component</strong><br><br>
+                        ✅ Very robust<br>
+                        ✅ Fast to compute<br>
+                        ✅ Worst-case measure<br>
+                        ❌ Ignores other dimensions<br><br>
+                        <strong>Use when:</strong> Minimax problems, game theory
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>L1 vs L2 regularization:</strong><br>
+                L1 (Lasso) creates sparse solutions (exactly 0 coefficients). L2 (Ridge) shrinks all coefficients but rarely to exactly 0. Choose based on whether you want feature selection (L1) or just regularization (L2).<br><br>
+                
+                <strong>Cosine vs Euclidean:</strong><br>
+                Cosine ignores magnitude, only cares about direction. [1,2] and [100,200] are identical in cosine (=1.0) but very different in Euclidean distance. Use cosine when scale doesn't matter (text, recommendations).<br><br>
+                
+                <strong>Dot product = 0:</strong><br>
+                Orthogonal vectors! Perpendicular, no correlation. In ML, orthogonal features provide independent information. Gram-Schmidt creates orthogonal basis.<br><br>
+                
+                <strong>Unit vectors:</strong><br>
+                Normalize by dividing by L2 norm: v̂ = v / ||v||₂. Result has ||v̂||₂ = 1. Useful for comparing directions without magnitude bias.<br><br>
+                
+                <strong>Triangle inequality:</strong><br>
+                ||a + b|| ≤ ||a|| + ||b||. True for L1, L2, L∞. Fundamental property of norms.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/linear-algebra/vectors-and-norms.js"></script>
+</body>
+</html>

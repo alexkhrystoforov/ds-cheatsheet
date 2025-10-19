@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Decision Tree - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Decision Tree</h2>
+            <p>Tree-based classification algorithm with visual splits and decision boundaries!</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Add labeled points, adjust max depth to see how the tree grows. Watch how deeper trees create more complex boundaries (overfitting)!
+            </div>
+            <div class="controls">
+                <button class="btn" id="class-0-btn" onclick="selectClass(0)" style="background: #4a90e2;">Add Class 0 (Blue)</button>
+                <button class="btn" id="class-1-btn" onclick="selectClass(1)" style="background: #e74c3c;">Add Class 1 (Red)</button>
+                <button class="btn" id="add-point-btn" onclick="toggleAddPointMode()">Enable Add Point Mode</button>
+                <button class="btn btn-secondary" onclick="addRandomPoints()">Add Random Points</button>
+                <button class="btn btn-secondary" onclick="resetData()">Reset Data</button>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <div style="display: flex; align-items: center; gap: 15px; flex: 1;">
+                    <label style="font-weight: 500;">Max Depth:</label>
+                    <input type="range" id="depth-slider" min="1" max="10" value="3" 
+                           style="flex: 1; max-width: 200px;" oninput="updateDepth()">
+                    <span id="depth-value" style="font-weight: 600; color: #ff6b35; min-width: 30px;">3</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="font-weight: 500;">Split Criterion:</label>
+                    <select id="criterion-select" onchange="resetTree()" 
+                            style="padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px;">
+                        <option value="gini">Gini Impurity</option>
+                        <option value="entropy">Entropy</option>
+                    </select>
+                </div>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <button class="btn" id="step-btn" onclick="stepTree()" style="background: #3498db;">
+                    ⏭ Grow One Level
+                </button>
+                <button class="btn" id="animate-btn" onclick="startAnimation()" style="background: #9b59b6;">
+                    ▶ Animate Growth
+                </button>
+                <button class="btn" onclick="buildFullTree()" style="background: #4caf50;">
+                    ⚡ Build Complete Tree
+                </button>
+                <button class="btn btn-secondary" id="reset-tree-btn" onclick="resetTree()">
+                    🔄 Reset Tree
+                </button>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Tree Structure</h3>
+            <div id="tree-viz" style="background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; min-height: 200px; overflow-x: auto;">
+                <div style="text-align: center; color: #999; padding: 40px;">
+                    Build a tree to see its structure here
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Tree Depth</div>
+                    <div class="stat-value" id="stat-depth">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Number of Splits</div>
+                    <div class="stat-value" id="stat-splits">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Leaf Nodes</div>
+                    <div class="stat-value" id="stat-leaves">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Training Accuracy</div>
+                    <div class="stat-value" id="stat-accuracy">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    A Decision Tree is a tree-structured classifier that recursively splits the feature space into regions based on feature values. At each internal node, the algorithm chooses the best feature and threshold to split the data, aiming to maximize homogeneity (purity) within each resulting subset. The process continues until a stopping criterion is met (max depth, min samples, or perfect purity). The result is an interpretable, hierarchical decision-making structure.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training data: labeled points (x, y, class)<br>
+                    • <strong>Max depth</strong> - maximum tree depth (prevents overfitting)<br>
+                    • <strong>Split criterion</strong> - Gini impurity or Entropy<br>
+                    • <strong>Min samples split</strong> - minimum samples to create a split
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • <strong>Tree structure</strong> - hierarchical decision rules<br>
+                    • <strong>Predictions</strong> - majority class in each leaf node<br>
+                    • <strong>Feature importance</strong> - which features are most useful<br>
+                    • <strong>Decision boundaries</strong> - axis-aligned rectangular regions
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Steps</h3>
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Start:</strong> Begin with all data at the root node<br>
+                    <strong>2. Find Best Split:</strong> For each feature, try all possible thresholds and calculate impurity reduction<br>
+                    <strong>3. Split:</strong> Choose the split that maximizes information gain (reduces impurity most)<br>
+                    <strong>4. Recurse:</strong> Apply steps 2-3 to each child node<br>
+                    <strong>5. Stop:</strong> When reaching max depth, min samples, or pure nodes (all same class)<br>
+                    <strong>6. Predict:</strong> Traverse tree for new points, return majority class of leaf node
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Gini Impurity</div>
+                <div style="font-size: 18px; margin: 10px 0;">Gini(S) = 1 - Σ(p_i)²</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>S</strong> - set of samples at a node<br>
+                    • <strong>p_i</strong> - proportion of class i in the node<br>
+                    • <strong>Range:</strong> 0 (pure) to 0.5 (maximum impurity for binary)<br>
+                    • Example: 50% class 0, 50% class 1 → Gini = 1 - (0.5² + 0.5²) = 0.5<br>
+                    • Gini = 0 means all samples belong to one class (perfect purity)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Entropy</div>
+                <div style="font-size: 18px; margin: 10px 0;">H(S) = -Σ p_i · log₂(p_i)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>H(S)</strong> - entropy of set S<br>
+                    • <strong>p_i</strong> - proportion of class i<br>
+                    • <strong>Range:</strong> 0 (pure) to 1 (maximum impurity for binary)<br>
+                    • Measures disorder or randomness in the data<br>
+                    • Low entropy = more predictable, high entropy = more random
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Information Gain</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    IG(S, A) = H(S) - Σ (|S_v| / |S|) · H(S_v)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>IG(S, A)</strong> - information gain from splitting on attribute A<br>
+                    • <strong>H(S)</strong> - entropy of parent node<br>
+                    • <strong>S_v</strong> - subset of S where attribute A has value v<br>
+                    • <strong>|S|</strong> - number of samples in S<br>
+                    • Higher IG = better split (more reduction in entropy)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Weighted Impurity After Split</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    Impurity(split) = (n_left / n) · Impurity(left) + (n_right / n) · Impurity(right)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>n</strong> - total number of samples at current node<br>
+                    • <strong>n_left, n_right</strong> - samples in left and right child nodes<br>
+                    • <strong>Impurity</strong> - Gini or Entropy<br>
+                    • Choose split that minimizes weighted impurity
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Best Split Selection</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    (feature*, threshold*) = argmin_{f,t} Impurity(split(f, t))
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>f</strong> - feature to split on<br>
+                    • <strong>t</strong> - threshold value<br>
+                    • Try all features and all possible thresholds<br>
+                    • Choose combination that minimizes impurity
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>When to use:</strong> Decision Trees work well for both classification and regression, handle non-linear relationships, mixed data types, and require minimal data preprocessing. Great for interpretability and feature selection.<br><br>
+                <strong>Advantages:</strong> Easy to understand and visualize, requires little data preparation, handles both numerical and categorical data, can capture non-linear patterns, provides feature importance, minimal assumptions about data distribution.<br><br>
+                <strong>Limitations:</strong> Prone to overfitting (especially with deep trees), can create biased trees if classes are imbalanced, small data changes can cause large tree structure changes (unstable), creates axis-aligned boundaries only (not optimal for diagonal patterns).<br><br>
+                <strong>Overfitting vs Underfitting:</strong> Shallow trees (depth 1-2) underfit - too simple, poor accuracy. Deep trees (depth 8+) overfit - memorize training data, poor generalization. Sweet spot typically depth 3-6.<br><br>
+                <strong>Gini vs Entropy:</strong> Both work similarly. Gini is faster to compute (no logarithm). Entropy tends to produce more balanced trees. In practice, differences are usually small.<br><br>
+                <strong>Pruning:</strong> Technique to reduce overfitting by removing branches that provide little predictive power. Can be done during training (pre-pruning) or after (post-pruning).<br><br>
+                <strong>Feature Importance:</strong> Calculated by how much each feature reduces impurity across all splits. More important features appear higher in the tree.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/decision-tree.js"></script>
+</body>
+</html>

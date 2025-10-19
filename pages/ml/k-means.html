@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Means Clustering - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>K-Means Clustering</h2>
+            <p>Unsupervised clustering algorithm with interactive visualization. Add points and watch clusters form!</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Add points by clicking on the plot, choose number of clusters (K), then use:<br>
+                • <strong>Step</strong> - run one iteration at a time<br>
+                • <strong>Animate</strong> - watch the algorithm converge automatically<br>
+                • <strong>Run to Completion</strong> - instantly see the final result
+            </div>
+            <div class="controls">
+                <button class="btn" id="add-point-btn" onclick="toggleAddPointMode()">Enable Add Point Mode</button>
+                <button class="btn btn-secondary" onclick="addRandomPoints()">Add Random Points</button>
+                <button class="btn btn-secondary" onclick="resetData()">Reset All Data</button>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="font-weight: 500;">K (clusters):</label>
+                    <input type="number" id="k-input" value="3" min="1" max="10" 
+                           style="width: 60px; padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px;">
+                </div>
+                <button class="btn" id="step-btn" onclick="stepKMeans()" style="background: #3498db;">
+                    ⏭ Step (1 iteration)
+                </button>
+                <button class="btn" id="animate-btn" onclick="startAnimation()" style="background: #9b59b6;">
+                    ▶ Animate
+                </button>
+                <button class="btn" id="run-btn" onclick="runKMeans()" style="background: #4caf50;">
+                    ⚡ Run to Completion
+                </button>
+                <button class="btn btn-secondary" id="reset-algo-btn" onclick="resetAlgorithm()" disabled>
+                    🔄 Reset Algorithm
+                </button>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Number of Clusters (K)</div>
+                    <div class="stat-value" id="stat-k">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Points</div>
+                    <div class="stat-value" id="stat-points">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Iterations</div>
+                    <div class="stat-value" id="stat-iterations">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Inertia</div>
+                    <div class="stat-value" id="stat-inertia">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    K-Means is an unsupervised clustering algorithm that partitions data into K distinct, non-overlapping groups (clusters). The algorithm iteratively assigns each data point to the nearest cluster centroid and updates centroids based on the mean of assigned points. The goal is to minimize the within-cluster variance (inertia), making points within each cluster as similar as possible.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Unlabeled data points: (x, y) coordinates<br>
+                    • <strong>K</strong> - desired number of clusters (hyperparameter)<br>
+                    • No target labels required (unsupervised learning)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • <strong>Cluster assignments</strong> - each point assigned to a cluster<br>
+                    • <strong>Centroids</strong> - K center points representing each cluster<br>
+                    • <strong>Inertia</strong> - sum of squared distances to nearest centroid (lower is better)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Steps</h3>
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Initialization:</strong> Randomly select K points as initial centroids<br>
+                    <strong>2. Assignment:</strong> Assign each point to the nearest centroid (using Euclidean distance)<br>
+                    <strong>3. Update:</strong> Recalculate centroids as the mean of all points in each cluster<br>
+                    <strong>4. Repeat:</strong> Steps 2-3 until centroids stop moving (convergence) or max iterations reached
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Euclidean Distance</div>
+                <div style="font-size: 18px; margin: 10px 0;">d(p, c) = √[(x_p - x_c)² + (y_p - y_c)²]</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>p</strong> - data point with coordinates (x_p, y_p)<br>
+                    • <strong>c</strong> - centroid with coordinates (x_c, y_c)<br>
+                    • Used to find nearest centroid for each point
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Cluster Assignment</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    C_i = argmin_k d(x_i, μ_k)
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>C_i</strong> - cluster assignment for point i<br>
+                    • <strong>x_i</strong> - data point i<br>
+                    • <strong>μ_k</strong> - centroid of cluster k<br>
+                    • <strong>argmin</strong> - choose cluster with minimum distance
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Centroid Update</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    μ_k = (1/|C_k|) Σ(x_i) for all x_i ∈ C_k
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>μ_k</strong> - new centroid position for cluster k<br>
+                    • <strong>C_k</strong> - set of all points assigned to cluster k<br>
+                    • <strong>|C_k|</strong> - number of points in cluster k<br>
+                    • Centroid = mean (average) of all points in the cluster
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Inertia (Within-Cluster Sum of Squares)</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    Inertia = Σ_k Σ_{x_i ∈ C_k} ||x_i - μ_k||²
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • Sum of squared distances from each point to its cluster centroid<br>
+                    • Lower inertia = tighter, more compact clusters<br>
+                    • Used to evaluate clustering quality<br>
+                    • Decreases with each iteration until convergence
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Convergence Criterion</div>
+                <div style="font-size: 16px; margin: 10px 0;">
+                    ||μ_k^(t+1) - μ_k^(t)|| < ε for all k
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>μ_k^(t)</strong> - centroid position at iteration t<br>
+                    • <strong>ε</strong> - small threshold value (e.g., 0.001)<br>
+                    • Algorithm stops when centroids move less than ε<br>
+                    • Typically converges in 10-50 iterations
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>When to use:</strong> K-Means is ideal for customer segmentation, image compression, anomaly detection, and exploratory data analysis when you don't have labeled data.<br><br>
+                <strong>Advantages:</strong> Simple, fast, scalable to large datasets, works well with spherical clusters, easy to interpret results.<br><br>
+                <strong>Limitations:</strong> Must specify K in advance, sensitive to initial centroid placement, assumes clusters are spherical and similar in size, can get stuck in local minima.<br><br>
+                <strong>Choosing K:</strong> Use the "elbow method" - plot inertia vs K and look for the "elbow" where adding more clusters doesn't significantly reduce inertia. Domain knowledge also helps!<br><br>
+                <strong>Initialization:</strong> K-Means++ is an improved initialization method that spreads initial centroids far apart, leading to better results than random initialization.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/k-means.js"></script>
+</body>
+</html>

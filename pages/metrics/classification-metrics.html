@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classification Metrics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Classification Metrics</h2>
+            <p>Essential metrics for evaluating classification models with interactive confusion matrix calculator</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Confusion Matrix Calculator</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the confusion matrix values below to see how different metrics are calculated in real-time.
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin: 30px 0;">
+                <div>
+                    <h4 style="margin-bottom: 20px; color: #333;">Confusion Matrix</h4>
+                    <div style="background: #fafafa; padding: 30px; border-radius: 8px; border: 1px solid #e0e0e0;">
+                        <table style="width: 100%; border-collapse: separate; border-spacing: 10px;">
+                            <tr>
+                                <td colspan="2" rowspan="2"></td>
+                                <td colspan="2" style="text-align: center; font-weight: 600; padding: 10px;">Predicted</td>
+                            </tr>
+                            <tr>
+                                <td style="text-align: center; font-weight: 500; color: #666;">Positive</td>
+                                <td style="text-align: center; font-weight: 500; color: #666;">Negative</td>
+                            </tr>
+                            <tr>
+                                <td rowspan="2" style="font-weight: 600; writing-mode: vertical-lr; transform: rotate(180deg); text-align: center;">Actual</td>
+                                <td style="font-weight: 500; color: #666; text-align: right; padding-right: 10px;">Positive</td>
+                                <td style="background: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center;">
+                                    <div style="font-size: 12px; color: #666; margin-bottom: 5px;">True Positive (TP)</div>
+                                    <input type="number" id="tp" value="85" min="0" 
+                                           style="width: 80px; padding: 8px; font-size: 18px; font-weight: 600; text-align: center; border: 2px solid #4caf50; border-radius: 4px;"
+                                           oninput="calculateMetrics()">
+                                </td>
+                                <td style="background: #ffebee; padding: 15px; border-radius: 8px; text-align: center;">
+                                    <div style="font-size: 12px; color: #666; margin-bottom: 5px;">False Negative (FN)</div>
+                                    <input type="number" id="fn" value="15" min="0" 
+                                           style="width: 80px; padding: 8px; font-size: 18px; font-weight: 600; text-align: center; border: 2px solid #e74c3c; border-radius: 4px;"
+                                           oninput="calculateMetrics()">
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 500; color: #666; text-align: right; padding-right: 10px;">Negative</td>
+                                <td style="background: #ffebee; padding: 15px; border-radius: 8px; text-align: center;">
+                                    <div style="font-size: 12px; color: #666; margin-bottom: 5px;">False Positive (FP)</div>
+                                    <input type="number" id="fp" value="10" min="0" 
+                                           style="width: 80px; padding: 8px; font-size: 18px; font-weight: 600; text-align: center; border: 2px solid #e74c3c; border-radius: 4px;"
+                                           oninput="calculateMetrics()">
+                                </td>
+                                <td style="background: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center;">
+                                    <div style="font-size: 12px; color: #666; margin-bottom: 5px;">True Negative (TN)</div>
+                                    <input type="number" id="tn" value="90" min="0" 
+                                           style="width: 80px; padding: 8px; font-size: 18px; font-weight: 600; text-align: center; border: 2px solid #4caf50; border-radius: 4px;"
+                                           oninput="calculateMetrics()">
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                <div>
+                    <h4 style="margin-bottom: 20px; color: #333;">Calculated Metrics</h4>
+                    <div class="stats-grid" style="grid-template-columns: 1fr;">
+                        <div class="stat-card">
+                            <div class="stat-label">Accuracy</div>
+                            <div class="stat-value" id="metric-accuracy">-</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Precision</div>
+                            <div class="stat-value" id="metric-precision">-</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Recall (Sensitivity)</div>
+                            <div class="stat-value" id="metric-recall">-</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">F1 Score</div>
+                            <div class="stat-value" id="metric-f1">-</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Specificity</div>
+                            <div class="stat-value" id="metric-specificity">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Confusion Matrix Explained</h3>
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>True Positive (TP):</strong> Model correctly predicts positive class<br>
+                    <strong>True Negative (TN):</strong> Model correctly predicts negative class<br>
+                    <strong>False Positive (FP):</strong> Model incorrectly predicts positive (Type I error)<br>
+                    <strong>False Negative (FN):</strong> Model incorrectly predicts negative (Type II error)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Accuracy</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Accuracy} = \frac{TP + TN}{TP + TN + FP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Overall correctness of the model<br>
+                    <strong>Range:</strong> \([0, 1]\) or 0% to 100%<br>
+                    <strong>When to use:</strong> Balanced datasets<br>
+                    <strong>Limitation:</strong> Misleading with imbalanced classes
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Precision (Positive Predictive Value)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Precision} = \frac{TP}{TP + FP}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Of all positive predictions, how many are actually positive?<br>
+                    <strong>Range:</strong> \([0, 1]\)<br>
+                    <strong>When to use:</strong> When False Positives are costly<br>
+                    <strong>Interpretation:</strong> High precision = few false alarms
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Recall (Sensitivity, True Positive Rate)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Recall} = \frac{TP}{TP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Of all actual positives, how many did we catch?<br>
+                    <strong>Range:</strong> \([0, 1]\)<br>
+                    <strong>When to use:</strong> When False Negatives are costly<br>
+                    <strong>Interpretation:</strong> High recall = we don't miss many positives
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">F1 Score (Harmonic Mean)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$F_1 = 2 \times \frac{\text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}} = \frac{2 \times TP}{2 \times TP + FP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Balance between Precision and Recall<br>
+                    <strong>Range:</strong> \([0, 1]\)<br>
+                    <strong>When to use:</strong> Need balance or with imbalanced classes
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Specificity (True Negative Rate)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Specificity} = \frac{TN}{TN + FP}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Of all actual negatives, how many did we correctly identify?<br>
+                    <strong>Relation:</strong> \(\text{Specificity} = 1 - \text{FPR}\)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">F-Beta Score</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$F_\beta = (1 + \beta^2) \times \frac{\text{Precision} \times \text{Recall}}{\beta^2 \times \text{Precision} + \text{Recall}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    • \(\beta < 1\): More weight on Precision<br>
+                    • \(\beta = 1\): Equal weight (F1)<br>
+                    • \(\beta > 1\): More weight on Recall
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>When to Use Each Metric</h3>
+            
+            <div class="info-text">
+                <strong>Accuracy:</strong> Use for balanced datasets. Avoid with imbalanced classes.<br><br>
+                <strong>Precision:</strong> Use when False Positives are costly (spam filter, fraud flagging).<br><br>
+                <strong>Recall:</strong> Use when False Negatives are costly (disease detection, fraud catching).<br><br>
+                <strong>F1 Score:</strong> Use when you need balance or have imbalanced classes.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/metrics/classification-metrics.js"></script>
+</body>
+</html>

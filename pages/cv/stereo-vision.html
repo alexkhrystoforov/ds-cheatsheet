@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stereo Vision & Depth - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Stereo Vision & Depth Estimation</h2>
+            <p>Recovering 3D depth from two camera views - how humans and robots see in 3D</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Stereo Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the 3D point position and stereo parameters to see how disparity changes and how depth is calculated from two camera views.
+            </div>
+
+            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <h4 style="margin-bottom: 15px;">3D Point Position</h4>
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Depth (Z): <span id="depth-label">3.0</span> meters
+                    </label>
+                    <input type="range" id="depth-slider" min="1" max="10" value="3" step="0.5"
+                           style="width: 100%;" oninput="updateStereo()">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        X Position: <span id="x-label">0.0</span> meters
+                    </label>
+                    <input type="range" id="x-slider" min="-2" max="2" value="0" step="0.1"
+                           style="width: 100%;" oninput="updateStereo()">
+                </div>
+
+                <h4 style="margin-bottom: 15px; margin-top: 25px;">Stereo Parameters</h4>
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Baseline (B): <span id="baseline-label">0.1</span> meters
+                    </label>
+                    <input type="range" id="baseline-slider" min="0.05" max="0.5" value="0.1" step="0.05"
+                           style="width: 100%;" oninput="updateStereo()">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Focal Length: <span id="focal-label">500</span> pixels
+                    </label>
+                    <input type="range" id="focal-slider" min="300" max="1000" value="500" step="50"
+                           style="width: 100%;" oninput="updateStereo()">
+                </div>
+
+                <button class="btn" onclick="resetStereo()">Reset Parameters</button>
+            </div>
+
+            <div id="plot-stereo"></div>
+        </div>
+
+        <div class="section">
+            <h3>Stereo Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card" style="border-left: 4px solid #4a90e2;">
+                    <div class="stat-label">Disparity</div>
+                    <div class="stat-value" id="stat-disparity">16.7</div>
+                    <div style="font-size: 12px; color: #666;">pixels</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid #e74c3c;">
+                    <div class="stat-label">Computed Depth</div>
+                    <div class="stat-value" id="stat-depth">3.0</div>
+                    <div style="font-size: 12px; color: #666;">meters</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid #f39c12;">
+                    <div class="stat-label">Baseline</div>
+                    <div class="stat-value" id="stat-baseline">0.10</div>
+                    <div style="font-size: 12px; color: #666;">meters</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid #9b59b6;">
+                    <div class="stat-label">Depth Error</div>
+                    <div class="stat-value" id="stat-error">0.0%</div>
+                    <div style="font-size: 12px; color: #666;">relative</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>What is Stereo Vision?</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">The Big Picture</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Simple idea:</strong> Just like you have two eyes that see slightly different views, stereo vision uses two cameras to see the same scene from different positions. Your brain uses the difference between what each eye sees to judge distance - that's exactly what stereo vision does mathematically!
+                    <br><br>
+                    The difference in position where an object appears in the left vs right image is called <strong>disparity</strong>. Close objects have big disparity, far objects have small disparity. We use this to calculate depth.
+                </div>
+            </div>
+
+            <h4 style="margin-top: 25px; color: #2c3e50;">Visual Analogy: Your Two Eyes</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px; margin-bottom: 30px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 25px;">
+                    <!-- Left Eye View -->
+                    <div style="text-align: center;">
+                        <h5 style="color: #4a90e2; margin-bottom: 15px;">👁️ Left Eye View</h5>
+                        <div style="background: white; border: 3px solid #4a90e2; border-radius: 8px; padding: 20px; height: 200px; position: relative; overflow: hidden;">
+                            <!-- Close object (big shift) -->
+                            <div style="position: absolute; left: 35%; top: 50%; transform: translate(-50%, -50%);">
+                                <div style="font-size: 48px;">✋</div>
+                                <div style="font-size: 10px; color: #e74c3c; font-weight: bold; margin-top: 5px;">Close</div>
+                            </div>
+
+                            <!-- Far object (small shift) -->
+                            <div style="position: absolute; right: 15%; top: 30%; transform: translate(-50%, -50%);">
+                                <div style="font-size: 28px;">🌲</div>
+                                <div style="font-size: 10px; color: #4a90e2; font-weight: bold; margin-top: 3px;">Far</div>
+                            </div>
+
+                            <div style="position: absolute; bottom: 10px; left: 10px; font-size: 11px; color: #666;">
+                                Hand appears left of center
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Eye View -->
+                    <div style="text-align: center;">
+                        <h5 style="color: #9b59b6; margin-bottom: 15px;">👁️ Right Eye View</h5>
+                        <div style="background: white; border: 3px solid #9b59b6; border-radius: 8px; padding: 20px; height: 200px; position: relative; overflow: hidden;">
+                            <!-- Close object (shifted right) -->
+                            <div style="position: absolute; left: 65%; top: 50%; transform: translate(-50%, -50%);">
+                                <div style="font-size: 48px;">✋</div>
+                                <div style="font-size: 10px; color: #e74c3c; font-weight: bold; margin-top: 5px;">Close</div>
+                            </div>
+
+                            <!-- Far object (barely shifted) -->
+                            <div style="position: absolute; right: 10%; top: 30%; transform: translate(-50%, -50%);">
+                                <div style="font-size: 28px;">🌲</div>
+                                <div style="font-size: 10px; color: #4a90e2; font-weight: bold; margin-top: 3px;">Far</div>
+                            </div>
+
+                            <div style="position: absolute; bottom: 10px; left: 10px; font-size: 11px; color: #666;">
+                                Hand appears right of center
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <h5 style="color: white; margin-bottom: 15px;">🎯 The Disparity Trick</h5>
+                    <div style="font-size: 14px; line-height: 1.8;">
+                        <strong>Try this experiment:</strong> Hold your finger close to your face. Close your left eye - note where your finger is. Now close your right eye - your finger appears to "jump" a lot! That's large disparity.
+                        <br><br>
+                        Now look at something far away (a tree, building). Close one eye, then the other. The object barely moves! That's small disparity.
+                        <br><br>
+                        <div style="padding: 12px; background: rgba(255,255,255,0.2); border-radius: 4px; margin-top: 10px;">
+                            <strong>✋ Hand (close):</strong> Big shift = Large disparity = Close depth<br>
+                            <strong>🌲 Tree (far):</strong> Small shift = Small disparity = Far depth
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: #fff3cd; padding: 20px; border-radius: 8px; border-left: 4px solid #ffc107;">
+                    <h5 style="color: #333; margin-bottom: 10px;">📐 The Math (Simplified)</h5>
+                    <div style="font-size: 14px; line-height: 1.8; color: #333;">
+                        <strong>Disparity (d):</strong> How many pixels the object shifted between left and right images<br>
+                        <strong>Baseline (B):</strong> Distance between the two cameras (like distance between your eyes, ~6cm for humans)<br>
+                        <strong>Focal length (f):</strong> Camera zoom level<br><br>
+
+                        <div style="background: white; padding: 15px; border-radius: 6px; font-family: monospace; text-align: center; font-size: 18px; margin-top: 10px;">
+                            Depth = (B × f) / d
+                        </div>
+
+                        <div style="margin-top: 12px;">
+                            <strong>In plain English:</strong> Bigger disparity (d) → smaller depth (closer object)<br>
+                            Smaller disparity → bigger depth (farther object)
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Algorithm Overview</h4>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Given two images from cameras separated by a known distance (baseline), find matching points and calculate how far each pixel is from the camera. This creates a depth map - essentially a 3D scan of the scene. Used in self-driving cars, robot navigation, 3D reconstruction, and VR/AR.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Left and right rectified images<br>
+                    • Stereo camera calibration (baseline \(B\), focal length \(f\))<br>
+                    • Corresponding points in both images
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Depth map (depth for each pixel)<br>
+                    • Disparity map (disparity for each pixel)<br>
+                    • 3D point cloud (X, Y, Z coordinates)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Stereo Geometry</h3>
+
+            <div class="formula-box">
+                <div class="label">Disparity Definition</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$d = u_L - u_R$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Disparity is the horizontal shift between matching points:</strong><br>
+                    • \(u_L\) - pixel x-coordinate in left image<br>
+                    • \(u_R\) - pixel x-coordinate in right image<br>
+                    • \(d\) - disparity (always positive for points in front of cameras)<br><br>
+
+                    <strong>Key insight:</strong> Closer objects → larger disparity<br>
+                    Far objects → smaller disparity (approaching zero at infinity)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Depth from Disparity</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$Z = \frac{B \cdot f}{d}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>The fundamental stereo equation:</strong><br>
+                    • \(Z\) - depth (distance from camera to 3D point)<br>
+                    • \(B\) - baseline (distance between camera centers)<br>
+                    • \(f\) - focal length (in pixels)<br>
+                    • \(d\) - disparity (in pixels)<br><br>
+
+                    <strong>Critical relationship:</strong> Depth is inversely proportional to disparity!<br>
+                    \(Z \propto \frac{1}{d}\) → Small errors in disparity cause large depth errors for distant objects
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Full 3D Reconstruction</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$X = \frac{(u_L - c_x) \cdot Z}{f}$$
+                    $$Y = \frac{(v - c_y) \cdot Z}{f}$$
+                    $$Z = \frac{B \cdot f}{d}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Recover full 3D coordinates:</strong><br>
+                    • \((u_L, v)\) - pixel coordinates in left image<br>
+                    • \((c_x, c_y)\) - principal point (image center)<br>
+                    • First compute \(Z\) from disparity<br>
+                    • Then compute \(X, Y\) using perspective projection<br>
+                    • Result: 3D point \((X, Y, Z)\) in camera coordinates
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Disparity Map</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    A <strong>disparity map</strong> stores disparity value for each pixel:<br><br>
+
+                    <strong>Properties:</strong><br>
+                    • Same size as input images<br>
+                    • Brighter pixels = larger disparity = closer objects<br>
+                    • Darker pixels = smaller disparity = farther objects<br>
+                    • Black pixels = invalid/unknown disparity (occlusions, textureless areas)<br><br>
+
+                    <strong>Convert to depth map:</strong><br>
+                    For each pixel: \(\text{depth}(u,v) = \frac{B \cdot f}{\text{disparity}(u,v)}\)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Stereo Rectification</h3>
+
+            <div class="formula-box" style="background: #fff8e1; border-left-color: #f39c12;">
+                <div class="label" style="color: #f39c12;">Why Rectification?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    In general stereo setups, corresponding points can be anywhere in the images (2D search). <strong>Rectification</strong> transforms images so corresponding points lie on the same horizontal scanline (1D search). This makes stereo matching much faster!
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Rectified Stereo Geometry</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>After rectification:</strong><br>
+                    • Both image planes are coplanar<br>
+                    • Optical axes are parallel<br>
+                    • Epipolar lines are horizontal scanlines<br>
+                    • Corresponding points have same y-coordinate: \(v_L = v_R\)<br>
+                    • Only need to search along x-axis (row)<br><br>
+
+                    <strong>Rectification process:</strong><br>
+                    1. Compute rectification homographies from calibration<br>
+                    2. Warp left and right images<br>
+                    3. Result: row-aligned stereo pair<br>
+                    4. Simplifies correspondence problem dramatically
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Epipolar Constraint (Rectified)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$v_L = v_R \quad \text{and} \quad u_L > u_R$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    After rectification, matching is constrained:<br>
+                    • Same row in both images (\(v_L = v_R\))<br>
+                    • Right image point is to the left (\(u_L > u_R\))<br>
+                    • Search range: typically 0-256 pixels<br>
+                    • Reduces 2D search to efficient 1D search
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Stereo Matching</h3>
+
+            <div class="formula-box">
+                <div class="label">Correspondence Problem</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Goal:</strong> Find matching pixels between left and right images<br><br>
+
+                    <strong>Challenge:</strong> Which pixel in right image corresponds to a pixel in left image?<br><br>
+
+                    <strong>Assumptions:</strong><br>
+                    • Lambertian surfaces (same appearance from different views)<br>
+                    • No occlusions (point visible in both images)<br>
+                    • Texture exists (not uniform surfaces)<br><br>
+
+                    <strong>Common approaches:</strong><br>
+                    • Block matching (SAD, SSD, NCC)<br>
+                    • Semi-global matching (SGM)<br>
+                    • Deep learning (stereo CNNs)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Block Matching Cost Functions</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{SAD}(d) = \sum_{(i,j) \in W} |I_L(i,j) - I_R(i-d, j)|$$
+                    $$\text{SSD}(d) = \sum_{(i,j) \in W} (I_L(i,j) - I_R(i-d, j))^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Compare image patches:</strong><br>
+                    • \(W\) - window (patch) around pixel<br>
+                    • \(d\) - disparity candidate being tested<br>
+                    • SAD - Sum of Absolute Differences<br>
+                    • SSD - Sum of Squared Differences<br>
+                    • Choose \(d\) that minimizes cost<br><br>
+
+                    <strong>Trade-offs:</strong><br>
+                    Larger window → smoother but less detail<br>
+                    Smaller window → more detail but noisier
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Common Challenges</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Occlusions:</strong><br>
+                    Point visible in one view but blocked in the other<br>
+                    → No valid correspondence<br><br>
+
+                    <strong>2. Textureless Regions:</strong><br>
+                    Uniform surfaces (white wall) have no unique features<br>
+                    → Ambiguous matching<br><br>
+
+                    <strong>3. Repetitive Patterns:</strong><br>
+                    Similar patches at different locations<br>
+                    → False matches<br><br>
+
+                    <strong>4. Specular Reflections:</strong><br>
+                    Appearance changes with viewpoint<br>
+                    → Violates Lambertian assumption<br><br>
+
+                    <strong>5. Depth Discontinuities:</strong><br>
+                    Object boundaries with large depth changes<br>
+                    → Fronto-parallel assumption fails
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <div class="info-text">
+                <strong>Baseline Trade-off:</strong><br>
+                Larger baseline (B) → better depth accuracy for distant objects<br>
+                But → harder to match (larger disparity range, more occlusions)<br>
+                Typical values: 5-15 cm for indoor, 0.5-2m for outdoor/autonomous vehicles<br><br>
+
+                <strong>Depth Uncertainty:</strong><br>
+                Depth error grows quadratically with distance!<br>
+                \(\sigma_Z = \frac{Z^2}{B \cdot f} \sigma_d\) where \(\sigma_d\) is disparity error<br>
+                1 pixel error at 1m vs 10m → 100× worse depth error at 10m<br><br>
+
+                <strong>Resolution vs Range:</strong><br>
+                Longer focal length → better depth resolution but narrower field of view<br>
+                Shorter focal length → wider view but coarser depth<br><br>
+
+                <strong>Minimum Disparity Limit:</strong><br>
+                Maximum measurable depth limited by minimum reliable disparity (typically 1-2 pixels)<br>
+                \(Z_{max} = \frac{B \cdot f}{d_{min}}\)<br><br>
+
+                <strong>Real-time Stereo:</strong><br>
+                Modern GPUs can compute dense disparity maps at 30+ FPS<br>
+                Block matching on GPU, Semi-Global Matching, or CNN-based methods<br><br>
+
+                <strong>Passive vs Active Stereo:</strong><br>
+                • <strong>Passive:</strong> Two cameras, no additional light (fails in dark/textureless areas)<br>
+                • <strong>Active:</strong> Project pattern (IR dots, laser) for texture (e.g., Kinect, RealSense)
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Applications</h3>
+
+            <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Real-World Use Cases</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Autonomous Vehicles:</strong><br>
+                    Depth perception for obstacle detection and navigation<br><br>
+
+                    <strong>Robotics:</strong><br>
+                    Grasping objects, navigation, manipulation<br><br>
+
+                    <strong>Augmented Reality (AR):</strong><br>
+                    Understanding 3D scene structure for realistic occlusion<br><br>
+
+                    <strong>3D Reconstruction:</strong><br>
+                    Creating 3D models of scenes and objects<br><br>
+
+                    <strong>Drone Navigation:</strong><br>
+                    Obstacle avoidance and safe landing<br><br>
+
+                    <strong>Human Pose Estimation:</strong><br>
+                    Tracking body in 3D space<br><br>
+
+                    <strong>Industrial Inspection:</strong><br>
+                    Quality control, dimensional measurement
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/cv/stereo-vision.js"></script>
+</body>
+</html>

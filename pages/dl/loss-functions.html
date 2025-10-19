@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loss Functions - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Loss Functions</h2>
+            <p>Objective functions that measure model prediction errors</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Regression Loss Functions</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the prediction slider to see how different regression loss functions respond to prediction errors.
+            </div>
+            <div class="controls">
+                <div style="margin-top: 10px;">
+                    <label>True Value (y): <span id="true-value">5.0</span></label>
+                    <input type="range" min="0" max="10" value="5" step="0.1"
+                           oninput="updateTrueValue(this.value)" style="width: 200px;">
+                </div>
+                <div style="margin-top: 10px;">
+                    <label>Prediction (ŷ): <span id="pred-value">5.0</span></label>
+                    <input type="range" min="0" max="10" value="5" step="0.1"
+                           oninput="updatePredValue(this.value)" style="width: 200px;">
+                </div>
+            </div>
+            <div id="regression-loss-plot"></div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">MSE Loss</div>
+                    <div class="stat-value" id="stat-mse">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">MAE Loss</div>
+                    <div class="stat-value" id="stat-mae">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Huber Loss</div>
+                    <div class="stat-value" id="stat-huber">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Classification Loss Functions</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the predicted probability to see how binary cross-entropy loss changes for positive/negative classes.
+            </div>
+            <div class="controls">
+                <div style="margin-top: 10px;">
+                    <label>True Class:
+                        <select id="true-class-select" onchange="updateTrueClass()">
+                            <option value="1">Positive (y=1)</option>
+                            <option value="0">Negative (y=0)</option>
+                        </select>
+                    </label>
+                </div>
+                <div style="margin-top: 10px;">
+                    <label>Predicted Probability: <span id="prob-value">0.5</span></label>
+                    <input type="range" min="0.01" max="0.99" value="0.5" step="0.01"
+                           oninput="updateProbValue(this.value)" style="width: 200px;">
+                </div>
+            </div>
+            <div id="classification-loss-plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Multi-class Cross-Entropy</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust predicted probabilities for each class to see how categorical cross-entropy changes.
+            </div>
+            <div class="controls">
+                <div style="margin-top: 10px;">
+                    <label>True Class:
+                        <select id="multiclass-select" onchange="updateMulticlassTrue()">
+                            <option value="0">Class 0</option>
+                            <option value="1">Class 1</option>
+                            <option value="2">Class 2</option>
+                        </select>
+                    </label>
+                </div>
+                <div style="margin-top: 10px;">
+                    <label>P(Class 0): <span id="p0-value">0.33</span></label>
+                    <input type="range" min="0.01" max="0.98" value="0.33" step="0.01"
+                           oninput="updateP0(this.value)" style="width: 150px;">
+                </div>
+                <div style="margin-top: 10px;">
+                    <label>P(Class 1): <span id="p1-value">0.33</span></label>
+                    <input type="range" min="0.01" max="0.98" value="0.33" step="0.01"
+                           oninput="updateP1(this.value)" style="width: 150px;">
+                </div>
+                <div style="margin-top: 10px;">
+                    <label>P(Class 2): <span id="p2-value">0.34</span> (auto-normalized)</label>
+                </div>
+            </div>
+            <div id="multiclass-loss-plot"></div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Cross-Entropy Loss</div>
+                    <div class="stat-value" id="stat-ce">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>1. Mean Squared Error (MSE)</h3>
+            <p><strong>Use case:</strong> Regression tasks</p>
+            <div class="formula-box">
+                $$L_{\text{MSE}} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Pros:</strong> Smooth, differentiable, heavily penalizes large errors</li>
+                <li><strong>Cons:</strong> Sensitive to outliers (quadratic penalty)</li>
+                <li><strong>Use when:</strong> Outliers are important and should be heavily penalized</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>import numpy as np
+
+def mse_loss(y_true, y_pred):
+    return np.mean((y_true - y_pred) ** 2)
+
+# PyTorch
+import torch.nn as nn
+criterion = nn.MSELoss()
+loss = criterion(y_pred, y_true)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>2. Mean Absolute Error (MAE)</h3>
+            <p><strong>Use case:</strong> Regression tasks, robust to outliers</p>
+            <div class="formula-box">
+                $$L_{\text{MAE}} = \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y}_i|$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Pros:</strong> Robust to outliers, same scale as target variable</li>
+                <li><strong>Cons:</strong> Not differentiable at zero, slower convergence</li>
+                <li><strong>Use when:</strong> Data has outliers that shouldn't dominate training</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>def mae_loss(y_true, y_pred):
+    return np.mean(np.abs(y_true - y_pred))
+
+# PyTorch
+criterion = nn.L1Loss()
+loss = criterion(y_pred, y_true)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>3. Huber Loss</h3>
+            <p><strong>Use case:</strong> Regression with outliers - combines MSE and MAE</p>
+            <div class="formula-box">
+                $$L_{\delta}(y, \hat{y}) = \begin{cases}
+                \frac{1}{2}(y - \hat{y})^2 & \text{if } |y - \hat{y}| \leq \delta \\
+                \delta \cdot (|y - \hat{y}| - \frac{1}{2}\delta) & \text{otherwise}
+                \end{cases}$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Pros:</strong> Quadratic for small errors, linear for large errors</li>
+                <li><strong>Cons:</strong> Requires tuning $\delta$ hyperparameter</li>
+                <li><strong>Use when:</strong> Want MSE benefits but with outlier robustness</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>def huber_loss(y_true, y_pred, delta=1.0):
+    error = y_true - y_pred
+    is_small = np.abs(error) <= delta
+    squared = 0.5 * error ** 2
+    linear = delta * (np.abs(error) - 0.5 * delta)
+    return np.mean(np.where(is_small, squared, linear))
+
+# PyTorch
+criterion = nn.HuberLoss(delta=1.0)
+loss = criterion(y_pred, y_true)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>4. Binary Cross-Entropy (Log Loss)</h3>
+            <p><strong>Use case:</strong> Binary classification</p>
+            <div class="formula-box">
+                $$L_{\text{BCE}} = -\frac{1}{n} \sum_{i=1}^{n} [y_i \log(\hat{y}_i) + (1-y_i) \log(1-\hat{y}_i)]$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Input:</strong> Probabilities $\hat{y}_i \in (0, 1)$</li>
+                <li><strong>Pros:</strong> Probabilistic interpretation, smooth gradient</li>
+                <li><strong>Cons:</strong> Sensitive to extreme probabilities (numerical instability near 0/1)</li>
+                <li><strong>Use when:</strong> Binary classification with sigmoid output</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>def binary_cross_entropy(y_true, y_pred):
+    epsilon = 1e-15  # for numerical stability
+    y_pred = np.clip(y_pred, epsilon, 1 - epsilon)
+    return -np.mean(y_true * np.log(y_pred) +
+                    (1 - y_true) * np.log(1 - y_pred))
+
+# PyTorch
+criterion = nn.BCELoss()  # needs sigmoid output
+# OR
+criterion = nn.BCEWithLogitsLoss()  # includes sigmoid</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>5. Categorical Cross-Entropy</h3>
+            <p><strong>Use case:</strong> Multi-class classification (one-hot labels)</p>
+            <div class="formula-box">
+                $$L_{\text{CCE}} = -\frac{1}{n} \sum_{i=1}^{n} \sum_{c=1}^{C} y_{i,c} \log(\hat{y}_{i,c})$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Input:</strong> Probability distribution over C classes (from softmax)</li>
+                <li><strong>Target:</strong> One-hot encoded vectors</li>
+                <li><strong>Use when:</strong> Multi-class classification with mutually exclusive classes</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>def categorical_cross_entropy(y_true, y_pred):
+    epsilon = 1e-15
+    y_pred = np.clip(y_pred, epsilon, 1 - epsilon)
+    return -np.mean(np.sum(y_true * np.log(y_pred), axis=1))
+
+# PyTorch
+criterion = nn.CrossEntropyLoss()  # combines LogSoftmax + NLLLoss
+loss = criterion(logits, class_indices)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>6. Sparse Categorical Cross-Entropy</h3>
+            <p><strong>Use case:</strong> Multi-class classification (integer labels)</p>
+            <div class="formula-box">
+                $$L_{\text{SCCE}} = -\frac{1}{n} \sum_{i=1}^{n} \log(\hat{y}_{i, y_i})$$
+            </div>
+            <ul>
+                <li><strong>Same as categorical cross-entropy but:</strong> Accepts integer class labels instead of one-hot</li>
+                <li><strong>Memory efficient:</strong> No need to create one-hot vectors</li>
+                <li><strong>Use when:</strong> Same as CCE, but labels are integers</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code># PyTorch (CrossEntropyLoss accepts class indices)
+criterion = nn.CrossEntropyLoss()
+loss = criterion(logits, class_indices)  # class_indices are integers
+
+# TensorFlow/Keras
+from tensorflow.keras.losses import SparseCategoricalCrossentropy
+criterion = SparseCategoricalCrossentropy(from_logits=True)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>7. Hinge Loss (SVM Loss)</h3>
+            <p><strong>Use case:</strong> Binary classification with margin, SVMs</p>
+            <div class="formula-box">
+                $$L_{\text{hinge}} = \frac{1}{n} \sum_{i=1}^{n} \max(0, 1 - y_i \cdot \hat{y}_i)$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Input:</strong> Raw scores (not probabilities), $y_i \in \{-1, +1\}$</li>
+                <li><strong>Pros:</strong> Focuses on margin, produces sparse solutions</li>
+                <li><strong>Cons:</strong> Not differentiable at margin boundary</li>
+                <li><strong>Use when:</strong> Want maximum margin classifier (SVM)</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>def hinge_loss(y_true, y_pred):
+    # y_true in {-1, +1}, y_pred are raw scores
+    return np.mean(np.maximum(0, 1 - y_true * y_pred))
+
+# PyTorch
+criterion = nn.HingeEmbeddingLoss()
+# OR multi-class version
+criterion = nn.MultiMarginLoss()</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>8. KL Divergence</h3>
+            <p><strong>Use case:</strong> Measuring distribution difference, VAEs</p>
+            <div class="formula-box">
+                $$D_{\text{KL}}(P \| Q) = \sum_{i} P(i) \log \frac{P(i)}{Q(i)}$$
+            </div>
+            <ul>
+                <li><strong>Range:</strong> $[0, \infty)$</li>
+                <li><strong>Properties:</strong> Not symmetric, always non-negative</li>
+                <li><strong>Use when:</strong> Comparing probability distributions, VAEs, knowledge distillation</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example</div>
+                <pre><code>def kl_divergence(p, q):
+    epsilon = 1e-15
+    p = np.clip(p, epsilon, 1)
+    q = np.clip(q, epsilon, 1)
+    return np.sum(p * np.log(p / q))
+
+# PyTorch
+criterion = nn.KLDivLoss(reduction='batchmean')
+loss = criterion(log_q, p)  # expects log probabilities</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Comparison: Loss Functions</h3>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Loss Function</th>
+                        <th>Task</th>
+                        <th>Output Range</th>
+                        <th>Key Property</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>MSE</strong></td>
+                        <td>Regression</td>
+                        <td>$[0, \infty)$</td>
+                        <td>Penalizes outliers heavily</td>
+                    </tr>
+                    <tr>
+                        <td><strong>MAE</strong></td>
+                        <td>Regression</td>
+                        <td>$[0, \infty)$</td>
+                        <td>Robust to outliers</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Huber</strong></td>
+                        <td>Regression</td>
+                        <td>$[0, \infty)$</td>
+                        <td>Combines MSE + MAE</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Binary CE</strong></td>
+                        <td>Binary Classification</td>
+                        <td>$[0, \infty)$</td>
+                        <td>Probabilistic, smooth</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Categorical CE</strong></td>
+                        <td>Multi-class</td>
+                        <td>$[0, \infty)$</td>
+                        <td>One-hot targets</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hinge</strong></td>
+                        <td>Binary Classification</td>
+                        <td>$[0, \infty)$</td>
+                        <td>Margin-based (SVM)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>KL Divergence</strong></td>
+                        <td>Distribution matching</td>
+                        <td>$[0, \infty)$</td>
+                        <td>Asymmetric measure</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <ul>
+                <li><strong>Regression:</strong> MSE for normal data, MAE/Huber for outliers</li>
+                <li><strong>Classification:</strong> Cross-entropy is standard (probabilistic interpretation)</li>
+                <li><strong>Numerical Stability:</strong> Always clip probabilities away from 0 and 1</li>
+                <li><strong>Logits vs Probabilities:</strong> Use combined losses (BCEWithLogitsLoss, CrossEntropyLoss) for stability</li>
+                <li><strong>Class Imbalance:</strong> Use weighted cross-entropy or focal loss</li>
+                <li><strong>Multi-task:</strong> Combine multiple losses with learnable or fixed weights</li>
+                <li><strong>Custom Losses:</strong> Must be differentiable for gradient-based optimization</li>
+            </ul>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/loss-functions.js"></script>
+</body>
+</html>

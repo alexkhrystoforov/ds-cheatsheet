@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Fold Cross Validation - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>K-Fold Cross Validation</h2>
+            <p>Robust model evaluation technique that maximizes data usage and provides reliable performance estimates</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the number of folds (K) to see how the dataset is divided. Each fold takes a turn being the validation set while the others form the training set.
+            </div>
+
+            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Dataset Size: <span id="dataset-size-label">100</span> samples
+                    </label>
+                    <input type="range" id="dataset-size" min="50" max="200" value="100" step="10"
+                           style="width: 100%;" oninput="updateVisualization()">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Number of Folds (K): <span id="k-folds-label">5</span>
+                    </label>
+                    <input type="range" id="k-folds" min="2" max="10" value="5" step="1"
+                           style="width: 100%;" oninput="updateVisualization()">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Current Fold: <span id="current-fold-label">1</span> / <span id="total-folds-label">5</span>
+                    </label>
+                    <input type="range" id="current-fold" min="1" max="5" value="1" step="1"
+                           style="width: 100%;" oninput="updateCurrentFold()">
+                </div>
+
+                <div class="controls">
+                    <button class="btn" onclick="animateFolds()">Animate All Folds</button>
+                    <button class="btn btn-secondary" onclick="stopAnimation()">Stop</button>
+                </div>
+            </div>
+
+            <div id="plot-kfold"></div>
+
+            <div style="margin-top: 20px;">
+                <h4>Fold Statistics</h4>
+                <div class="stats-grid">
+                    <div class="stat-card" style="border-left: 4px solid #4a90e2;">
+                        <div class="stat-label">Training Samples</div>
+                        <div class="stat-value" id="stat-train">80</div>
+                        <div style="font-size: 12px; color: #666;">per fold</div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #e74c3c;">
+                        <div class="stat-label">Validation Samples</div>
+                        <div class="stat-value" id="stat-val">20</div>
+                        <div style="font-size: 12px; color: #666;">per fold</div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #f39c12;">
+                        <div class="stat-label">Total Folds</div>
+                        <div class="stat-value" id="stat-folds">5</div>
+                        <div style="font-size: 12px; color: #666;">iterations</div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #9b59b6;">
+                        <div class="stat-label">Data Efficiency</div>
+                        <div class="stat-value" id="stat-efficiency">100%</div>
+                        <div style="font-size: 12px; color: #666;">usage</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; background: #f0f8ff; padding: 15px; border-radius: 8px; border-left: 4px solid #4a90e2;">
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    <strong>Current Fold <span id="info-fold-num">1</span>:</strong><br>
+                    • Training on <span id="info-train-samples">80</span> samples (blue)<br>
+                    • Validating on <span id="info-val-samples">20</span> samples (red)<br>
+                    • This fold uses <span id="info-fold-percent">20</span>% of data for validation
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    K-Fold Cross Validation maximizes the use of limited data by repeatedly splitting it into different training and validation sets. Each sample is used for validation exactly once and for training K-1 times. This provides a more reliable estimate of model performance than a single train/val split, especially for small datasets. The final performance metric is the average across all K folds.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Complete dataset: \(D = \{(x_1, y_1), ..., (x_n, y_n)\}\)<br>
+                    • Number of folds: \(K\) (typically 5 or 10)<br>
+                    • Model/algorithm to evaluate<br>
+                    • Performance metric (accuracy, F1, MSE, etc.)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Performance scores for each fold: \(\{s_1, s_2, ..., s_K\}\)<br>
+                    • Mean performance: \(\bar{s} = \frac{1}{K}\sum_{i=1}^{K} s_i\)<br>
+                    • Standard deviation: indicates model stability<br>
+                    • More robust estimate than single split
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+
+            <div class="formula-box">
+                <div class="label">Dataset Partitioning</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$D = D_1 \cup D_2 \cup ... \cup D_K$$
+                    $$|D_i| \approx \frac{n}{K} \quad \forall i \in \{1, ..., K\}$$
+                    $$D_i \cap D_j = \emptyset \quad \forall i \neq j$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(D\) - complete dataset with \(n\) samples<br>
+                    • \(D_i\) - \(i\)-th fold (disjoint subsets)<br>
+                    • \(K\) - number of folds<br>
+                    • Each fold has approximately \(n/K\) samples<br>
+                    • Folds are mutually exclusive (no overlap)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">K-Fold Procedure</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{For } i = 1 \text{ to } K:$$
+                    $$D_{train}^{(i)} = D \setminus D_i = \bigcup_{j \neq i} D_j$$
+                    $$D_{val}^{(i)} = D_i$$
+                    $$s_i = \text{evaluate}(\text{model trained on } D_{train}^{(i)}, D_{val}^{(i)})$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Process:</strong><br>
+                    • For each fold \(i\), use \(D_i\) as validation set<br>
+                    • Use all other folds as training set<br>
+                    • Train model and compute performance score \(s_i\)<br>
+                    • Repeat for all \(K\) folds
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Final Performance Metrics</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Mean Score: } \mu = \frac{1}{K} \sum_{i=1}^{K} s_i$$
+                    $$\text{Std Dev: } \sigma = \sqrt{\frac{1}{K} \sum_{i=1}^{K} (s_i - \mu)^2}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(\mu\) - average performance across all folds<br>
+                    • \(\sigma\) - standard deviation (lower = more stable)<br>
+                    • Report as: accuracy = \(\mu \pm \sigma\)<br>
+                    • Example: 92.5% ± 1.3%
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Stratified K-Fold (Classification)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\frac{|D_i^{(c)}|}{|D_i|} \approx \frac{|D^{(c)}|}{|D|} \quad \forall i, \forall c$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(D^{(c)}\) - samples of class \(c\)<br>
+                    • Maintains class distribution in each fold<br>
+                    • Critical for imbalanced datasets<br>
+                    • Prevents folds with too few minority class samples
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Leave-One-Out CV (LOOCV)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$K = n \quad \Rightarrow \quad |D_{val}^{(i)}| = 1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Special case:</strong><br>
+                    • Each sample is a separate fold<br>
+                    • Maximum data usage for training<br>
+                    • Unbiased but computationally expensive<br>
+                    • High variance in performance estimate
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>Why K-Fold CV?</strong> Single train/val split wastes data and can give misleading results if the split is unlucky. K-Fold uses all data for both training and validation, providing more reliable performance estimates.<br><br>
+
+                <strong>Choosing K:</strong><br>
+                • <strong>K=5</strong>: Good balance, commonly used<br>
+                • <strong>K=10</strong>: Standard choice, low bias<br>
+                • <strong>K=n (LOOCV)</strong>: Maximum data usage, high computational cost<br>
+                • <strong>K=3</strong>: Fast but higher variance<br><br>
+
+                <strong>Bias-Variance Tradeoff:</strong><br>
+                • Small K (e.g., 3): High bias (fewer training samples), low variance, faster<br>
+                • Large K (e.g., 10): Low bias (more training samples), higher variance, slower<br>
+                • LOOCV (K=n): Minimal bias, maximum variance<br><br>
+
+                <strong>Computational Cost:</strong> K-Fold requires training K models. For large datasets or complex models, use smaller K (3-5). For small datasets, use larger K (10) or LOOCV.<br><br>
+
+                <strong>When to Use:</strong><br>
+                • Small datasets (< 10,000 samples)<br>
+                • Model comparison and selection<br>
+                • Hyperparameter tuning with nested CV<br>
+                • Assessing model stability
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Variants of Cross Validation</h3>
+
+            <div class="formula-box" style="background: #e3f2fd; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Stratified K-Fold</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Classification with imbalanced classes<br>
+                    <strong>Method:</strong> Preserves class distribution in each fold<br>
+                    <strong>Benefit:</strong> Ensures each fold is representative<br>
+                    <strong>Example:</strong> 90% class A, 10% class B → each fold has same ratio
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff8e1; border-left-color: #f39c12;">
+                <div class="label" style="color: #f39c12;">Repeated K-Fold</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Need more robust estimates<br>
+                    <strong>Method:</strong> Run K-Fold multiple times with different random splits<br>
+                    <strong>Benefit:</strong> Reduces variance from random partitioning<br>
+                    <strong>Example:</strong> 5-Fold repeated 3 times = 15 models trained
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">Time Series CV</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Temporal data (stock prices, sensor data)<br>
+                    <strong>Method:</strong> Train on past data, validate on future data<br>
+                    <strong>Benefit:</strong> Respects temporal ordering (no data leakage)<br>
+                    <strong>Example:</strong> Expanding window: train on [1:100], validate [101:120], then [1:120], validate [121:140]
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #ffebee; border-left-color: #e74c3c;">
+                <div class="label" style="color: #e74c3c;">Group K-Fold</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Use case:</strong> Data with natural groupings (patients, users)<br>
+                    <strong>Method:</strong> Ensure same group never in both train and val<br>
+                    <strong>Benefit:</strong> Prevents data leakage from correlated samples<br>
+                    <strong>Example:</strong> Medical data - all scans from same patient stay together
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Best Practices</h3>
+            <div class="info-text" style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 15px;">
+                ✅ <strong>Do:</strong> Use stratified K-Fold for classification<br>
+                ✅ <strong>Do:</strong> Fit preprocessing (scaling, encoding) on each training fold separately<br>
+                ✅ <strong>Do:</strong> Use nested CV for hyperparameter tuning (outer loop = performance, inner loop = tuning)<br>
+                ✅ <strong>Do:</strong> Report mean ± std deviation<br>
+                ✅ <strong>Do:</strong> Use same folds when comparing models<br><br>
+
+                ❌ <strong>Don't:</strong> Fit preprocessing on entire dataset before CV (data leakage!)<br>
+                ❌ <strong>Don't:</strong> Use standard K-Fold for time series (use time-based split)<br>
+                ❌ <strong>Don't:</strong> Use K-Fold for final model training (train on all data after CV)<br>
+                ❌ <strong>Don't:</strong> Tune hyperparameters on test set (use nested CV or separate val set)
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/ml/k-fold-cv.js"></script>
+</body>
+</html>

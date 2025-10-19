@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Object Detection Metrics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Object Detection Metrics</h2>
+            <p>Essential metrics for evaluating object detection models: IoU, mAP, Precision-Recall curves</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive IoU (Intersection over Union) Calculator</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Drag the sliders to adjust the predicted bounding box and see how IoU changes. IoU measures overlap between ground truth and prediction.
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 40px; margin: 30px 0;">
+                <div>
+                    <div id="iou-plot" style="width: 100%; height: 400px;"></div>
+                </div>
+                
+                <div>
+                    <h4 style="margin-bottom: 20px; color: #333;">Bounding Box Controls</h4>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label style="font-weight: 500; display: block; margin-bottom: 8px;">Predicted Box X:</label>
+                        <input type="range" id="pred-x" min="0" max="400" value="150" style="width: 100%;" oninput="updateIoU()">
+                        <span id="pred-x-val" style="color: #666;">150</span>
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label style="font-weight: 500; display: block; margin-bottom: 8px;">Predicted Box Y:</label>
+                        <input type="range" id="pred-y" min="0" max="400" value="150" style="width: 100%;" oninput="updateIoU()">
+                        <span id="pred-y-val" style="color: #666;">150</span>
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label style="font-weight: 500; display: block; margin-bottom: 8px;">Predicted Box Width:</label>
+                        <input type="range" id="pred-w" min="50" max="300" value="150" style="width: 100%;" oninput="updateIoU()">
+                        <span id="pred-w-val" style="color: #666;">150</span>
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <label style="font-weight: 500; display: block; margin-bottom: 8px;">Predicted Box Height:</label>
+                        <input type="range" id="pred-h" min="50" max="300" value="150" style="width: 100%;" oninput="updateIoU()">
+                        <span id="pred-h-val" style="color: #666;">150</span>
+                    </div>
+                    
+                    <div class="stat-card" style="margin-top: 30px;">
+                        <div class="stat-label">IoU Score</div>
+                        <div class="stat-value" id="iou-value" style="font-size: 48px;">-</div>
+                    </div>
+                    
+                    <div style="margin-top: 20px; padding: 15px; background: #f0f8ff; border-radius: 8px; font-size: 14px;">
+                        <strong>Interpretation:</strong><br>
+                        IoU > 0.5: Good overlap ✓<br>
+                        IoU > 0.7: Very good overlap ✓✓<br>
+                        IoU > 0.9: Excellent overlap ✓✓✓
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive mAP Visualization</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust detection confidence threshold to see how Precision and Recall change. Watch the Precision-Recall curve and AP calculation!
+            </div>
+            
+            <div style="margin: 30px 0;">
+                <div style="margin-bottom: 20px;">
+                    <label style="font-weight: 500; display: block; margin-bottom: 8px;">Confidence Threshold: <span id="conf-threshold-val" style="color: #ff6b35; font-weight: 600;">0.5</span></label>
+                    <input type="range" id="conf-threshold" min="0" max="1" step="0.05" value="0.5" style="width: 100%;" oninput="updatePRCurve()">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Precision-Recall Curve</h4>
+                        <div id="pr-curve-plot" style="width: 100%; height: 400px;"></div>
+                    </div>
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Metrics at Current Threshold</h4>
+                        <div class="stats-grid" style="grid-template-columns: 1fr;">
+                            <div class="stat-card">
+                                <div class="stat-label">Precision</div>
+                                <div class="stat-value" id="current-precision">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Recall</div>
+                                <div class="stat-value" id="current-recall">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">F1 Score</div>
+                                <div class="stat-value" id="current-f1">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Average Precision (AP)</div>
+                                <div class="stat-value" id="ap-value" style="font-size: 36px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>IoU (Intersection over Union)</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is IoU?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    IoU (Jaccard Index) measures the overlap between two bounding boxes. It's the ratio of the intersection area to the union area. Used to determine if a detection is correct (True Positive) or incorrect (False Positive).
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">IoU Formula</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{IoU} = \frac{\text{Area of Intersection}}{\text{Area of Union}}$$
+                </div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{IoU} = \frac{|A \cap B|}{|A \cup B|} = \frac{|A \cap B|}{|A| + |B| - |A \cap B|}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Range:</strong> \([0, 1]\) where 0 = no overlap, 1 = perfect overlap<br>
+                    • \(\text{IoU} = 0\): No overlap<br>
+                    • \(\text{IoU} = 1\): Perfect overlap (boxes identical)<br>
+                    • \(\text{IoU} \geq 0.5\): Typically considered True Positive (PASCAL VOC)<br>
+                    • \(\text{IoU} \geq 0.75\): Stricter threshold (COCO dataset)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Precision and Recall in Object Detection</h3>
+            
+            <div class="formula-box">
+                <div class="label">True Positive (TP)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    Detection with \(\text{IoU} \geq \text{threshold}\) with a ground truth box<br>
+                    <em>Example: Correctly detected a car with good overlap</em>
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">False Positive (FP)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    Detection with \(\text{IoU} < \text{threshold}\) OR duplicate detection OR detection with no matching ground truth<br>
+                    <em>Example: Detected a car where there isn't one, or poor overlap</em>
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">False Negative (FN)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    Ground truth box that was not detected<br>
+                    <em>Example: Missed a car that exists in the image</em>
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Precision & Recall</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Precision} = \frac{TP}{TP + FP}$$
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Recall} = \frac{TP}{TP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Precision:</strong> Of all detections, how many are correct?<br>
+                    <strong>Recall:</strong> Of all ground truth objects, how many did we detect?
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Average Precision (AP)</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is AP?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Average Precision (AP) summarizes the Precision-Recall curve as a single number. It represents the average precision at different recall levels. AP is calculated for a single class.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">AP Calculation Steps</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1.</strong> Sort all detections by confidence score (highest first)<br>
+                    <strong>2.</strong> For each detection, calculate Precision and Recall<br>
+                    <strong>3.</strong> Plot Precision-Recall curve<br>
+                    <strong>4.</strong> Calculate area under the curve (AUC)<br>
+                    <strong>5.</strong> AP = Area under Precision-Recall curve
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">AP Formula (11-point interpolation - PASCAL VOC)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{AP} = \frac{1}{11} \sum_{r \in \{0, 0.1, \ldots, 1.0\}} P_{\text{interp}}(r)$$
+                </div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$P_{\text{interp}}(r) = \max_{r' \geq r} P(r')$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Average precision at 11 recall points (0%, 10%, 20%, ..., 100%)<br>
+                    Takes maximum precision at each recall level to smooth the curve
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">AP Formula (All-point interpolation - COCO)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{AP} = \sum_{n} (R_n - R_{n-1}) \times P_{\text{interp}}(R_n)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Uses all recall points, more accurate than 11-point method<br>
+                    Calculates area under Precision-Recall curve
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mean Average Precision (mAP)</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is mAP?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    mAP (mean Average Precision) is the mean of AP across all classes. It's the primary metric for evaluating object detection models. Higher mAP = better model.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">mAP Formula</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\text{mAP} = \frac{1}{N} \sum_{i=1}^{N} \text{AP}_i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(N\) - number of classes<br>
+                    • \(\text{AP}_i\) - Average Precision for class \(i\)<br>
+                    <strong>Example:</strong> For PASCAL VOC (20 classes), calculate AP for each class, then average
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">mAP Variants</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>mAP@0.5 (PASCAL VOC):</strong> mAP at IoU threshold = 0.5<br>
+                    <strong>mAP@0.75:</strong> mAP at stricter IoU threshold = 0.75<br>
+                    <strong>mAP@[0.5:0.95] (COCO):</strong> Average mAP over IoU thresholds from 0.5 to 0.95 (step 0.05)<br>
+                    <strong>mAP@Small/Medium/Large:</strong> mAP for different object sizes
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common IoU Thresholds</h3>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">PASCAL VOC</div>
+                    <div style="font-size: 32px; font-weight: 600; color: #4a90e2; margin: 10px 0;">0.5</div>
+                    <div style="font-size: 14px; color: #666;">Lenient threshold</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">COCO (strict)</div>
+                    <div style="font-size: 32px; font-weight: 600; color: #ff6b35; margin: 10px 0;">0.75</div>
+                    <div style="font-size: 14px; color: #666;">Requires precise localization</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">COCO (range)</div>
+                    <div style="font-size: 32px; font-weight: 600; color: #4caf50; margin: 10px 0;">0.5:0.95</div>
+                    <div style="font-size: 14px; color: #666;">Multiple thresholds averaged</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Non-Maximum Suppression (NMS)</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is NMS?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Object detectors often produce multiple overlapping detections for the same object. NMS removes duplicate detections by keeping only the highest confidence box and suppressing others that overlap significantly.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">NMS Algorithm</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1.</strong> Sort all detections by confidence score (descending)<br>
+                    <strong>2.</strong> Select detection with highest confidence<br>
+                    <strong>3.</strong> Remove all detections with \(\text{IoU} > \text{NMS threshold}\) (e.g., 0.5)<br>
+                    <strong>4.</strong> Repeat steps 2-3 for remaining detections<br>
+                    <strong>5.</strong> Return selected detections
+                </div>
+            </div>
+            
+            <div class="info-text">
+                <strong>NMS Threshold:</strong> Typically 0.4-0.5. Lower threshold = more aggressive suppression (fewer detections). Higher threshold = keep more overlapping boxes.
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            
+            <div class="info-text">
+                <strong>Why IoU matters:</strong> IoU determines if a detection is correct. Too low threshold = easy to get high mAP. Too high = very strict, harder to achieve.<br><br>
+                
+                <strong>Precision-Recall Tradeoff:</strong> Lower confidence threshold → higher recall but lower precision. Higher threshold → higher precision but lower recall.<br><br>
+                
+                <strong>mAP vs Accuracy:</strong> mAP accounts for localization quality (via IoU) and confidence scores. More comprehensive than simple accuracy.<br><br>
+                
+                <strong>Common Benchmarks:</strong><br>
+                • PASCAL VOC: 20 classes, mAP@0.5<br>
+                • COCO: 80 classes, mAP@[0.5:0.95], multiple object sizes<br>
+                • Open Images: 600 classes, large-scale evaluation
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Example Calculation</h3>
+            
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Scenario:</strong> Detecting cars in 3 images<br><br>
+                    
+                    <strong>Image 1:</strong> 2 cars (ground truth), 3 detections<br>
+                    • Detection 1: \(\text{IoU}=0.8\), confidence=0.9 → TP<br>
+                    • Detection 2: \(\text{IoU}=0.7\), confidence=0.85 → TP<br>
+                    • Detection 3: \(\text{IoU}=0.3\), confidence=0.6 → FP<br><br>
+                    
+                    <strong>Image 2:</strong> 1 car (ground truth), 0 detections → 1 FN<br><br>
+                    
+                    <strong>Image 3:</strong> 3 cars (ground truth), 2 detections<br>
+                    • Detection 4: \(\text{IoU}=0.9\), confidence=0.95 → TP<br>
+                    • Detection 5: \(\text{IoU}=0.6\), confidence=0.7 → TP<br>
+                    • 1 car not detected → 1 FN<br><br>
+                    
+                    <strong>Results:</strong> TP=4, FP=1, FN=2<br><br>
+                    
+                    $$\text{Precision} = \frac{4}{4+1} = 0.8 = 80\%$$
+                    
+                    $$\text{Recall} = \frac{4}{4+2} = 0.667 = 66.7\%$$
+                    
+                    $$F_1 = \frac{2 \times 0.8 \times 0.667}{0.8 + 0.667} = 0.727 = 72.7\%$$
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/metrics/object-detection-metrics.js"></script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistic Regression - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Logistic Regression</h2>
+            <p>Binary classification algorithm with interactive visualization. Add points of different classes and see the decision boundary!</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Select a class (Class 0 or Class 1), then click "Enable Add Point Mode" and click on the plot to add points. The decision boundary will update automatically!
+            </div>
+            <div class="controls">
+                <button class="btn" id="class-0-btn" onclick="selectClass(0)" style="background: #4a90e2;">Add Class 0 (Blue)</button>
+                <button class="btn" id="class-1-btn" onclick="selectClass(1)" style="background: #e74c3c;">Add Class 1 (Red)</button>
+                <button class="btn" id="add-point-btn" onclick="toggleAddPointMode()">Enable Add Point Mode</button>
+                <button class="btn btn-secondary" onclick="addRandomPoints()">Add Random Points</button>
+                <button class="btn btn-secondary" onclick="resetData()">Reset Data</button>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Weight (w)</div>
+                    <div class="stat-value" id="stat-weight">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Bias (b)</div>
+                    <div class="stat-value" id="stat-bias">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Accuracy</div>
+                    <div class="stat-value" id="stat-accuracy">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Points</div>
+                    <div class="stat-value" id="stat-points">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Logistic regression is a classification algorithm that predicts the probability of a binary outcome (0 or 1). It uses the sigmoid function to transform a linear combination of features into a probability between 0 and 1. The algorithm learns optimal parameters by maximizing the likelihood of observing the training data, typically using gradient descent optimization.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training data: pairs of (x, y) values<br>
+                    • <strong>x</strong> - independent variable (feature)<br>
+                    • <strong>y</strong> - binary target (0 or 1)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Parameters: <strong>w</strong> (weight) and <strong>b</strong> (bias)<br>
+                    • Probability function: P(y=1) = σ(wx + b)<br>
+                    • Decision boundary: point where P(y=1) = 0.5<br>
+                    • Performance metrics: Accuracy, Precision, Recall, F1-Score
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Sigmoid Function</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\sigma(z) = \frac{1}{1 + e^{-z}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>σ(z)</strong> - sigmoid output, ranges from 0 to 1<br>
+                    • <strong>z</strong> - linear combination (z = wx + b)<br>
+                    • <strong>e</strong> - Euler's number (≈ 2.718)<br>
+                    • Sigmoid maps any real number to probability [0, 1]
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Prediction Function</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$P(y=1|x) = \sigma(wx + b) = \frac{1}{1 + e^{-(wx+b)}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>P(y=1|x)</strong> - probability that y=1 given input x<br>
+                    • <strong>w</strong> - weight (how much x influences prediction)<br>
+                    • <strong>b</strong> - bias (threshold adjustment)<br>
+                    • <strong>x</strong> - input feature
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Decision Rule</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\hat{y} = \begin{cases} 1 & \text{if } P(y=1|x) \geq 0.5 \\ 0 & \text{otherwise} \end{cases}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>ŷ</strong> - predicted class (0 or 1)<br>
+                    • Decision threshold is typically 0.5<br>
+                    • Can be adjusted based on business requirements
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Binary Cross-Entropy Loss</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$L = -\frac{1}{n} \sum_{i=1}^{n} \left[ y_i \log(\hat{y}_i) + (1-y_i) \log(1-\hat{y}_i) \right]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>n</strong> - number of training examples<br>
+                    • <strong>y</strong> - actual label (0 or 1)<br>
+                    • <strong>ŷ</strong> - predicted probability<br>
+                    • <strong>log</strong> - natural logarithm<br>
+                    • Lower loss = better fit
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Gradient Descent Update</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$w = w - \alpha \cdot \frac{\partial L}{\partial w}$$
+                    $$b = b - \alpha \cdot \frac{\partial L}{\partial b}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>α</strong> - learning rate (step size)<br>
+                    • <strong>∂L/∂w</strong> - gradient of loss with respect to weight<br>
+                    • <strong>∂L/∂b</strong> - gradient of loss with respect to bias<br>
+                    • Parameters updated iteratively until convergence
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>When to use:</strong> Logistic regression is ideal for binary classification problems where you need probability estimates (spam detection, disease diagnosis, customer churn prediction).<br><br>
+                <strong>Advantages:</strong> Provides probability scores, interpretable coefficients, works well with linearly separable data, less prone to overfitting than complex models.<br><br>
+                <strong>Limitations:</strong> Assumes linear decision boundary, may underperform with complex non-linear relationships. For such cases, consider polynomial features or other algorithms.<br><br>
+                <strong>Decision Boundary:</strong> The line where P(y=1) = 0.5, dividing the space into two regions for class 0 and class 1.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/logistic-regression.js"></script>
+</body>
+</html>

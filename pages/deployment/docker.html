@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker & Containerization - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Docker & Containerization</h2>
+            <p>Package ML models and applications in portable, reproducible containers</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Docker Architecture</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Visualize how Docker images, containers, and layers work together.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="visualizeArchitecture()">Show Architecture</button>
+                <button class="btn" onclick="visualizeLayers()">Show Image Layers</button>
+            </div>
+            <div id="docker-visualization"></div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Container Lifecycle</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Step through the lifecycle of a Docker container from image to running state.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="stepLifecycle()">Next Step</button>
+                <button class="btn btn-secondary" onclick="resetLifecycle()">Reset</button>
+            </div>
+            <div id="lifecycle-plot"></div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Current Stage</div>
+                    <div class="stat-value" id="stat-stage">Image</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Container Status</div>
+                    <div class="stat-value" id="stat-status">Not Created</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>What is Docker?</h3>
+            <p>Docker is a platform for developing, shipping, and running applications in containers - lightweight, portable, self-contained environments.</p>
+
+            <div class="formula-box">
+                <strong>Core Equation:</strong><br>
+                Container = Isolated Process + Dependencies + Configuration
+            </div>
+
+            <h4>Why Docker for ML?</h4>
+            <ul>
+                <li><strong>Reproducibility:</strong> Same environment everywhere (dev, staging, prod)</li>
+                <li><strong>Dependency isolation:</strong> No conflicts between projects</li>
+                <li><strong>Portability:</strong> Run anywhere (local, cloud, edge)</li>
+                <li><strong>Scalability:</strong> Easy to replicate and orchestrate</li>
+                <li><strong>Version control:</strong> Tag and version entire environments</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Core Concepts - Clear Distinctions</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🗂️ Docker Image</h4>
+                <p><strong>What:</strong> Read-only blueprint/template (like a class in OOP)</p>
+                <p><strong>Contains:</strong> Application code + Runtime + Libraries + Dependencies</p>
+                <p><strong>Structure:</strong> Base OS → Dependencies → Application → Config</p>
+                <p><strong>Properties:</strong></p>
+                <ul style="margin: 10px 0;">
+                    <li>Immutable (never changes once built)</li>
+                    <li>Composed of layers (each instruction = new layer)</li>
+                    <li>Cacheable (unchanged layers reused for speed)</li>
+                    <li>Stored in registries (Docker Hub, ECR, GCR)</li>
+                </ul>
+                <p><strong>Analogy:</strong> Recipe or blueprint for a house</p>
+                <p><strong>Size:</strong> Typically 100MB - 2GB</p>
+            </div>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📦 Docker Container</h4>
+                <p><strong>What:</strong> Running instance of an image (like an object in OOP)</p>
+                <p><strong>Contains:</strong> Active process + File system + Network + Isolated environment</p>
+                <p><strong>Lifecycle:</strong> Created → Running → Stopped → Removed</p>
+                <p><strong>Properties:</strong></p>
+                <ul style="margin: 10px 0;">
+                    <li>Ephemeral (can be created/destroyed easily)</li>
+                    <li>Isolated (own process space, network, mounts)</li>
+                    <li>Lightweight (shares host OS kernel, not full VM)</li>
+                    <li>Stateless (data lost unless using volumes)</li>
+                </ul>
+                <p><strong>Analogy:</strong> Actual house built from blueprint</p>
+                <p><strong>Performance:</strong> Near-native, seconds to start</p>
+            </div>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📝 Dockerfile</h4>
+                <p><strong>What:</strong> Instructions to build an image (like source code)</p>
+                <p><strong>Contains:</strong> FROM, RUN, COPY, CMD, EXPOSE commands</p>
+                <p><strong>Purpose:</strong> Defines how to construct the image</p>
+                <p><strong>Key Instructions:</strong></p>
+                <ul style="margin: 10px 0;">
+                    <li>FROM - Base image (e.g., python:3.9-slim)</li>
+                    <li>RUN - Execute commands (install packages)</li>
+                    <li>COPY - Copy files from host to image</li>
+                    <li>CMD - Default command when container starts</li>
+                    <li>EXPOSE - Document which ports to expose</li>
+                </ul>
+                <p><strong>Analogy:</strong> Construction instructions/blueprint</p>
+                <p><strong>Best Practice:</strong> Order matters - dependencies first, code last</p>
+            </div>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">💾 Docker Volume</h4>
+                <p><strong>What:</strong> Persistent storage outside container (survives container deletion)</p>
+                <p><strong>Purpose:</strong> Store data that needs to persist (models, databases, logs)</p>
+                <p><strong>Types:</strong></p>
+                <ul style="margin: 10px 0;">
+                    <li>Named volumes (managed by Docker)</li>
+                    <li>Bind mounts (direct host directory mapping)</li>
+                    <li>tmpfs mounts (temporary in-memory storage)</li>
+                </ul>
+                <p><strong>Use Cases:</strong></p>
+                <ul style="margin: 10px 0;">
+                    <li>Store trained ML models</li>
+                    <li>Database data persistence</li>
+                    <li>Share data between containers</li>
+                    <li>Development: mount code for live reload</li>
+                </ul>
+                <p><strong>Analogy:</strong> External hard drive attached to computer</p>
+            </div>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔗 Docker Compose</h4>
+                <p><strong>What:</strong> Tool for defining multi-container applications (YAML config)</p>
+                <p><strong>Purpose:</strong> Manage multiple services together (API + Database + Cache)</p>
+                <p><strong>Capabilities:</strong></p>
+                <ul style="margin: 10px 0;">
+                    <li>Define multiple services in single file</li>
+                    <li>Configure networks between containers</li>
+                    <li>Manage volumes and environment variables</li>
+                    <li>Start/stop entire application with one command</li>
+                </ul>
+                <p><strong>Use Case:</strong> ML API + PostgreSQL + Redis cache as single application</p>
+                <p><strong>Commands:</strong> docker-compose up / down / logs / ps</p>
+                <p><strong>Analogy:</strong> Architect's master plan for entire building complex</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Relationship Between Concepts</h3>
+
+            <div class="formula-box">
+                <strong>Flow:</strong><br>
+                Dockerfile → <em>builds</em> → Image → <em>creates</em> → Container → <em>mounts</em> → Volume<br><br>
+                Docker Compose → <em>orchestrates</em> → Multiple Containers + Networks + Volumes
+            </div>
+
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Concept</th>
+                        <th>Mutable?</th>
+                        <th>Stored Where?</th>
+                        <th>Analogy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Dockerfile</strong></td>
+                        <td>Yes (text file)</td>
+                        <td>Version control (Git)</td>
+                        <td>Recipe/Instructions</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Image</strong></td>
+                        <td>No (immutable)</td>
+                        <td>Registry (Docker Hub)</td>
+                        <td>Blueprint/Class</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Container</strong></td>
+                        <td>Yes (running state)</td>
+                        <td>Host machine</td>
+                        <td>Running instance/Object</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Volume</strong></td>
+                        <td>Yes (data storage)</td>
+                        <td>Host filesystem</td>
+                        <td>External hard drive</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Compose file</strong></td>
+                        <td>Yes (YAML config)</td>
+                        <td>Version control (Git)</td>
+                        <td>Master plan</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Docker Workflow for ML</h3>
+
+            <div class="formula-box">
+                <strong>Development Workflow:</strong><br>
+                1. Write Dockerfile (define environment)<br>
+                2. Build image (docker build)<br>
+                3. Run container (docker run with volume mounts)<br>
+                4. Develop/test (code changes reflected via volumes)<br>
+                5. Stop container when done (docker stop)
+            </div>
+
+            <div class="formula-box">
+                <strong>Production Workflow:</strong><br>
+                1. Build optimized image (multi-stage build)<br>
+                2. Push to registry (docker push)<br>
+                3. Pull on production server (docker pull)<br>
+                4. Run with production config (environment variables)<br>
+                5. Monitor and scale (orchestration tools)
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Docker vs Virtual Machines</h3>
+
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>Docker Container</th>
+                        <th>Virtual Machine</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>OS</strong></td>
+                        <td>Shares host kernel</td>
+                        <td>Full guest OS</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Size</strong></td>
+                        <td>MBs (lightweight)</td>
+                        <td>GBs (heavy)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Startup</strong></td>
+                        <td>Seconds</td>
+                        <td>Minutes</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Performance</strong></td>
+                        <td>Near-native</td>
+                        <td>Overhead from hypervisor</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Isolation</strong></td>
+                        <td>Process-level</td>
+                        <td>Full hardware isolation</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Portability</strong></td>
+                        <td>Highly portable</td>
+                        <td>Less portable</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Use Case</strong></td>
+                        <td>Microservices, ML APIs</td>
+                        <td>Full OS isolation needed</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Best Practices</h3>
+
+            <h4>Image Optimization</h4>
+            <ul>
+                <li><strong>Use slim base images:</strong> python:3.9-slim vs python:3.9 (10x smaller)</li>
+                <li><strong>Multi-stage builds:</strong> Separate build and runtime stages</li>
+                <li><strong>Layer caching:</strong> Put dependencies first, code last</li>
+                <li><strong>.dockerignore:</strong> Exclude .git, __pycache__, *.pyc</li>
+                <li><strong>Combine commands:</strong> Chain RUN commands with &&</li>
+            </ul>
+
+            <h4>Security</h4>
+            <ul>
+                <li><strong>Non-root user:</strong> Run container as unprivileged user</li>
+                <li><strong>Scan vulnerabilities:</strong> Use docker scan or Trivy</li>
+                <li><strong>Secrets management:</strong> Never hardcode, use env vars or vault</li>
+                <li><strong>Update base images:</strong> Regularly rebuild with latest patches</li>
+                <li><strong>Minimal packages:</strong> Install only required dependencies</li>
+            </ul>
+
+            <h4>Development</h4>
+            <ul>
+                <li><strong>Volume mounts:</strong> Mount code directory for live reloading</li>
+                <li><strong>Docker Compose:</strong> Define entire dev environment</li>
+                <li><strong>Environment variables:</strong> Different configs per environment</li>
+                <li><strong>Health checks:</strong> Add HEALTHCHECK instruction</li>
+                <li><strong>Logging:</strong> Output to stdout/stderr for docker logs</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Container Orchestration</h3>
+
+            <h4>Docker Swarm</h4>
+            <ul>
+                <li><strong>Native Docker orchestration:</strong> Built into Docker</li>
+                <li><strong>Features:</strong> Load balancing, service discovery, rolling updates</li>
+                <li><strong>Use case:</strong> Small-scale deployments (1-10 nodes)</li>
+                <li><strong>Complexity:</strong> Simple, easy to learn</li>
+            </ul>
+
+            <h4>Kubernetes (K8s)</h4>
+            <ul>
+                <li><strong>Production-grade orchestration:</strong> Industry standard</li>
+                <li><strong>Features:</strong> Auto-scaling, self-healing, load balancing, config management</li>
+                <li><strong>Use case:</strong> Large-scale ML deployments, microservices (10+ nodes)</li>
+                <li><strong>Complexity:</strong> Steep learning curve, powerful capabilities</li>
+                <li><strong>Key concepts:</strong> Pods, Services, Deployments, ConfigMaps, Secrets</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <ul>
+                <li><strong>Image ≠ Container:</strong> Image is template, Container is running instance</li>
+                <li><strong>Containers are ephemeral:</strong> Use volumes for persistent data</li>
+                <li><strong>Layer caching matters:</strong> Order Dockerfile instructions correctly</li>
+                <li><strong>Lighter is better:</strong> Slim images = faster builds & deployments</li>
+                <li><strong>Compose for development:</strong> Multi-container setups made easy</li>
+                <li><strong>Orchestration for production:</strong> K8s for scale, Swarm for simplicity</li>
+                <li><strong>Security first:</strong> Scan images, use non-root users, manage secrets properly</li>
+                <li><strong>Reproducibility:</strong> Same image runs identically everywhere</li>
+            </ul>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/docker.js"></script>
+</body>
+</html>

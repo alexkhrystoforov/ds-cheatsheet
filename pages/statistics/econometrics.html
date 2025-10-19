@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Econometrics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Econometrics & Linear Regression</h2>
+            <p>Ordinary Least Squares (OLS), coefficient interpretation, multicollinearity, and regression diagnostics</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive OLS Regression</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Click on the plot to add data points. Watch how the OLS regression line, coefficients, and R² update in real-time. See residuals visualized!
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Regression Plot</h4>
+                    <div id="ols-plot" style="width: 100%; height: 500px;"></div>
+                    <div style="margin-top: 15px;">
+                        <button class="btn" onclick="addRandomPoint()">Add Random Point</button>
+                        <button class="btn btn-secondary" onclick="resetData()">Reset Data</button>
+                        <label style="margin-left: 20px;">
+                            <input type="checkbox" id="show-residuals" onchange="updateVisualization()" checked>
+                            Show Residuals
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Right Column: Statistics -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Regression Coefficients</h4>
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Intercept (β₀)</div>
+                                <div class="stat-value" id="coef-intercept" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Slope (β₁)</div>
+                                <div class="stat-value" id="coef-slope" style="font-size: 24px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Model Quality</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">R²</div>
+                                <div class="stat-value" id="r-squared" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Adj R²</div>
+                                <div class="stat-value" id="adj-r-squared" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">MSE</div>
+                                <div class="stat-value" id="mse-value" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">RMSE</div>
+                                <div class="stat-value" id="rmse-value" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Regression Equation</h4>
+                        <div class="stat-card">
+                            <div class="stat-label">Model</div>
+                            <div id="equation" style="font-size: 16px; font-family: 'Courier New', monospace; color: #333; margin-top: 8px;">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Linear Regression Model</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is Linear Regression?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Linear regression models the relationship between dependent variable (Y) and independent variables (X). <strong>Linear in PARAMETERS (weights/coefficients), not necessarily in features!</strong> You can have Y = β₀ + β₁X + β₂X² and it's still linear regression because it's linear in the β parameters.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Simple Linear Regression</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$Y_i = \beta_0 + \beta_1 X_i + \varepsilon_i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(Y_i\) - dependent variable (outcome)<br>
+                    • \(X_i\) - independent variable (predictor)<br>
+                    • \(\beta_0\) - intercept (value of Y when X = 0)<br>
+                    • \(\beta_1\) - slope (change in Y for unit change in X)<br>
+                    • \(\varepsilon_i\) - error term (residual)<br><br>
+
+                    <strong>Key insight:</strong> Linear in parameters \(\beta\), not X!
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Multiple Linear Regression</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \cdots + \beta_p X_p + \varepsilon$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Multiple predictors, but still linear in parameters<br>
+                    Can include polynomial terms: \(Y = \beta_0 + \beta_1 X + \beta_2 X^2\) (still linear regression!)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Features Can Be Non-Linear!</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Examples of Linear Regression:</strong><br>
+                    • \(Y = \beta_0 + \beta_1 X + \beta_2 X^2\) ✅ (polynomial)<br>
+                    • \(Y = \beta_0 + \beta_1 \log(X)\) ✅ (logarithmic)<br>
+                    • \(Y = \beta_0 + \beta_1 \sin(X)\) ✅ (trigonometric)<br>
+                    • \(Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_1 X_2\) ✅ (interaction)<br><br>
+
+                    <strong>Why linear regression?</strong><br>
+                    Because the relationship between \(Y\) and the parameters \(\beta\) is linear!<br>
+                    \(Y = \beta_0 \cdot 1 + \beta_1 \cdot X + \beta_2 \cdot X^2\) is a linear combination of \(\beta\)s.
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Ordinary Least Squares (OLS)</h3>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is OLS?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    OLS finds the "best fit" line by minimizing the sum of squared residuals. Most common method for estimating regression coefficients.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">OLS Objective</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\min_{\beta_0, \beta_1} \sum_{i=1}^{n} (Y_i - \hat{Y}_i)^2 = \min \sum_{i=1}^{n} \varepsilon_i^2$$
+                </div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\min \sum_{i=1}^{n} (Y_i - \beta_0 - \beta_1 X_i)^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Why squared errors?</strong><br>
+                    • Penalizes large errors more<br>
+                    • Mathematically convenient (differentiable)<br>
+                    • Has unique solution<br>
+                    • Equivalent to Maximum Likelihood under normality assumption
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">OLS Solution (Closed Form)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\beta_1 = \frac{\sum_{i=1}^{n}(X_i - \bar{X})(Y_i - \bar{Y})}{\sum_{i=1}^{n}(X_i - \bar{X})^2} = \frac{\text{Cov}(X, Y)}{\text{Var}(X)}$$
+                </div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\beta_0 = \bar{Y} - \beta_1 \bar{X}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Regression line always passes through point \((\bar{X}, \bar{Y})\)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Matrix Form (Multiple Regression)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\hat{\boldsymbol{\beta}} = (\mathbf{X}^T \mathbf{X})^{-1} \mathbf{X}^T \mathbf{Y}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Normal equations - closed form solution for all coefficients
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Multicollinearity</h3>
+
+            <div class="formula-box" style="background: #ffebee; border-left-color: #e74c3c;">
+                <div class="label" style="color: #e74c3c;">What is Multicollinearity?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Strong correlation between independent variables (predictors). Makes it hard to isolate individual effects of each variable. Major problem in regression!
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Fixing Multicollinearity</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Remove Correlated Variables:</strong><br>
+                    Drop one of the highly correlated predictors<br><br>
+
+                    <strong>2. Combine Variables:</strong><br>
+                    Create composite variable (e.g., average, PCA)<br><br>
+
+                    <strong>3. Increase Sample Size:</strong><br>
+                    More data can help stabilize estimates<br><br>
+
+                    <strong>4. Regularization:</strong><br>
+                    Ridge regression, Lasso (penalize large coefficients)<br><br>
+
+                    <strong>5. Accept It:</strong><br>
+                    If goal is prediction (not interpretation), may be OK
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Residual Analysis</h3>
+            
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">What are Residuals?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Residuals (errors) are the difference between observed and predicted values. Analyzing residuals helps check regression assumptions and model quality.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Residual Definition</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $\varepsilon_i = Y_i - \hat{Y}_i = Y_i - (\beta_0 + \beta_1 X_i)$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Residuals represent unexplained variation in Y
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">OLS Assumptions (Check with Residuals)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Linearity:</strong><br>
+                    Relationship between X and Y is linear<br>
+                    <em>Check:</em> Residuals vs fitted values - should show random scatter<br><br>
+                    
+                    <strong>2. Independence:</strong><br>
+                    Observations are independent<br>
+                    <em>Check:</em> Durbin-Watson test for time series<br><br>
+                    
+                    <strong>3. Homoscedasticity:</strong><br>
+                    Constant variance of errors (σ² constant)<br>
+                    <em>Check:</em> Residuals vs fitted - no funnel shape<br><br>
+                    
+                    <strong>4. Normality:</strong><br>
+                    Errors are normally distributed<br>
+                    <em>Check:</em> Q-Q plot, histogram of residuals<br><br>
+                    
+                    <strong>5. No Multicollinearity:</strong><br>
+                    Predictors not highly correlated<br>
+                    <em>Check:</em> VIF, correlation matrix
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>Linear in parameters, not features:</strong><br>
+                Y = β₀ + β₁X + β₂X² is STILL linear regression! Linear refers to coefficients (β), not X.<br><br>
+                
+                <strong>OLS = Maximum Likelihood:</strong><br>
+                Under normality assumption, OLS estimates are identical to maximum likelihood estimates. This is why we use squared errors!<br><br>
+                
+                <strong>Coefficient ≠ Importance:</strong><br>
+                β₁ = 100 doesn't mean more important than β₂ = 2 if they're on different scales. Standardize to compare!<br><br>
+                
+                <strong>R² can be misleading:</strong><br>
+                High R² doesn't mean good model if assumptions violated. Low R² doesn't mean bad model if predictions are good. Always check residuals!<br><br>
+                
+                <strong>Multicollinearity paradox:</strong><br>
+                Model can predict well but coefficients are meaningless. If goal is prediction only, multicollinearity is less of a problem.<br><br>
+                
+                <strong>Sample size matters:</strong><br>
+                Need at least 10-20 observations per predictor. More is better for stable estimates and valid inference.<br><br>
+                
+                <strong>Outliers have huge impact:</strong><br>
+                OLS minimizes squared errors, so outliers heavily influence the fit. Consider robust regression if outliers present.
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common Mistakes</h3>
+            
+            <div class="info-text">
+                <strong>1. Confusing correlation with causation:</strong><br>
+                Regression shows association, not causation! Need experimental design or causal inference methods.<br><br>
+                
+                <strong>2. Extrapolating beyond data range:</strong><br>
+                Linear relationship may not hold outside observed X values. Be very careful with predictions outside range.<br><br>
+                
+                <strong>3. Including irrelevant variables:</strong><br>
+                More variables ≠ better model. Overfitting risk increases. Use Adj R², AIC, BIC for model selection.<br><br>
+                
+                <strong>4. Ignoring residual patterns:</strong><br>
+                Always plot residuals! Patterns indicate violated assumptions or missing variables.<br><br>
+                
+                <strong>5. Not checking multicollinearity:</strong><br>
+                Can lead to completely wrong interpretations. Always check VIF or correlation matrix.<br><br>
+                
+                <strong>6. Treating p-values as absolute truth:</strong><br>
+                p < 0.05 doesn't mean practically important. Consider effect size, confidence intervals, and context.<br><br>
+                
+                <strong>7. Using R² alone for model comparison:</strong><br>
+                Use Adj R² for models with different numbers of predictors. Better yet, use cross-validation.
+            </div>
+        </div>
+    </main>
+
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/statistics/econometrics.js"></script>
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hypothesis Testing - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Hypothesis Testing</h2>
+            <p>Statistical inference: p-values, t-tests, confidence intervals, and understanding causation</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive t-Test Calculator</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust sample statistics to see how t-statistic, p-value, and confidence interval change. Understand when to reject the null hypothesis!
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">t-Distribution & Test Statistic</h4>
+                    <div id="ttest-plot" style="width: 100%; height: 500px;"></div>
+                </div>
+                
+                <!-- Right Column: Parameters and Results -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Sample Data</h4>
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Sample Mean (x̄): <span id="sample-mean-val" style="color: #ff6b35;">100</span></label>
+                            <input type="range" id="sample-mean" min="90" max="110" step="0.5" value="100" style="width: 100%;" oninput="updateTTest()">
+                        </div>
+                        
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Sample Size (n): <span id="sample-size-val" style="color: #ff6b35;">30</span></label>
+                            <input type="range" id="sample-size" min="5" max="100" step="1" value="30" style="width: 100%;" oninput="updateTTest()">
+                        </div>
+                        
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Sample Std Dev (s): <span id="sample-std-val" style="color: #ff6b35;">10</span></label>
+                            <input type="range" id="sample-std" min="1" max="20" step="0.5" value="10" style="width: 100%;" oninput="updateTTest()">
+                        </div>
+                        
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Null Hypothesis (μ₀): <span id="null-mean-val" style="color: #ff6b35;">100</span></label>
+                            <input type="range" id="null-mean" min="90" max="110" step="0.5" value="100" style="width: 100%;" oninput="updateTTest()">
+                        </div>
+                        
+                        <div style="margin-bottom: 15px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Significance Level (α): <span id="alpha-val" style="color: #ff6b35;">0.05</span></label>
+                            <input type="range" id="alpha" min="0.01" max="0.10" step="0.01" value="0.05" style="width: 100%;" oninput="updateTTest()">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Test Results</h4>
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">t-statistic</div>
+                                <div class="stat-value" id="t-statistic" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">p-value</div>
+                                <div class="stat-value" id="p-value" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Degrees of Freedom</div>
+                                <div class="stat-value" id="df-value" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card" id="decision-card" style="grid-column: 1 / -1;">
+                                <div class="stat-label">Decision</div>
+                                <div class="stat-value" id="decision" style="font-size: 18px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">95% Confidence Interval</h4>
+                        <div class="stat-card">
+                            <div class="stat-label">CI for Population Mean</div>
+                            <div class="stat-value" id="ci-value" style="font-size: 18px;">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Hypothesis Testing Framework</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is Hypothesis Testing?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    A statistical method to make decisions about population parameters based on sample data. We test whether evidence is strong enough to reject a null hypothesis.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">The Five Steps</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. State the hypotheses:</strong><br>
+                    • H₀ (Null hypothesis): No effect, status quo<br>
+                    • H₁ (Alternative hypothesis): What we want to prove<br><br>
+                    
+                    <strong>2. Choose significance level (α):</strong><br>
+                    • Usually α = 0.05 (5% chance of Type I error)<br>
+                    • α = 0.01 for stricter test, α = 0.10 for lenient<br><br>
+                    
+                    <strong>3. Calculate test statistic:</strong><br>
+                    • t-statistic, z-statistic, χ², etc.<br>
+                    • Measures how far sample is from null hypothesis<br><br>
+                    
+                    <strong>4. Calculate p-value:</strong><br>
+                    • Probability of observing data this extreme if H₀ is true<br>
+                    • Lower p-value = stronger evidence against H₀<br><br>
+                    
+                    <strong>5. Make decision:</strong><br>
+                    • If p-value < α: Reject H₀ (statistically significant)<br>
+                    • If p-value ≥ α: Fail to reject H₀ (not significant)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Null and Alternative Hypotheses</h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">Null Hypothesis (H₀)</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Definition:</strong> Statement of no effect, no difference, status quo<br><br>
+                        
+                        <strong>Examples:</strong><br>
+                        • μ = μ₀ (mean equals specific value)<br>
+                        • μ₁ = μ₂ (two means are equal)<br>
+                        • New drug has no effect<br>
+                        • No relationship between variables<br><br>
+                        
+                        <strong>Key points:</strong><br>
+                        • Always contains equality (=, ≤, ≥)<br>
+                        • We try to reject it<br>
+                        • "Innocent until proven guilty"
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Alternative Hypothesis (H₁ or Hₐ)</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Definition:</strong> What we want to prove, opposite of H₀<br><br>
+                        
+                        <strong>Examples:</strong><br>
+                        • μ ≠ μ₀ (two-tailed)<br>
+                        • μ > μ₀ (one-tailed, right)<br>
+                        • μ < μ₀ (one-tailed, left)<br>
+                        • New drug is effective<br><br>
+                        
+                        <strong>Types:</strong><br>
+                        • Two-tailed: ≠ (test for difference)<br>
+                        • One-tailed: > or < (test for direction)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>p-Value</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is p-value?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    The probability of obtaining test results at least as extreme as observed, assuming the null hypothesis is true. Lower p-value = stronger evidence against H₀.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">p-Value Interpretation</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>p < 0.001:</strong> Very strong evidence against H₀ (***)<br>
+                    <strong>p < 0.01:</strong> Strong evidence against H₀ (**)<br>
+                    <strong>p < 0.05:</strong> Moderate evidence against H₀ (*)<br>
+                    <strong>p < 0.10:</strong> Weak evidence against H₀<br>
+                    <strong>p ≥ 0.10:</strong> No significant evidence against H₀<br><br>
+                    
+                    <strong>IMPORTANT:</strong><br>
+                    • p-value is NOT probability that H₀ is true<br>
+                    • p-value is NOT effect size (can be significant but tiny effect)<br>
+                    • Low p-value doesn't mean result is important/meaningful<br>
+                    • Always report p-value, not just "significant" or "not significant"
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>t-Test (One-Sample)</h3>
+            
+            <div class="formula-box">
+                <div class="label">t-Test Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$t = \frac{\bar{x} - \mu_0}{s / \sqrt{n}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(\bar{x}\) - sample mean<br>
+                    • μ₀ - hypothesized population mean (from H₀)<br>
+                    • s - sample standard deviation<br>
+                    • n - sample size<br>
+                    • Degrees of freedom: df = n - 1<br><br>
+                    
+                    <strong>When to use:</strong><br>
+                    • Population standard deviation unknown<br>
+                    • Small sample size (n < 30)<br>
+                    • Approximately normal distribution<br><br>
+                    
+                    <strong>Example:</strong> Testing if average height differs from 170 cm
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Two-Sample t-Test</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Tests if two population means are different<br>
+                    <strong>Example:</strong> Comparing treatment vs control group
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Chi-Square Test</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is Chi-Square Test?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Tests independence between categorical variables or goodness-of-fit to expected distribution. Uses χ² (chi-square) distribution.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Chi-Square Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\chi^2 = \sum_{i=1}^{k} \frac{(O_i - E_i)^2}{E_i}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • O_i - observed frequency<br>
+                    • E_i - expected frequency<br>
+                    • k - number of categories<br>
+                    • df = k - 1 (for goodness-of-fit)<br><br>
+                    
+                    <strong>Types:</strong><br>
+                    • Goodness-of-fit: Does data fit expected distribution?<br>
+                    • Test of independence: Are two variables independent?<br><br>
+                    
+                    <strong>Example:</strong> Is dice fair? Are gender and preference independent?
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Type I and Type II Errors</h3>
+            
+            <div style="margin: 20px 0;">
+                <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 14px;">
+                    <thead>
+                        <tr style="background: #f0f0f0;">
+                            <th style="border: 2px solid #e0e0e0; padding: 15px;"></th>
+                            <th style="border: 2px solid #e0e0e0; padding: 15px;">H₀ is True</th>
+                            <th style="border: 2px solid #e0e0e0; padding: 15px;">H₀ is False</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="border: 2px solid #e0e0e0; padding: 15px; font-weight: 600; background: #f0f0f0;">Reject H₀</td>
+                            <td style="border: 2px solid #e0e0e0; padding: 15px; background: #ffebee;">
+                                <strong style="color: #e74c3c;">Type I Error (α)</strong><br>
+                                False Positive<br>
+                                "False alarm"
+                            </td>
+                            <td style="border: 2px solid #e0e0e0; padding: 15px; background: #e8f5e9;">
+                                <strong style="color: #4caf50;">Correct Decision</strong><br>
+                                True Positive<br>
+                                Power = 1 - β
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="border: 2px solid #e0e0e0; padding: 15px; font-weight: 600; background: #f0f0f0;">Fail to Reject H₀</td>
+                            <td style="border: 2px solid #e0e0e0; padding: 15px; background: #e8f5e9;">
+                                <strong style="color: #4caf50;">Correct Decision</strong><br>
+                                True Negative<br>
+                                Confidence = 1 - α
+                            </td>
+                            <td style="border: 2px solid #e0e0e0; padding: 15px; background: #fff3e0;">
+                                <strong style="color: #ff9800;">Type II Error (β)</strong><br>
+                                False Negative<br>
+                                "Missed detection"
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Understanding Errors</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Type I Error (α):</strong><br>
+                    • Rejecting H₀ when it's actually true<br>
+                    • Significance level controls this (α = 0.05 means 5% Type I error rate)<br>
+                    • "Crying wolf" - false alarm<br>
+                    • Example: Saying drug works when it doesn't<br><br>
+                    
+                    <strong>Type II Error (β):</strong><br>
+                    • Failing to reject H₀ when it's actually false<br>
+                    • Related to statistical power (Power = 1 - β)<br>
+                    • "Missing the signal"<br>
+                    • Example: Saying drug doesn't work when it does<br><br>
+                    
+                    <strong>Trade-off:</strong><br>
+                    Decreasing α (more strict) increases β (less power)<br>
+                    Increase sample size to reduce both errors
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Confidence Intervals</h3>
+            
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">What is a Confidence Interval?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    A range of values that likely contains the true population parameter. A 95% CI means if we repeated the experiment 100 times, 95 intervals would contain the true value.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Confidence Interval Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\text{CI} = \bar{x} \pm t_{\alpha/2} \cdot \frac{s}{\sqrt{n}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(\bar{x}\) - sample mean<br>
+                    • t_{α/2} - critical t-value (depends on confidence level and df)<br>
+                    • s - sample standard deviation<br>
+                    • n - sample size<br>
+                    • For large n (≥30), can use z instead of t<br><br>
+                    
+                    <strong>Common confidence levels:</strong><br>
+                    • 90% CI: t-value ≈ 1.645 (z)<br>
+                    • 95% CI: t-value ≈ 1.96 (z)<br>
+                    • 99% CI: t-value ≈ 2.576 (z)<br><br>
+                    
+                    <strong>Interpretation:</strong><br>
+                    If CI = [98, 102], we're 95% confident true mean is between 98 and 102
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Relationship with Hypothesis Testing</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    If 95% CI doesn't contain μ₀, we reject H₀ at α = 0.05<br>
+                    If 95% CI contains μ₀, we fail to reject H₀ at α = 0.05<br><br>
+                    
+                    <strong>Width of CI:</strong><br>
+                    • Larger sample size → narrower CI (more precise)<br>
+                    • Larger standard deviation → wider CI (more uncertainty)<br>
+                    • Higher confidence level → wider CI (more conservative)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Correlation vs Causation</h3>
+            
+            <div class="formula-box" style="background: #ffebee; border-left-color: #e74c3c;">
+                <div class="label" style="color: #e74c3c;">Correlation ≠ Causation!</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 16px; color: #333; line-height: 1.6; font-weight: 500;">
+                    Just because two variables are correlated doesn't mean one causes the other!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Why Correlation ≠ Causation</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Confounding Variables:</strong><br>
+                    Third variable causes both<br>
+                    • Ice cream sales and drowning deaths both increase in summer (confounding: temperature)<br><br>
+                    
+                    <strong>2. Reverse Causation:</strong><br>
+                    Direction is opposite<br>
+                    • Do firefighters cause fires? (No, fires cause firefighters to appear)<br><br>
+                    
+                    <strong>3. Coincidence:</strong><br>
+                    Pure random chance<br>
+                    • Nicolas Cage films and swimming pool drownings (spurious correlation)<br><br>
+                    
+                    <strong>To establish causation:</strong><br>
+                    • Randomized controlled trials (RCTs)<br>
+                    • Temporal precedence (cause before effect)<br>
+                    • Control for confounders<br>
+                    • Mechanism/theory supporting relationship<br>
+                    • Dose-response relationship
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Famous Examples</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    ✅ <strong>Correlation:</strong> Shoe size and reading ability in children<br>
+                    ❌ <strong>Causation:</strong> NO! Age is confounding variable<br><br>
+                    
+                    ✅ <strong>Correlation:</strong> Coffee consumption and heart disease<br>
+                    ❌ <strong>Causation:</strong> Maybe! Need controlled studies (confounders: smoking, stress)<br><br>
+                    
+                    ✅ <strong>Correlation:</strong> Education level and income<br>
+                    ✅ <strong>Likely Causation:</strong> Yes, but bidirectional and confounders exist
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>p-value misconceptions:</strong><br>
+                p-value is NOT probability H₀ is true. It's probability of data given H₀ is true. Big difference!<br><br>
+                
+                <strong>Statistical vs practical significance:</strong><br>
+                With huge sample size, tiny effects can be "statistically significant" but meaningless in practice. Always consider effect size!<br><br>
+                
+                <strong>Multiple testing problem:</strong><br>
+                Test 20 hypotheses at α=0.05, expect 1 false positive by chance. Use Bonferroni correction or FDR control.<br><br>
+                
+                <strong>One-tailed vs two-tailed:</strong><br>
+                One-tailed more powerful but use only if direction specified before seeing data. Two-tailed is default and safer.<br><br>
+                
+                <strong>CI interpretation:</strong><br>
+                "We're 95% confident" means the method produces intervals that contain true value 95% of the time, NOT that this specific interval has 95% chance.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/statistics/hypothesis-testing.js"></script>
+</body>
+</html>

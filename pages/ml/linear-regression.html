@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linear Regression - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Linear Regression</h2>
+            <p>Simple linear regression with interactive visualization. Enable add point mode and click on the plot to add points!</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Click "Enable Add Point Mode" button, then click anywhere on the plot to add data points. The regression line will update automatically!
+            </div>
+            <div class="controls">
+                <button class="btn" id="add-point-btn" onclick="toggleAddPointMode()">Enable Add Point Mode</button>
+                <button class="btn btn-secondary" onclick="addRandomPoints()">Add Random Points</button>
+                <button class="btn" onclick="resetData()">Reset Data</button>
+                <button class="btn btn-secondary" onclick="toggleResiduals()">Toggle Residuals</button>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Slope (w)</div>
+                    <div class="stat-value" id="stat-slope">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Intercept (b)</div>
+                    <div class="stat-value" id="stat-intercept">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">R² Score</div>
+                    <div class="stat-value" id="stat-r2">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">MSE</div>
+                    <div class="stat-value" id="stat-mse">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Linear regression finds the best-fitting straight line (y = wx + b) that passes through data points by minimizing the sum of squared errors (distances from points to the line). The algorithm calculates optimal parameters <strong>w</strong> (slope) and <strong>b</strong> (intercept) using either the normal equation (analytical solution) or gradient descent (iterative optimization). The result is a model that can predict <strong>y</strong> values for any new <strong>x</strong>.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training data: pairs of (x, y) values<br>
+                    • <strong>x</strong> - independent variable (feature)<br>
+                    • <strong>y</strong> - dependent variable (target)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Parameters: <strong>w</strong> (slope/weight) and <strong>b</strong> (intercept/bias)<br>
+                    • Prediction function: y = wx + b<br>
+                    • Performance metrics: R², MSE, RMSE
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Model Equation</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$y = wx + b$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>y</strong> - predicted output value (dependent variable)<br>
+                    • <strong>x</strong> - input feature (independent variable)<br>
+                    • <strong>w</strong> - weight/slope (how much y changes when x increases by 1)<br>
+                    • <strong>b</strong> - bias/intercept (value of y when x = 0)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Optimal Parameters (Normal Equation)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$w = \frac{\sum_{i=1}^{n}(x_i - \bar{x})(y_i - \bar{y})}{\sum_{i=1}^{n}(x_i - \bar{x})^2}$$
+                    $$b = \bar{y} - w \cdot \bar{x}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>x̄</strong> - mean of all x values<br>
+                    • <strong>ȳ</strong> - mean of all y values<br>
+                    • <strong>Σ</strong> - sum over all data points<br>
+                    • <strong>w</strong> - optimal slope that minimizes error<br>
+                    • <strong>b</strong> - optimal intercept
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Mean Squared Error (MSE)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{MSE} = \frac{1}{n} \sum_{i=1}^{n}(y_i - \hat{y}_i)^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>n</strong> - number of data points<br>
+                    • <strong>y</strong> - actual/true value<br>
+                    • <strong>ŷ</strong> (y-hat) - predicted value from the model<br>
+                    • <strong>(y - ŷ)</strong> - residual/error for each point<br>
+                    • Lower MSE = better fit
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">R² Score (Coefficient of Determination)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$R^2 = 1 - \frac{SS_{res}}{SS_{tot}}$$
+                    $$SS_{res} = \sum_{i=1}^{n}(y_i - \hat{y}_i)^2, \quad SS_{tot} = \sum_{i=1}^{n}(y_i - \bar{y})^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>SS<sub>res</sub></strong> - residual sum of squares (unexplained variance)<br>
+                    • <strong>SS<sub>tot</sub></strong> - total sum of squares (total variance)<br>
+                    • <strong>y</strong> - actual value<br>
+                    • <strong>ŷ</strong> - predicted value<br>
+                    • <strong>ȳ</strong> - mean of actual values<br>
+                    • R² ranges from 0 to 1 (1 = perfect fit, 0 = model no better than mean)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>When to use:</strong> Linear regression is best for modeling linear relationships between continuous variables.<br><br>
+                <strong>Assumptions:</strong> Linearity, independence of observations, homoscedasticity (constant variance), normality of residuals.<br><br>
+                <strong>Residuals:</strong> The vertical distances between data points and the regression line. They represent prediction errors. Click "Toggle Residuals" to visualize them!
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/linear-regression.js"></script>
+</body>
+</html>

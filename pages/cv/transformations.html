@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transformations & Rotations - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Transformations & Rotations</h2>
+            <p>Understanding geometric transformations and rotation representations in computer vision</p>
+        </div>
+
+        <div class="section">
+            <h3>What are Transformations?</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">The Big Picture</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Simple idea:</strong> Transformations describe how to move, rotate, resize, or warp shapes. Think of transformations as "operations" you can apply to images or 3D objects.
+                    <br><br>
+                    <strong>Everyday examples:</strong>
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>Euclidean:</strong> Moving and rotating a photo without changing it (like sliding a picture on a table)</li>
+                        <li><strong>Affine:</strong> Stretching or skewing (like pulling on the corners of a rubber sheet)</li>
+                        <li><strong>Projective/Homography:</strong> Perspective effects (like a photo of a tilted book cover - we can "flatten" it)</li>
+                    </ul>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Transformation Hierarchy</h4>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What Gets Preserved?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Different transformations preserve different properties. This forms a hierarchy from most restrictive (preserves everything) to most general (preserves almost nothing).
+                    <br><br>
+                    Think of it like Russian nesting dolls - each type includes the previous one plus adds more flexibility.
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <div style="text-align: center; font-family: monospace; font-size: 14px; line-height: 2;">
+                    <div style="background: #e3f2fd; padding: 10px; margin: 5px 0; border-radius: 4px;">
+                        <strong>Euclidean (Rigid)</strong> - 3 DOF (2D: rotation + 2D translation)
+                    </div>
+                    <div style="margin: 5px 0;">↓ adds uniform scaling</div>
+                    <div style="background: #fff8e1; padding: 10px; margin: 5px 0; border-radius: 4px;">
+                        <strong>Similarity</strong> - 4 DOF (+ uniform scale)
+                    </div>
+                    <div style="margin: 5px 0;">↓ adds non-uniform scaling, shear</div>
+                    <div style="background: #f3e5f5; padding: 10px; margin: 5px 0; border-radius: 4px;">
+                        <strong>Affine</strong> - 6 DOF (parallel lines preserved)
+                    </div>
+                    <div style="margin: 5px 0;">↓ adds perspective</div>
+                    <div style="background: #ffebee; padding: 10px; margin: 5px 0; border-radius: 4px;">
+                        <strong>Projective (Homography)</strong> - 8 DOF (lines preserved)
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Visual Comparison: How Transformations Affect a Square</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 25px;">
+                    <!-- Original -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #666;">Original Square</div>
+                        <div style="background: white; padding: 20px; border: 2px solid #ddd; border-radius: 8px; height: 180px; display: flex; align-items: center; justify-content: center;">
+                            <div style="
+                                width: 100px;
+                                height: 100px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                border: 3px solid #333;
+                                display: grid;
+                                grid-template-columns: 1fr 1fr;
+                                grid-template-rows: 1fr 1fr;
+                                gap: 2px;
+                            ">
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 12px; color: #999;">All properties intact</div>
+                    </div>
+
+                    <!-- Euclidean -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #4a90e2;">Euclidean (Rigid)</div>
+                        <div style="background: white; padding: 20px; border: 2px solid #ddd; border-radius: 8px; height: 180px; display: flex; align-items: center; justify-content: center;">
+                            <div style="
+                                width: 100px;
+                                height: 100px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                border: 3px solid #333;
+                                transform: rotate(25deg) translate(10px, -5px);
+                                display: grid;
+                                grid-template-columns: 1fr 1fr;
+                                grid-template-rows: 1fr 1fr;
+                                gap: 2px;
+                            ">
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 12px; color: #666;">Rotated + Translated<br>✓ Shape preserved</div>
+                    </div>
+
+                    <!-- Affine -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #9b59b6;">Affine</div>
+                        <div style="background: white; padding: 20px; border: 2px solid #ddd; border-radius: 8px; height: 180px; display: flex; align-items: center; justify-content: center;">
+                            <div style="
+                                width: 100px;
+                                height: 100px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                border: 3px solid #333;
+                                transform: rotate(15deg) scale(1.1, 0.8) skewX(-15deg);
+                                display: grid;
+                                grid-template-columns: 1fr 1fr;
+                                grid-template-rows: 1fr 1fr;
+                                gap: 2px;
+                            ">
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 12px; color: #666;">Square → Parallelogram<br>✓ Parallel lines preserved</div>
+                    </div>
+
+                    <!-- Projective -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #e74c3c;">Projective</div>
+                        <div style="background: white; padding: 20px; border: 2px solid #ddd; border-radius: 8px; height: 180px; display: flex; align-items: center; justify-content: center;">
+                            <div style="
+                                width: 100px;
+                                height: 100px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                border: 3px solid #333;
+                                transform: perspective(200px) rotateY(35deg) rotateX(10deg);
+                                display: grid;
+                                grid-template-columns: 1fr 1fr;
+                                grid-template-rows: 1fr 1fr;
+                                gap: 2px;
+                            ">
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.1);"></div>
+                                <div style="background: rgba(255,255,255,0.2);"></div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 12px; color: #666;">Square → Trapezoid<br>✗ Parallel lines NOT preserved</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <strong>Key Observation:</strong> Notice how the checkerboard pattern inside the square changes:
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>Euclidean:</strong> Pattern looks identical (just rotated/moved)</li>
+                        <li><strong>Affine:</strong> Pattern is stretched/sheared but grid lines stay parallel</li>
+                        <li><strong>Projective:</strong> Pattern has perspective distortion - far edges appear smaller</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Euclidean Transformation (Rigid Body)</h3>
+
+            <div class="formula-box">
+                <div class="label">2D Euclidean Transformation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\begin{bmatrix} x' \\ y' \\ 1 \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta & t_x \\ \sin\theta & \cos\theta & t_y \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ 1 \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Properties:</strong><br>
+                    • Preserves: distances, angles, shapes, areas<br>
+                    • DOF: 3 (rotation θ + translation tx, ty)<br>
+                    • Also called: rigid body motion, isometry<br>
+                    • Inverse: \(T^{-1}\) exists (rotation by -θ, translate back)<br><br>
+
+                    <strong>Use cases:</strong> Robot motion, camera motion (without zoom)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">3D Euclidean Transformation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\begin{bmatrix} X' \\ Y' \\ Z' \\ 1 \end{bmatrix} = \begin{bmatrix} R_{3×3} & \mathbf{t} \\ 0 & 1 \end{bmatrix} \begin{bmatrix} X \\ Y \\ Z \\ 1 \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    • DOF: 6 (3 rotation + 3 translation)<br>
+                    • \(R\) is 3×3 orthogonal rotation matrix: \(R^T R = I\), \(\det(R) = 1\)<br>
+                    • \(\mathbf{t}\) is 3D translation vector<br><br>
+
+                    <strong>Important property:</strong> \(T^{-1} \neq T^T\) (not orthogonal in homogeneous form!)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Affine Transformation</h3>
+
+            <div class="formula-box">
+                <div class="label">2D Affine Transformation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\begin{bmatrix} x' \\ y' \\ 1 \end{bmatrix} = \begin{bmatrix} a & b & t_x \\ c & d & t_y \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ 1 \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Properties:</strong><br>
+                    • Preserves: parallel lines, ratios of distances along lines<br>
+                    • Does NOT preserve: angles, distances, shapes<br>
+                    • DOF: 6 (4 for linear part + 2 for translation)<br><br>
+
+                    <strong>Includes:</strong><br>
+                    • Rotation, translation (Euclidean)<br>
+                    • Scaling (uniform and non-uniform)<br>
+                    • Shear (skewing)<br><br>
+
+                    <strong>Key property:</strong> Parallel lines remain parallel!<br>
+                    Rectangle → Parallelogram
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Computing Affine Transform</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Minimum points needed:</strong> 3 non-collinear point correspondences<br><br>
+
+                    Given: \((x_1, y_1) \rightarrow (x'_1, y'_1)\), etc.<br>
+                    Solve: 6 unknowns (a, b, c, d, tx, ty)<br>
+                    Method: Linear system (6 equations from 3 points)<br><br>
+
+                    <strong>OpenCV:</strong> <code>cv2.getAffineTransform(src_pts, dst_pts)</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Projective Transformation (Homography)</h3>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is Homography?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Homography (H) is a projective transformation that maps points from one plane to another. Most general 2D transformation - includes perspective effects. Used for image stitching, augmented reality, and planar surface tracking.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Homography Matrix</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$s \begin{bmatrix} x' \\ y' \\ 1 \end{bmatrix} = \begin{bmatrix} h_{11} & h_{12} & h_{13} \\ h_{21} & h_{22} & h_{23} \\ h_{31} & h_{32} & h_{33} \end{bmatrix} \begin{bmatrix} x \\ y \\ 1 \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Properties:</strong><br>
+                    • Preserves: straight lines (but NOT parallel lines!)<br>
+                    • Does NOT preserve: angles, distances, parallel lines<br>
+                    • DOF: 8 (9 elements - 1 for scale ambiguity)<br>
+                    • \(s\) - arbitrary scale factor (homogeneous coordinates)<br><br>
+
+                    <strong>Key property:</strong> Parallel lines can meet at vanishing points!<br>
+                    Square → Quadrilateral (any 4-sided shape)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Computing Homography</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Minimum points needed:</strong> 4 point correspondences (no 3 collinear)<br><br>
+
+                    Given: \((x_i, y_i) \rightarrow (x'_i, y'_i)\) for \(i = 1, 2, 3, 4\)<br>
+                    Solve: 8 DOF in H matrix<br>
+                    Method: Direct Linear Transform (DLT) or normalized DLT<br><br>
+
+                    <strong>With more points (overdetermined):</strong><br>
+                    • Use RANSAC to handle outliers<br>
+                    • Least squares for optimal fit<br><br>
+
+                    <strong>OpenCV:</strong> <code>cv2.findHomography(src_pts, dst_pts, cv2.RANSAC)</code>
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Applications of Homography</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Image Stitching / Panoramas:</strong><br>
+                    Warp images to align overlapping regions<br><br>
+
+                    <strong>2. Planar Surface Tracking:</strong><br>
+                    Map texture/image onto planar surface (AR markers)<br><br>
+
+                    <strong>3. Document Scanning:</strong><br>
+                    Rectify perspective distortion (book page → flat)<br><br>
+
+                    <strong>4. Camera Calibration:</strong><br>
+                    Relate image plane to calibration pattern<br><br>
+
+                    <strong>5. Sports Analysis:</strong><br>
+                    Map field markings to overhead view<br><br>
+
+                    <strong>Limitation:</strong> Only works for planar scenes!<br>
+                    For general 3D scenes, need epipolar geometry (F, E matrices)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Visual Examples</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="margin-bottom: 30px;">
+                    <h5 style="color: #4a90e2; margin-bottom: 15px;">Example 1: Document Scanning (Perspective Correction)</h5>
+                    <div style="display: flex; gap: 30px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 250px;">
+                            <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #666;">Before (Perspective View)</div>
+                            <div style="background: #fff; padding: 20px; border: 2px solid #ddd; border-radius: 8px; position: relative; height: 200px; display: flex; align-items: center; justify-content: center;">
+                                <div style="
+                                    width: 140px;
+                                    height: 180px;
+                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                    transform: perspective(400px) rotateY(-25deg) rotateX(10deg);
+                                    border: 3px solid #333;
+                                    border-radius: 4px;
+                                    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    color: white;
+                                    font-size: 12px;
+                                    text-align: center;
+                                    padding: 10px;
+                                ">
+                                    Book Cover<br>(Perspective Distortion)
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-top: 10px; font-size: 13px; color: #666;">
+                                Tilted view with perspective distortion
+                            </div>
+                        </div>
+
+                        <div style="font-size: 36px; color: #4a90e2; font-weight: bold;">→</div>
+
+                        <div style="flex: 1; min-width: 250px;">
+                            <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #27ae60;">After (Homography Applied)</div>
+                            <div style="background: #fff; padding: 20px; border: 2px solid #ddd; border-radius: 8px; position: relative; height: 200px; display: flex; align-items: center; justify-content: center;">
+                                <div style="
+                                    width: 140px;
+                                    height: 180px;
+                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                    border: 3px solid #333;
+                                    border-radius: 4px;
+                                    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    color: white;
+                                    font-size: 12px;
+                                    text-align: center;
+                                    padding: 10px;
+                                ">
+                                    Book Cover<br>(Frontal View)
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-top: 10px; font-size: 13px; color: #666;">
+                                Rectified to frontal-parallel view
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 15px; background: #e8f4f8; border-radius: 6px; font-size: 14px; color: #333;">
+                        <strong>How it works:</strong> Select 4 corners of the book in the tilted image → Map to rectangle corners → Apply homography H to warp entire image
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 30px;">
+                    <h5 style="color: #e74c3c; margin-bottom: 15px;">Example 2: AR Marker Tracking (Texture Mapping)</h5>
+                    <div style="display: flex; gap: 30px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 250px;">
+                            <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #666;">AR Marker in Scene</div>
+                            <div style="background: #fff; padding: 20px; border: 2px solid #ddd; border-radius: 8px; position: relative; height: 200px; display: flex; align-items: center; justify-content: center;">
+                                <div style="
+                                    width: 120px;
+                                    height: 120px;
+                                    background: white;
+                                    border: 4px solid #000;
+                                    transform: perspective(400px) rotateY(20deg) rotateX(-15deg);
+                                    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                ">
+                                    <div style="
+                                        width: 80%;
+                                        height: 80%;
+                                        background: #000;
+                                        border: 3px solid white;
+                                        display: flex;
+                                        align-items: center;
+                                        justify-content: center;
+                                        color: white;
+                                        font-size: 24px;
+                                        font-weight: bold;
+                                    ">AR</div>
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-top: 10px; font-size: 13px; color: #666;">
+                                Detect marker corners in image
+                            </div>
+                        </div>
+
+                        <div style="font-size: 36px; color: #e74c3c; font-weight: bold;">→</div>
+
+                        <div style="flex: 1; min-width: 250px;">
+                            <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #27ae60;">3D Content Overlay</div>
+                            <div style="background: #fff; padding: 20px; border: 2px solid #ddd; border-radius: 8px; position: relative; height: 200px; display: flex; align-items: center; justify-content: center;">
+                                <div style="
+                                    width: 120px;
+                                    height: 120px;
+                                    background: linear-gradient(45deg, #f093fb 0%, #f5576c 100%);
+                                    border: 4px solid #000;
+                                    transform: perspective(400px) rotateY(20deg) rotateX(-15deg);
+                                    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    color: white;
+                                    font-size: 16px;
+                                    font-weight: bold;
+                                    text-align: center;
+                                    padding: 10px;
+                                ">
+                                    3D<br>Object
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-top: 10px; font-size: 13px; color: #666;">
+                                Map virtual content using H
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 15px; background: #ffe8e8; border-radius: 6px; font-size: 14px; color: #333;">
+                        <strong>How it works:</strong> Detect marker corners → Compute H from marker to canonical square → Use H to determine camera pose → Render 3D content
+                    </div>
+                </div>
+
+                <div>
+                    <h5 style="color: #9b59b6; margin-bottom: 15px;">Example 3: Image Stitching (Panorama)</h5>
+                    <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 200px;">
+                            <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #666;">Left Image</div>
+                            <div style="
+                                background: linear-gradient(to right, #2193b0, #6dd5ed);
+                                height: 120px;
+                                border: 2px solid #333;
+                                border-radius: 6px;
+                                position: relative;
+                                overflow: hidden;
+                            ">
+                                <div style="position: absolute; bottom: 10px; left: 10px; color: white; font-size: 48px;">🏔️</div>
+                                <div style="position: absolute; top: 10px; right: 10px; color: white; font-size: 32px;">☀️</div>
+                            </div>
+                        </div>
+
+                        <div style="flex: 1; min-width: 200px;">
+                            <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #666;">Right Image</div>
+                            <div style="
+                                background: linear-gradient(to right, #6dd5ed, #2193b0);
+                                height: 120px;
+                                border: 2px solid #333;
+                                border-radius: 6px;
+                                position: relative;
+                                overflow: hidden;
+                            ">
+                                <div style="position: absolute; bottom: 10px; right: 10px; color: white; font-size: 48px;">🏔️</div>
+                                <div style="position: absolute; top: 10px; left: 10px; color: white; font-size: 32px;">☁️</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="font-size: 36px; text-align: center; color: #9b59b6; margin: 15px 0;">↓</div>
+
+                    <div>
+                        <div style="text-align: center; margin-bottom: 10px; font-weight: bold; color: #27ae60;">Stitched Panorama</div>
+                        <div style="
+                            background: linear-gradient(to right, #2193b0, #6dd5ed, #2193b0);
+                            height: 120px;
+                            border: 2px solid #333;
+                            border-radius: 6px;
+                            position: relative;
+                            overflow: hidden;
+                        ">
+                            <div style="position: absolute; bottom: 10px; left: 10px; color: white; font-size: 48px;">🏔️</div>
+                            <div style="position: absolute; bottom: 10px; right: 10px; color: white; font-size: 48px;">🏔️</div>
+                            <div style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); color: white; font-size: 32px;">☀️</div>
+                            <div style="position: absolute; top: 10px; right: 20px; color: white; font-size: 32px;">☁️</div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 15px; padding: 15px; background: #f4ecf7; border-radius: 6px; font-size: 14px; color: #333;">
+                        <strong>How it works:</strong> Detect features (SIFT/ORB) in both images → Match features → Compute H between overlapping regions → Warp right image → Blend seams
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Coordinate System Handedness</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🧭 Right-Handed vs Left-Handed Coordinate Systems</h4>
+                <p><strong>What:</strong> The handedness defines how the three coordinate axes (X, Y, Z) are oriented relative to each other</p>
+                <p><strong>Why it matters:</strong> Affects rotation directions, cross products, camera extrinsics, and transformation matrices</p>
+                <p><strong>Rule:</strong> Use the right-hand rule or left-hand rule to determine the positive Z-axis direction</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-bottom: 30px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                    <!-- Right-Handed -->
+                    <div style="background: white; padding: 20px; border-radius: 8px; border: 3px solid #2ecc71;">
+                        <h4 style="color: #2ecc71; margin-top: 0; text-align: center;">✋ Right-Handed System</h4>
+
+                        <div style="background: #e8f8f5; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                            <strong style="color: #27ae60;">Hand Rule:</strong><br>
+                            • Point fingers along +X<br>
+                            • Curl fingers toward +Y<br>
+                            • Thumb points toward +Z
+                        </div>
+
+                        <div style="font-size: 14px; line-height: 1.8; color: #333;">
+                            <strong>Properties:</strong><br>
+                            $$\mathbf{X} \times \mathbf{Y} = \mathbf{Z}$$
+                            $$\det(R) = +1$$
+                            Counter-clockwise rotation = positive angle<br><br>
+
+                            <strong>Used by:</strong><br>
+                            • OpenGL, OpenCV (world coords)<br>
+                            • Mathematics, physics<br>
+                            • ROS (Robot Operating System)<br>
+                            • Most computer vision libraries<br><br>
+
+                            <strong>Camera Convention:</strong><br>
+                            • +X: right<br>
+                            • +Y: down<br>
+                            • +Z: forward (into scene)
+                        </div>
+                    </div>
+
+                    <!-- Left-Handed -->
+                    <div style="background: white; padding: 20px; border-radius: 8px; border: 3px solid #e74c3c;">
+                        <h4 style="color: #e74c3c; margin-top: 0; text-align: center;">🤚 Left-Handed System</h4>
+
+                        <div style="background: #fadbd8; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                            <strong style="color: #c0392b;">Hand Rule:</strong><br>
+                            • Point fingers along +X<br>
+                            • Curl fingers toward +Y<br>
+                            • Thumb points toward +Z
+                        </div>
+
+                        <div style="font-size: 14px; line-height: 1.8; color: #333;">
+                            <strong>Properties:</strong><br>
+                            $$\mathbf{X} \times \mathbf{Y} = -\mathbf{Z}$$
+                            $$\det(R) = -1 \text{ (reflection)}$$
+                            Clockwise rotation = positive angle<br><br>
+
+                            <strong>Used by:</strong><br>
+                            • DirectX, Unity (default)<br>
+                            • Unreal Engine<br>
+                            • Windows graphics APIs<br>
+                            • Some CAD systems<br><br>
+
+                            <strong>Camera Convention:</strong><br>
+                            • +X: right<br>
+                            • +Y: up<br>
+                            • +Z: forward (into scene)
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <strong>⚠️ Important for Camera Extrinsics:</strong><br>
+                    When transforming from world coordinates to camera coordinates, the coordinate system handedness affects:
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>Rotation matrices:</strong> Signs in rotation matrices flip between systems</li>
+                        <li><strong>Camera pose:</strong> Different conventions for "looking at" direction</li>
+                        <li><strong>Depth values:</strong> Positive Z can mean "in front" (right-handed) or "behind" (left-handed)</li>
+                        <li><strong>Cross products:</strong> $\mathbf{a} \times \mathbf{b}$ gives opposite signs between systems</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Converting Between Handedness</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Method 1: Flip Z-axis</strong><br>
+                    $$\begin{bmatrix} x' \\ y' \\ z' \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & -1 \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix}$$
+                    <br>
+                    <strong>Method 2: Swap Y and Z, then negate</strong><br>
+                    Commonly used when converting between OpenGL (Y-up) and DirectX (Z-up)<br><br>
+
+                    <strong>For Rotation Matrices:</strong><br>
+                    • Flip appropriate columns/rows based on which axis is flipped<br>
+                    • Ensure $\det(R) = +1$ in target system after conversion<br><br>
+
+                    <strong>Common Pitfall:</strong> Mixing conventions leads to mirrored/flipped results!<br>
+                    Always verify which convention your library/dataset uses.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #e8f4f8; border-left-color: #3498db;">
+                <div class="label" style="color: #3498db;">OpenCV Camera Coordinate System (Right-Handed)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    OpenCV uses a <strong>right-handed coordinate system</strong> for camera coordinates:<br><br>
+
+                    <strong>Camera Frame:</strong><br>
+                    • +X axis: points to the right (in image)<br>
+                    • +Y axis: points down (in image)<br>
+                    • +Z axis: points forward (optical axis, into the scene)<br>
+                    • Origin: at the camera optical center<br><br>
+
+                    <strong>World Frame → Camera Frame:</strong><br>
+                    $$\begin{bmatrix} X_c \\ Y_c \\ Z_c \\ 1 \end{bmatrix} = \begin{bmatrix} R & \mathbf{t} \\ 0 & 1 \end{bmatrix} \begin{bmatrix} X_w \\ Y_w \\ Z_w \\ 1 \end{bmatrix}$$
+                    where $R$ is 3×3 rotation (right-handed, $\det(R) = +1$) and $\mathbf{t}$ is translation<br><br>
+
+                    <strong>Why Y points down:</strong> Image coordinates have origin at top-left (0,0)<br>
+                    This makes projection simpler: $(x, y)$ in image ≈ $(X_c/Z_c, Y_c/Z_c)$ (after scaling by focal length)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Rotation Representations</h3>
+
+            <div class="formula-box">
+                <div class="label">Rotation Matrix (3×3)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$R \in SO(3), \quad R^T R = I, \quad \det(R) = 1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Properties:</strong><br>
+                    • 9 parameters but only 3 DOF (constrained)<br>
+                    • Orthogonal: columns/rows are unit orthogonal vectors<br>
+                    • Determinant = +1 (right-handed rotation, preserves handedness)<br>
+                    • Determinant = -1 would be a reflection (flips handedness)<br>
+                    • Composition: \(R_3 = R_2 \cdot R_1\) (NOT commutative!)<br>
+                    • Inverse: \(R^{-1} = R^T\) (transpose)<br><br>
+
+                    <strong>Advantages:</strong> No singularities, easy composition<br>
+                    <strong>Disadvantages:</strong> 9 numbers for 3 DOF, over-parameterized
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Euler Angles</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$R = R_z(\psi) \cdot R_y(\theta) \cdot R_x(\phi)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Three consecutive rotations around coordinate axes:</strong><br>
+                    • Roll (\(\phi\)) - rotation around X-axis<br>
+                    • Pitch (\(\theta\)) - rotation around Y-axis<br>
+                    • Yaw (\(\psi\)) - rotation around Z-axis<br><br>
+
+                    <strong>Advantages:</strong> Minimal (3 parameters), intuitive<br>
+                    <strong>Disadvantages:</strong> Gimbal lock singularities!<br>
+                    When pitch = ±90°, roll and yaw become indistinguishable<br><br>
+
+                    <strong>Note:</strong> Many different conventions (XYZ, ZYX, etc.)<br>
+                    Always specify rotation order!
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Quaternions</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$q = q_w + q_x i + q_y j + q_z k$$
+                    $$||q|| = \sqrt{q_w^2 + q_x^2 + q_y^2 + q_z^2} = 1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Unit quaternion for rotation:</strong><br>
+                    • 4 parameters: 1 real (\(q_w\)) + 3 imaginary (\(q_x, q_y, q_z\))<br>
+                    • Constraint: unit norm (\(||q|| = 1\)) → effectively 3 DOF<br>
+                    • Represents rotation by angle \(\alpha\) around axis \(\mathbf{n}\):<br>
+                    \(q_w = \cos(\alpha/2)\), \([q_x, q_y, q_z] = \sin(\alpha/2) \cdot \mathbf{n}\)<br><br>
+
+                    <strong>Advantages:</strong><br>
+                    • No singularities (no gimbal lock!)<br>
+                    • Compact (4 numbers)<br>
+                    • Efficient interpolation (SLERP)<br>
+                    • Fast composition (quaternion multiplication)<br><br>
+
+                    <strong>Disadvantages:</strong> Less intuitive than Euler angles<br><br>
+
+                    <strong>Used in:</strong> Graphics, robotics, IMUs, game engines
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Axis-Angle Representation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\mathbf{r} = \theta \cdot \mathbf{n}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    • Rotation by angle \(\theta\) around unit axis \(\mathbf{n}\)<br>
+                    • 3 parameters: \(\mathbf{r} = [\theta n_x, \theta n_y, \theta n_z]\)<br>
+                    • Magnitude = angle, direction = axis<br>
+                    • Minimal representation (exactly 3 DOF)<br><br>
+
+                    <strong>Rodriguez formula</strong> converts to rotation matrix:<br>
+                    \(R = I + \sin\theta \cdot K + (1-\cos\theta) \cdot K^2\)<br>
+                    where \(K\) is skew-symmetric matrix from \(\mathbf{n}\)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Comparison Table</h3>
+
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; background: white;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Transformation</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">DOF</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Preserves</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Matrix Size</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Min Points</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Euclidean</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">3 (2D), 6 (3D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Distances, angles, shapes</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">3×3 (2D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">2 (2D)</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Similarity</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">4 (2D), 7 (3D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Angles, shapes (scaled)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">3×3 (2D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">2 (2D)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Affine</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">6 (2D), 12 (3D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Parallel lines, ratios</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">3×3 (2D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">3 (2D)</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Projective (H)</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">8 (2D), 15 (3D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Straight lines only</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">3×3 (2D)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">4 (2D)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <div class="info-text">
+                <strong>Coordinate System Handedness:</strong><br>
+                Right-handed (OpenCV, OpenGL, math/physics) vs Left-handed (DirectX, Unity)<br>
+                Affects rotation direction, cross products, and camera extrinsics<br>
+                Always check which convention your library/dataset uses!<br><br>
+
+                <strong>Rotation Order Matters:</strong><br>
+                \(R_x \cdot R_y \neq R_y \cdot R_x\) - Rotation is NOT commutative!<br>
+                Always specify order (e.g., "ZYX Euler angles")<br><br>
+
+                <strong>Gimbal Lock:</strong><br>
+                Euler angles suffer from singularities at ±90° pitch<br>
+                Use quaternions for smooth interpolation (animations, flight control)<br><br>
+
+                <strong>Homography vs Fundamental Matrix:</strong><br>
+                • <strong>H (Homography):</strong> Maps planar surfaces between views<br>
+                • <strong>F (Fundamental):</strong> Relates points in general 3D scenes<br>
+                • <strong>E (Essential):</strong> F with known camera calibration<br><br>
+
+                <strong>Transformation Hierarchy:</strong><br>
+                More general = more DOF = needs more point correspondences<br>
+                Use most restrictive transformation that fits your problem!<br><br>
+
+                <strong>Homogeneous Coordinates:</strong><br>
+                Enable representing all transformations as matrix multiplication<br>
+                Translation becomes linear operation in homogeneous space<br><br>
+
+                <strong>RANSAC for Robustness:</strong><br>
+                When computing H, F, E from real data with outliers<br>
+                Randomly sample minimum points, vote for best model
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/cv/transformations.js"></script>
+</body>
+</html>

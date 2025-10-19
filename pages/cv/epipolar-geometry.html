@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Epipolar Geometry - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Epipolar Geometry</h2>
+            <p>Understanding the geometric relationship between two camera views of the same 3D scene</p>
+        </div>
+
+        <div class="section">
+            <h3>What is Epipolar Geometry?</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">The Big Picture</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Simple idea:</strong> When you take two photos of the same scene from different positions, there's a geometric relationship between them. Epipolar geometry is the math that describes this relationship.
+                    <br><br>
+                    <strong>Why it matters:</strong> If you find a point in one image (like a corner of a building), epipolar geometry tells you exactly where to look for that same point in the other image - not the whole image, just along one line! This makes stereo matching 100x faster.
+                    <br><br>
+                    <strong>Everyday analogy:</strong> Imagine you and a friend are taking photos of the same person from different positions. You both see the person's face, but from different angles. Epipolar geometry tells your friend: "If you see the person's nose at this spot in your photo, I'm guaranteed to see it somewhere along this specific line in my photo."
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #27ae60;">
+                <div class="label" style="color: #27ae60;">The Key Insight (Epipolar Constraint)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>The magic trick:</strong> Instead of searching the entire second image for a matching point (millions of pixels), you only need to search along ONE LINE (hundreds of pixels).
+                    <br><br>
+                    <div style="background: white; padding: 15px; border-radius: 6px; margin: 10px 0;">
+                        <strong>Without epipolar geometry:</strong> Search 640×480 = 307,200 pixels 😰<br>
+                        <strong>With epipolar geometry:</strong> Search ~640 pixels along one line 🎯<br>
+                        <strong>Speedup:</strong> ~500× faster!
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Visual Explanation: The Epipolar Constraint</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 25px;">
+                    <!-- Left Camera View -->
+                    <div>
+                        <h5 style="color: #4a90e2; text-align: center; margin-bottom: 15px;">Left Camera View</h5>
+                        <div style="background: white; border: 3px solid #4a90e2; border-radius: 8px; padding: 20px; height: 300px; position: relative;">
+                            <!-- Image plane -->
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; height: 90%; border: 2px dashed #ccc; background: #fafafa;">
+                                <!-- Point p1 -->
+                                <div style="position: absolute; top: 35%; left: 40%; width: 12px; height: 12px; background: #e74c3c; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 2px #e74c3c;"></div>
+                                <div style="position: absolute; top: 32%; left: 45%; color: #e74c3c; font-weight: bold; font-size: 14px;">p₁</div>
+
+                                <!-- Epipolar line -->
+                                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+                                    <svg width="100%" height="100%" style="position: absolute;">
+                                        <line x1="10%" y1="20%" x2="90%" y2="55%" stroke="#27ae60" stroke-width="2" stroke-dasharray="5,5"/>
+                                    </svg>
+                                </div>
+                                <div style="position: absolute; bottom: 10px; right: 10px; color: #27ae60; font-size: 11px; font-weight: bold;">epipolar line l₁</div>
+
+                                <!-- Epipole -->
+                                <div style="position: absolute; top: 15%; right: 8%; width: 10px; height: 10px; background: #f39c12; border-radius: 50%; border: 2px solid white;"></div>
+                                <div style="position: absolute; top: 12%; right: 3%; color: #f39c12; font-weight: bold; font-size: 12px;">e₁</div>
+                            </div>
+                            <div style="position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); font-size: 13px; color: #666; font-weight: bold;">Image Plane 1</div>
+                        </div>
+                    </div>
+
+                    <!-- Right Camera View -->
+                    <div>
+                        <h5 style="color: #9b59b6; text-align: center; margin-bottom: 15px;">Right Camera View</h5>
+                        <div style="background: white; border: 3px solid #9b59b6; border-radius: 8px; padding: 20px; height: 300px; position: relative;">
+                            <!-- Image plane -->
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; height: 90%; border: 2px dashed #ccc; background: #fafafa;">
+                                <!-- Point p2 -->
+                                <div style="position: absolute; top: 45%; left: 55%; width: 12px; height: 12px; background: #e74c3c; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 2px #e74c3c;"></div>
+                                <div style="position: absolute; top: 42%; left: 60%; color: #e74c3c; font-weight: bold; font-size: 14px;">p₂</div>
+
+                                <!-- Epipolar line -->
+                                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+                                    <svg width="100%" height="100%" style="position: absolute;">
+                                        <line x1="5%" y1="35%" x2="85%" y2="70%" stroke="#27ae60" stroke-width="2" stroke-dasharray="5,5"/>
+                                    </svg>
+                                </div>
+                                <div style="position: absolute; bottom: 10px; right: 10px; color: #27ae60; font-size: 11px; font-weight: bold;">epipolar line l₂</div>
+
+                                <!-- Epipole -->
+                                <div style="position: absolute; bottom: 25%; left: 3%; width: 10px; height: 10px; background: #f39c12; border-radius: 50%; border: 2px solid white;"></div>
+                                <div style="position: absolute; bottom: 22%; left: -2%; color: #f39c12; font-weight: bold; font-size: 12px;">e₂</div>
+                            </div>
+                            <div style="position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); font-size: 13px; color: #666; font-weight: bold;">Image Plane 2</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="padding: 20px; background: #e8f4f8; border-radius: 6px; border-left: 4px solid #4a90e2;">
+                    <strong>Key Elements:</strong>
+                    <ul style="margin: 10px 0; padding-left: 20px; line-height: 1.8;">
+                        <li><span style="color: #e74c3c; font-weight: bold;">Red dots (p₁, p₂):</span> Projections of the same 3D point P in both images</li>
+                        <li><span style="color: #27ae60; font-weight: bold;">Green dashed lines:</span> Epipolar lines - where the ray from the other camera intersects the image plane</li>
+                        <li><span style="color: #f39c12; font-weight: bold;">Orange dots (e₁, e₂):</span> Epipoles - projections of each camera center onto the other image plane</li>
+                    </ul>
+                    <div style="margin-top: 15px; padding: 12px; background: white; border-radius: 4px;">
+                        <strong>💡 The Constraint:</strong> If you know p₁ in the left image, then p₂ in the right image MUST lie somewhere on the corresponding epipolar line l₂. This reduces stereo matching from searching the entire 2D image to searching along a 1D line!
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Epipolar Geometry Visualization</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the 3D point position and baseline to see how epipolar lines change in both camera views.
+            </div>
+
+            <div class="stats-container">
+                <div class="stat-card">
+                    <div class="stat-label">Left Pixel</div>
+                    <div class="stat-value" id="stat-left-pixel">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Right Pixel</div>
+                    <div class="stat-value" id="stat-right-pixel">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Epipole Distance</div>
+                    <div class="stat-value" id="stat-epipole-dist">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Baseline</div>
+                    <div class="stat-value" id="stat-baseline">-</div>
+                </div>
+            </div>
+
+            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <h4 style="margin-bottom: 15px;">Parameters</h4>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Point X: <span id="point-x-label">0</span> m
+                    </label>
+                    <input type="range" id="point-x-slider" min="-2" max="2" value="0" step="0.2"
+                           style="width: 100%;" oninput="updateEpipolar()">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Point Y: <span id="point-y-label">0</span> m
+                    </label>
+                    <input type="range" id="point-y-slider" min="-2" max="2" value="0" step="0.2"
+                           style="width: 100%;" oninput="updateEpipolar()">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Point Z (Depth): <span id="point-z-label">5</span> m
+                    </label>
+                    <input type="range" id="point-z-slider" min="2" max="10" value="5" step="0.5"
+                           style="width: 100%;" oninput="updateEpipolar()">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 5px;">
+                        Camera Baseline: <span id="baseline-label">0.5</span> m
+                    </label>
+                    <input type="range" id="baseline-slider" min="0.1" max="2" value="0.5" step="0.1"
+                           style="width: 100%;" oninput="updateEpipolar()">
+                </div>
+
+                <button class="btn" onclick="resetEpipolar()">Reset</button>
+            </div>
+
+            <div id="plot-epipolar"></div>
+        </div>
+
+        <div class="section">
+            <h3>The Fundamental Matrix (F)</h3>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is the Fundamental Matrix? (Simple Version)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Simple explanation:</strong> The Fundamental Matrix (F) is like a "lookup table" that captures the geometric relationship between two camera views.
+                    <br><br>
+                    <strong>What it does:</strong>
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li>Give it a point from image 1 → It tells you the epipolar line in image 2 where the matching point must be</li>
+                        <li>It works even if you don't know the camera parameters (focal length, position, etc.)</li>
+                        <li>Can be calculated from just 8 matching points between two images</li>
+                    </ul>
+                    <br>
+                    <strong>Think of F as:</strong> A mathematical "connector" between two photos that encodes "if you see X here, you'll see it somewhere along this line there."
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Technical Definition</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    The <strong>Fundamental Matrix F</strong> is a 3×3 matrix that encapsulates the epipolar geometry between two uncalibrated cameras. It relates corresponding points in two images through the epipolar constraint.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Epipolar Constraint Equation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\mathbf{p}_2^T \mathbf{F} \mathbf{p}_1 = 0$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Where:<br>
+                    • \(\mathbf{p}_1 = [u_1, v_1, 1]^T\) - point in image 1 (homogeneous coordinates)<br>
+                    • \(\mathbf{p}_2 = [u_2, v_2, 1]^T\) - corresponding point in image 2<br>
+                    • \(\mathbf{F}\) - 3×3 Fundamental matrix<br><br>
+
+                    <strong>Interpretation:</strong> This constraint says that corresponding points in two images are related by F. The equation equals zero when p₁ and p₂ are correct correspondences.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Properties of Fundamental Matrix</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Rank:</strong> F has rank 2 (singular matrix)<br>
+                    • \(\det(\mathbf{F}) = 0\)<br>
+                    • Only 7 degrees of freedom (9 elements - 1 scale - 1 rank constraint)<br><br>
+
+                    <strong>2. Epipolar Lines:</strong><br>
+                    • Line in image 2 corresponding to point p₁: \(\mathbf{l}_2 = \mathbf{F} \mathbf{p}_1\)<br>
+                    • Line in image 1 corresponding to point p₂: \(\mathbf{l}_1 = \mathbf{F}^T \mathbf{p}_2\)<br><br>
+
+                    <strong>3. Epipoles:</strong><br>
+                    • Right epipole: \(\mathbf{F} \mathbf{e}_1 = 0\) (null space of F)<br>
+                    • Left epipole: \(\mathbf{F}^T \mathbf{e}_2 = 0\) (null space of F^T)<br><br>
+
+                    <strong>4. Asymmetry:</strong> F is NOT symmetric (unlike Essential matrix)<br>
+                    • \(\mathbf{F} \neq \mathbf{F}^T\)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Visual: How F Relates Points and Lines</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: flex; gap: 30px; align-items: center; justify-content: center; flex-wrap: wrap;">
+                    <!-- Point to Line -->
+                    <div style="text-align: center; flex: 1; min-width: 300px;">
+                        <div style="background: white; border: 3px solid #4a90e2; border-radius: 8px; padding: 30px; min-height: 200px; position: relative;">
+                            <div style="font-weight: bold; color: #4a90e2; margin-bottom: 15px; font-size: 16px;">Point → Epipolar Line</div>
+
+                            <div style="margin: 20px 0;">
+                                <div style="display: inline-block; background: #e8f4f8; padding: 15px 25px; border-radius: 6px; border: 2px solid #4a90e2;">
+                                    <div style="font-size: 18px; font-weight: bold; color: #333;">p₁ = (u₁, v₁)</div>
+                                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Point in Image 1</div>
+                                </div>
+                            </div>
+
+                            <div style="font-size: 32px; color: #27ae60; margin: 15px 0;">↓</div>
+                            <div style="font-size: 18px; font-weight: bold; color: #27ae60; margin: 10px 0;">𝐥₂ = F · p₁</div>
+
+                            <div style="margin: 20px 0;">
+                                <div style="display: inline-block; background: #e8f8f0; padding: 15px 25px; border-radius: 6px; border: 2px solid #27ae60;">
+                                    <div style="font-size: 18px; font-weight: bold; color: #333;">l₂</div>
+                                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Epipolar line in Image 2</div>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 15px; font-size: 13px; color: #666; font-style: italic;">
+                                Corresponding point p₂ must lie on this line
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Verification -->
+                    <div style="text-align: center; flex: 1; min-width: 300px;">
+                        <div style="background: white; border: 3px solid #9b59b6; border-radius: 8px; padding: 30px; min-height: 200px; position: relative;">
+                            <div style="font-weight: bold; color: #9b59b6; margin-bottom: 15px; font-size: 16px;">Epipolar Constraint Check</div>
+
+                            <div style="margin: 20px 0; display: flex; gap: 15px; justify-content: center; align-items: center;">
+                                <div style="background: #e8f4f8; padding: 12px 20px; border-radius: 6px; border: 2px solid #4a90e2;">
+                                    <div style="font-weight: bold; color: #333;">p₁</div>
+                                </div>
+                                <div style="background: #f4ecf7; padding: 12px 20px; border-radius: 6px; border: 2px solid #9b59b6;">
+                                    <div style="font-weight: bold; color: #333;">F</div>
+                                </div>
+                                <div style="background: #e8f4f8; padding: 12px 20px; border-radius: 6px; border: 2px solid #4a90e2;">
+                                    <div style="font-weight: bold; color: #333;">p₂</div>
+                                </div>
+                            </div>
+
+                            <div style="font-size: 32px; color: #27ae60; margin: 15px 0;">↓</div>
+                            <div style="font-size: 24px; font-weight: bold; color: #27ae60; margin: 10px 0;">p₂ᵀ F p₁ = 0</div>
+
+                            <div style="margin: 20px 0;">
+                                <div style="display: inline-block; background: #e8f8e8; padding: 15px 25px; border-radius: 6px; border: 2px solid #27ae60;">
+                                    <div style="font-size: 18px; font-weight: bold; color: #27ae60;">✓ Valid Match</div>
+                                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Points satisfy constraint</div>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 15px; font-size: 13px; color: #666; font-style: italic;">
+                                If ≠ 0, points don't correspond!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <strong>Practical Use:</strong>
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>Stereo Matching:</strong> Given p₁, compute epipolar line l₂ = F·p₁, then search for p₂ only along this line (reduces 2D search to 1D)</li>
+                        <li><strong>Correspondence Verification:</strong> Check if two point matches are geometrically consistent by testing if p₂ᵀFp₁ ≈ 0</li>
+                        <li><strong>Outlier Rejection:</strong> Reject matches where |p₂ᵀFp₁| > threshold (used in RANSAC)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Computing the Fundamental Matrix</h3>
+
+            <div class="formula-box">
+                <div class="label">8-Point Algorithm</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Input:</strong> At least 8 point correspondences: \((u_i, v_i) \leftrightarrow (u'_i, v'_i)\)<br>
+                    <strong>Output:</strong> Fundamental matrix F (3×3)<br><br>
+
+                    <strong>Algorithm Steps:</strong><br>
+                    1. <strong>Normalize points</strong> - translate and scale so centroid is at origin and avg distance = √2<br>
+                    2. <strong>Build matrix A</strong> - each correspondence gives one row:<br>
+                    <div style="margin: 10px 0 10px 30px; font-family: monospace; background: #f5f5f5; padding: 10px; border-radius: 4px;">
+                        [u'u, u'v, u', v'u, v'v, v', u, v, 1]
+                    </div>
+                    3. <strong>Solve Af = 0</strong> - find null space of A using SVD<br>
+                    • \(\mathbf{A} = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^T\)<br>
+                    • F is the last column of V (smallest singular value)<br><br>
+
+                    4. <strong>Enforce rank-2 constraint</strong> - F must have rank 2:<br>
+                    • Compute SVD: \(\mathbf{F} = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^T\)<br>
+                    • Set smallest singular value to 0: \(\Sigma_{33} = 0\)<br>
+                    • Reconstruct: \(\mathbf{F} = \mathbf{U} \begin{bmatrix} \sigma_1 & 0 & 0 \\ 0 & \sigma_2 & 0 \\ 0 & 0 & 0 \end{bmatrix} \mathbf{V}^T\)<br><br>
+
+                    5. <strong>Denormalize</strong> - transform F back to original coordinates<br><br>
+
+                    <strong>Why normalize?</strong> Improves numerical stability (condition number of A)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">RANSAC for Robust Estimation</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    Real-world correspondences contain outliers (wrong matches). Use <strong>RANSAC</strong> to robustly estimate F:<br><br>
+
+                    <strong>RANSAC Algorithm:</strong><br>
+                    1. <strong>Randomly sample</strong> 8 point correspondences<br>
+                    2. <strong>Compute F</strong> from these 8 points using 8-point algorithm<br>
+                    3. <strong>Count inliers</strong> - points where \(|\mathbf{p}_2^T \mathbf{F} \mathbf{p}_1| < \text{threshold}\)<br>
+                    4. <strong>Repeat</strong> steps 1-3 many times (e.g., 1000 iterations)<br>
+                    5. <strong>Keep best F</strong> (one with most inliers)<br>
+                    6. <strong>Refine F</strong> using all inliers with least squares<br><br>
+
+                    <strong>OpenCV:</strong><br>
+                    <code style="background: #f5f5f5; padding: 8px; border-radius: 4px; display: inline-block; margin-top: 5px;">
+                        F, mask = cv2.findFundamentalMat(pts1, pts2, cv2.FM_RANSAC, 3.0, 0.99)
+                    </code><br>
+                    <div style="margin-top: 10px; color: #666; font-size: 13px;">
+                        • <code>pts1, pts2</code> - Nx2 arrays of corresponding points<br>
+                        • <code>cv2.FM_RANSAC</code> - use RANSAC<br>
+                        • <code>3.0</code> - inlier threshold (pixels)<br>
+                        • <code>0.99</code> - confidence level<br>
+                        • <code>mask</code> - inlier/outlier classification
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Visual: RANSAC Process</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 25px;">
+                    <!-- Step 1 -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #4a90e2;">1. Feature Matches</div>
+                        <div style="background: white; border: 2px solid #ddd; border-radius: 8px; padding: 20px; height: 180px; position: relative;">
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+                                <!-- Good matches (blue) -->
+                                <div style="display: inline-block; margin: 5px;">
+                                    <span style="color: #4a90e2; font-size: 24px;">●</span>
+                                    <span style="color: #ccc;">━━</span>
+                                    <span style="color: #4a90e2; font-size: 24px;">●</span>
+                                </div>
+                                <div style="display: inline-block; margin: 5px;">
+                                    <span style="color: #4a90e2; font-size: 24px;">●</span>
+                                    <span style="color: #ccc;">━━</span>
+                                    <span style="color: #4a90e2; font-size: 24px;">●</span>
+                                </div>
+                                <br>
+                                <!-- Bad matches (red) -->
+                                <div style="display: inline-block; margin: 5px;">
+                                    <span style="color: #e74c3c; font-size: 24px;">●</span>
+                                    <span style="color: #fcc;">━━</span>
+                                    <span style="color: #e74c3c; font-size: 24px;">●</span>
+                                </div>
+                                <div style="display: inline-block; margin: 5px;">
+                                    <span style="color: #4a90e2; font-size: 24px;">●</span>
+                                    <span style="color: #ccc;">━━</span>
+                                    <span style="color: #4a90e2; font-size: 24px;">●</span>
+                                </div>
+                                <br>
+                                <div style="display: inline-block; margin: 5px;">
+                                    <span style="color: #e74c3c; font-size: 24px;">●</span>
+                                    <span style="color: #fcc;">━━</span>
+                                    <span style="color: #e74c3c; font-size: 24px;">●</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 13px; color: #666;">
+                            <span style="color: #4a90e2;">●</span> Inliers
+                            <span style="color: #e74c3c; margin-left: 10px;">●</span> Outliers
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #27ae60;">2. Sample 8 Points</div>
+                        <div style="background: white; border: 2px solid #ddd; border-radius: 8px; padding: 20px; height: 180px; display: flex; align-items: center; justify-content: center;">
+                            <div>
+                                <div style="font-size: 48px; color: #27ae60; line-height: 1;">🎲</div>
+                                <div style="margin-top: 10px; font-size: 14px; color: #333; font-weight: bold;">Random Sample</div>
+                                <div style="margin-top: 5px; font-size: 12px; color: #666;">Pick 8 matches</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 13px; color: #666;">
+                            Minimum for F estimation
+                        </div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #9b59b6;">3. Compute F</div>
+                        <div style="background: white; border: 2px solid #ddd; border-radius: 8px; padding: 20px; height: 180px; display: flex; align-items: center; justify-content: center;">
+                            <div style="background: #f4ecf7; padding: 20px 30px; border-radius: 8px; border: 3px solid #9b59b6;">
+                                <div style="font-size: 32px; font-weight: bold; color: #9b59b6;">F</div>
+                                <div style="margin-top: 5px; font-size: 11px; color: #666;">3×3 matrix</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 13px; color: #666;">
+                            Using 8-point algorithm
+                        </div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; margin-bottom: 10px; color: #f39c12;">4. Count Inliers</div>
+                        <div style="background: white; border: 2px solid #ddd; border-radius: 8px; padding: 20px; height: 180px; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                            <div style="font-size: 48px; font-weight: bold; color: #f39c12;">137</div>
+                            <div style="margin-top: 10px; font-size: 14px; color: #333;">inliers found</div>
+                            <div style="margin-top: 5px; font-size: 12px; color: #666;">|p₂ᵀFp₁| &lt; ε</div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 13px; color: #666;">
+                            Test all matches against F
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 15px; background: #e8f4f8; border-left: 4px solid #4a90e2; border-radius: 4px;">
+                    <strong>Repeat 1000+ times and keep F with most inliers!</strong>
+                    <div style="margin-top: 10px; font-size: 14px; color: #666;">
+                        • Typical success rate: 99% confidence with 1000-2000 iterations<br>
+                        • Handles 50%+ outlier rate robustly<br>
+                        • Much better than least squares which fails with any outliers
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>The Essential Matrix (E)</h3>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #27ae60;">
+                <div class="label" style="color: #27ae60;">What is the Essential Matrix? (Simple Version)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Simple explanation:</strong> The Essential Matrix (E) is the Fundamental Matrix's "smarter cousin" that knows about your camera.
+                    <br><br>
+                    <strong>The difference:</strong>
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>F (Fundamental):</strong> Works with any cameras, even unknown ones. Only captures geometry.</li>
+                        <li><strong>E (Essential):</strong> Requires you know your camera specs (like focal length). Captures geometry PLUS camera motion (how far/rotated the cameras are from each other).</li>
+                    </ul>
+                    <br>
+                    <strong>Why use E?</strong> If you know your camera, E gives you more information - it tells you how the camera moved (rotation + translation) and lets you reconstruct 3D points with actual scale (not just relative depth).
+                    <br><br>
+                    <strong>Real-world example:</strong> F is like knowing "the tree is somewhere to the right in the second photo." E is like knowing "the camera moved 50cm to the right, so the tree is 10 meters away."
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Technical Definition</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    The <strong>Essential Matrix E</strong> is the calibrated version of the Fundamental matrix. It assumes we know the camera intrinsic parameters (K). E contains only the relative camera motion (rotation R and translation t) between two views.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Relationship: F and E</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\mathbf{E} = \mathbf{K}_2^T \mathbf{F} \mathbf{K}_1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Where:<br>
+                    • \(\mathbf{K}_1, \mathbf{K}_2\) - camera intrinsic matrices (usually \(K_1 = K_2\) for stereo)<br>
+                    • \(\mathbf{F}\) - Fundamental matrix (relates pixel coordinates)<br>
+                    • \(\mathbf{E}\) - Essential matrix (relates normalized image coordinates)<br><br>
+
+                    <strong>Epipolar constraint in normalized coordinates:</strong><br>
+                    $$\hat{\mathbf{p}}_2^T \mathbf{E} \hat{\mathbf{p}}_1 = 0$$
+                    where \(\hat{\mathbf{p}} = \mathbf{K}^{-1} \mathbf{p}\) (normalized camera coordinates)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Essential Matrix Structure</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\mathbf{E} = [\mathbf{t}]_\times \mathbf{R}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Where:<br>
+                    • \(\mathbf{R}\) - 3×3 rotation matrix from camera 1 to camera 2<br>
+                    • \(\mathbf{t}\) - 3×1 translation vector (baseline direction)<br>
+                    • \([\mathbf{t}]_\times\) - skew-symmetric matrix (cross-product operator):<br><br>
+
+                    $$[\mathbf{t}]_\times = \begin{bmatrix} 0 & -t_z & t_y \\ t_z & 0 & -t_x \\ -t_y & t_x & 0 \end{bmatrix}$$
+                    <br>
+
+                    <strong>Properties of E:</strong><br>
+                    • Rank 2 (like F)<br>
+                    • 5 degrees of freedom (3 for R, 2 for t direction - scale is lost)<br>
+                    • Two singular values are equal: \(\sigma_1 = \sigma_2\), \(\sigma_3 = 0\)<br>
+                    • Can decompose E to recover R and t (4 possible solutions, only 1 physically valid)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Comparison: Fundamental vs Essential Matrix</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <table style="width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden;">
+                    <thead>
+                        <tr style="background: #4a90e2; color: white;">
+                            <th style="padding: 15px; text-align: left; border: 1px solid #ddd;">Property</th>
+                            <th style="padding: 15px; text-align: left; border: 1px solid #ddd;">Fundamental Matrix (F)</th>
+                            <th style="padding: 15px; text-align: left; border: 1px solid #ddd;">Essential Matrix (E)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Camera Calibration</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">❌ Uncalibrated (K unknown)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">✅ Calibrated (K known)</td>
+                        </tr>
+                        <tr style="background: #f9f9f9;">
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Coordinate System</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Pixel coordinates (u, v)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Normalized camera coords</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Degrees of Freedom</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">7 DOF</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">5 DOF</td>
+                        </tr>
+                        <tr style="background: #f9f9f9;">
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Rank</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">2</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">2</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Singular Values</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">\(\sigma_1 \geq \sigma_2 > 0, \sigma_3 = 0\)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">\(\sigma_1 = \sigma_2 > 0, \sigma_3 = 0\)</td>
+                        </tr>
+                        <tr style="background: #f9f9f9;">
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">What it Encodes</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Epipolar geometry only</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Camera motion (R, t)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Min Points Needed</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">8 points (8-point algorithm)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">5 points (5-point algorithm)</td>
+                        </tr>
+                        <tr style="background: #f9f9f9;">
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Can Recover</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Only epipolar lines</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">R, t (camera pose) → 3D reconstruction</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">Relationship</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;" colspan="2" style="text-align: center;">
+                                \(\mathbf{E} = \mathbf{K}^T \mathbf{F} \mathbf{K}\) &nbsp;&nbsp;|&nbsp;&nbsp; \(\mathbf{F} = \mathbf{K}^{-T} \mathbf{E} \mathbf{K}^{-1}\)
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="margin-top: 20px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <strong>When to use which?</strong>
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>Use F:</strong> When cameras are uncalibrated or you only need epipolar lines for stereo matching</li>
+                        <li><strong>Use E:</strong> When cameras are calibrated AND you want to recover camera motion (R, t) for 3D reconstruction</li>
+                        <li><strong>Typical workflow:</strong> Estimate F with RANSAC → Compute E = K^T F K → Decompose E to get R and t → Triangulate 3D points</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Applications of Epipolar Geometry</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 20px;">
+                <!-- Stereo Matching -->
+                <div style="background: #e8f4f8; padding: 20px; border-radius: 8px; border-left: 4px solid #4a90e2;">
+                    <div style="font-size: 36px; margin-bottom: 10px;">🔍</div>
+                    <h4 style="color: #4a90e2; margin-bottom: 10px;">1. Stereo Matching</h4>
+                    <p style="font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Problem:</strong> Find corresponding pixels in stereo images<br><br>
+                        <strong>Solution:</strong> Compute F → For each pixel p₁, search for p₂ only along epipolar line l₂ = F·p₁<br><br>
+                        <strong>Speedup:</strong> 2D search → 1D search (100x faster!)
+                    </p>
+                </div>
+
+                <!-- Structure from Motion -->
+                <div style="background: #f4ecf7; padding: 20px; border-radius: 8px; border-left: 4px solid #9b59b6;">
+                    <div style="font-size: 36px; margin-bottom: 10px;">📐</div>
+                    <h4 style="color: #9b59b6; margin-bottom: 10px;">2. Structure from Motion</h4>
+                    <p style="font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Problem:</strong> Reconstruct 3D scene from multiple images<br><br>
+                        <strong>Solution:</strong> Estimate F/E between image pairs → Recover camera poses → Triangulate 3D points<br><br>
+                        <strong>Example:</strong> Photogrammetry, 3D scanning
+                    </p>
+                </div>
+
+                <!-- Visual Odometry -->
+                <div style="background: #e8f8e8; padding: 20px; border-radius: 8px; border-left: 4px solid #27ae60;">
+                    <div style="font-size: 36px; margin-bottom: 10px;">🚗</div>
+                    <h4 style="color: #27ae60; margin-bottom: 10px;">3. Visual Odometry/SLAM</h4>
+                    <p style="font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Problem:</strong> Estimate camera motion from video<br><br>
+                        <strong>Solution:</strong> Track features between frames → Compute E → Decompose to get rotation and translation<br><br>
+                        <strong>Example:</strong> Self-driving cars, robot navigation
+                    </p>
+                </div>
+
+                <!-- Image Rectification -->
+                <div style="background: #fff3e0; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                    <div style="font-size: 36px; margin-bottom: 10px;">↔️</div>
+                    <h4 style="color: #f39c12; margin-bottom: 10px;">4. Stereo Rectification</h4>
+                    <p style="font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Problem:</strong> Make epipolar lines horizontal for efficient matching<br><br>
+                        <strong>Solution:</strong> Warp images using F/E so epipolar lines align with image rows<br><br>
+                        <strong>Result:</strong> Corresponding points have same y-coordinate (search along rows only)
+                    </p>
+                </div>
+
+                <!-- Outlier Detection -->
+                <div style="background: #ffe8e8; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                    <div style="font-size: 36px; margin-bottom: 10px;">🎯</div>
+                    <h4 style="color: #e74c3c; margin-bottom: 10px;">5. Outlier Detection</h4>
+                    <p style="font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Problem:</strong> Filter bad feature matches<br><br>
+                        <strong>Solution:</strong> Estimate F with RANSAC → Reject matches where |p₂ᵀFp₁| > threshold<br><br>
+                        <strong>Typical:</strong> Removes 50-80% of wrong matches
+                    </p>
+                </div>
+
+                <!-- 3D Reconstruction -->
+                <div style="background: #f0f8ff; padding: 20px; border-radius: 8px; border-left: 4px solid #4a90e2;">
+                    <div style="font-size: 36px; margin-bottom: 10px;">🏗️</div>
+                    <h4 style="color: #4a90e2; margin-bottom: 10px;">6. 3D Reconstruction</h4>
+                    <p style="font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Problem:</strong> Recover 3D coordinates from 2D images<br><br>
+                        <strong>Solution:</strong> E = K^T F K → Decompose E → Get R, t → Triangulate points<br><br>
+                        <strong>Note:</strong> Depth only up to scale (need baseline for metric reconstruction)
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Takeaways</h3>
+
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="color: white; margin-bottom: 15px;">💡 Essential Concepts</h4>
+                <ul style="line-height: 2; font-size: 15px;">
+                    <li><strong>Epipolar Constraint:</strong> p₂ᵀ F p₁ = 0 — corresponding points satisfy this equation</li>
+                    <li><strong>Epipolar Line:</strong> Reduces stereo matching from 2D to 1D search</li>
+                    <li><strong>Fundamental Matrix (F):</strong> 7 DOF, works with uncalibrated cameras, needs 8 points</li>
+                    <li><strong>Essential Matrix (E):</strong> 5 DOF, needs calibrated cameras, encodes camera motion (R, t)</li>
+                    <li><strong>Relationship:</strong> E = K^T F K (convert between them if you know K)</li>
+                    <li><strong>RANSAC:</strong> Essential for robust estimation in presence of outliers</li>
+                    <li><strong>Applications:</strong> Stereo vision, 3D reconstruction, visual odometry, SLAM</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 20px; padding: 20px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                <strong>⚠️ Important Limitations:</strong>
+                <ul style="margin: 10px 0; padding-left: 20px; line-height: 1.8;">
+                    <li><strong>Scale Ambiguity:</strong> E gives translation direction, not magnitude (need known baseline for metric reconstruction)</li>
+                    <li><strong>Degenerate Cases:</strong> F/E cannot be computed when all points lie on a plane or scene has pure rotation</li>
+                    <li><strong>Epipole Location:</strong> If epipole is inside image, epipolar lines radiate from it; if outside, lines are nearly parallel</li>
+                    <li><strong>Rectification Distortion:</strong> Rectifying images can cause significant distortion if baseline is large or cameras are rotated</li>
+                </ul>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/cv/epipolar-geometry.js"></script>
+</body>
+</html>

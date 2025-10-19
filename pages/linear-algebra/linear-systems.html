@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linear Systems - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Linear Systems & Applications</h2>
+            <p>Solving Ax=b, iterative methods, projections, transformations, and least squares</p>
+        </div>
+
+        <div class="section">
+            <h3>Systems of Linear Equations (Ax = b)</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is a Linear System?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    System of linear equations: Ax = b. Find x (unknown variables) given A (coefficients) and b (constants). Fundamental problem in linear algebra!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Matrix Form</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$A\mathbf{x} = \mathbf{b}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Example (2 equations, 2 unknowns):</strong><br>
+                    2x₁ + 3x₂ = 8<br>
+                    x₁ - x₂ = -1<br><br>
+                    
+                    $$\begin{bmatrix} 2 & 3 \\ 1 & -1 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 8 \\ -1 \end{bmatrix}$$
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Solution Types</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Unique solution:</strong><br>
+                    • A is invertible (det(A) ≠ 0)<br>
+                    • x = A⁻¹b<br>
+                    • Lines/planes intersect at exactly one point<br><br>
+                    
+                    <strong>2. No solution:</strong><br>
+                    • Inconsistent system<br>
+                    • b not in column space of A<br>
+                    • Parallel lines (never intersect)<br><br>
+                    
+                    <strong>3. Infinite solutions:</strong><br>
+                    • Under-determined system<br>
+                    • More unknowns than equations<br>
+                    • Lines coincide or system has free variables
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Consistent System</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Consistent:</strong> Has at least one solution (unique or infinite)<br>
+                    <strong>Inconsistent:</strong> No solution exists<br><br>
+                    
+                    <strong>Check consistency:</strong><br>
+                    rank([A | b]) = rank(A) ⟹ consistent<br>
+                    rank([A | b]) > rank(A) ⟹ inconsistent
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Iterative Methods for Ax = b</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Why Iterative Methods?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    For large sparse matrices, iterative methods are faster and use less memory than direct methods (Gaussian elimination, LU decomposition). Start with guess, improve iteratively!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">General Iterative Form</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\mathbf{x}^{(k+1)} = B\mathbf{x}^{(k)} + \mathbf{d}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • x^(k) - solution at iteration k<br>
+                    • B - iteration matrix<br>
+                    • d - constant vector<br><br>
+                    
+                    <strong>Convergence criterion:</strong><br>
+                    $$\frac{||\mathbf{x}^{(k+1)} - \mathbf{x}^{(k)}||}{||\mathbf{x}^{(k)}||} \leq \varepsilon$$<br>
+                    Stop when relative change is small (e.g., ε = 10⁻⁶)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">1. Jacobi Method</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Idea:</strong> Solve each equation for one variable using previous iteration values<br><br>
+                    
+                    $$x_i^{(k+1)} = \frac{1}{a_{ii}} \left(b_i - \sum_{j \neq i} a_{ij} x_j^{(k)}\right)$$<br><br>
+                    
+                    <strong>Convergence:</strong><br>
+                    • Converges if ρ(B) < 1 (spectral radius)<br>
+                    • Guaranteed for strictly diagonally dominant matrices<br>
+                    • Slower than Gauss-Seidel but easily parallelizable<br><br>
+                    
+                    <strong>Diagonal dominance:</strong> |aᵢᵢ| > Σⱼ≠ᵢ |aᵢⱼ| for all i
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">2. Gauss-Seidel Method</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Idea:</strong> Use latest values immediately (faster convergence)<br><br>
+                    
+                    $$x_i^{(k+1)} = \frac{1}{a_{ii}} \left(b_i - \sum_{j<i} a_{ij} x_j^{(k+1)} - \sum_{j>i} a_{ij} x_j^{(k)}\right)$$<br><br>
+                    
+                    <strong>Advantage:</strong><br>
+                    • Converges faster than Jacobi (typically 2× faster)<br>
+                    • Guaranteed convergence for symmetric positive definite matrices<br>
+                    • Uses most recent information<br><br>
+                    
+                    <strong>Disadvantage:</strong> Not easily parallelizable (sequential updates)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">3. Successive Over-Relaxation (SOR)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Idea:</strong> Accelerate Gauss-Seidel with relaxation parameter ω<br><br>
+                    
+                    $$x_i^{(k+1)} = (1-\omega)x_i^{(k)} + \frac{\omega}{a_{ii}} \left(b_i - \sum_{j<i} a_{ij} x_j^{(k+1)} - \sum_{j>i} a_{ij} x_j^{(k)}\right)$$<br><br>
+                    
+                    <strong>Parameter ω:</strong><br>
+                    • ω = 1: Gauss-Seidel<br>
+                    • 0 < ω < 1: Under-relaxation (for stability)<br>
+                    • 1 < ω < 2: Over-relaxation (faster convergence)<br>
+                    • Optimal ω: problem-dependent, typically 1.2-1.8<br><br>
+                    
+                    <strong>Convergence:</strong> 0 < ω < 2 required for convergence
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">4. Conjugate Gradient Method</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Best method for symmetric positive definite systems!</strong><br><br>
+                    
+                    <strong>Key properties:</strong><br>
+                    • Theoretically exact in ≤n iterations (n = dimension)<br>
+                    • In practice, converges much faster (often < 100 iterations)<br>
+                    • Uses conjugate search directions<br>
+                    • Optimal in Krylov subspace<br><br>
+                    
+                    <strong>Requirements:</strong><br>
+                    • A must be symmetric and positive definite<br>
+                    • Most efficient for sparse matrices<br><br>
+                    
+                    <strong>Applications:</strong> FEM, PDEs, optimization, machine learning
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Projections</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is Projection?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Projection finds the closest point in a subspace to a given vector. Essential for least squares, PCA, signal processing, and computer graphics!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Projection Matrix</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $P = A(A^T A)^{-1}A^T$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Projects vector b onto column space of A</strong><br><br>
+                    
+                    <strong>Projected vector:</strong> p = Pb<br>
+                    <strong>Residual (error):</strong> e = b - p = (I - P)b<br><br>
+                    
+                    <strong>Properties of P:</strong><br>
+                    • P² = P (idempotent - applying twice = applying once)<br>
+                    • P^T = P (symmetric for orthogonal projection)<br>
+                    • Eigenvalues are 0 or 1<br>
+                    • rank(P) = rank(A)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Types of Projections</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Orthogonal Projection:</strong><br>
+                    • P^T = P (symmetric)<br>
+                    • Shortest distance to subspace<br>
+                    • Error perpendicular to subspace: A^T(b - Pb) = 0<br><br>
+                    
+                    <strong>Oblique Projection:</strong><br>
+                    • P^T ≠ P (non-symmetric)<br>
+                    • Projects along non-perpendicular direction<br>
+                    • Less common, used in special applications<br><br>
+                    
+                    <strong>Example - Project onto line:</strong><br>
+                    Line through origin with direction a<br>
+                    $P = \frac{aa^T}{a^Ta}$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Least Squares</h3>
+            
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">Overdetermined Systems</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    When you have more equations than unknowns (m > n), exact solution typically doesn't exist. Least squares finds the "best" approximate solution!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Least Squares Problem</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $\min_{\mathbf{x}} ||A\mathbf{x} - \mathbf{b}||^2$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Minimize sum of squared errors!</strong><br><br>
+                    
+                    No exact solution to Ax = b, so find x that minimizes ||Ax - b||²
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Normal Equations</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $A^T A \mathbf{x} = A^T \mathbf{b}$
+                </div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $\mathbf{x} = (A^T A)^{-1} A^T \mathbf{b}$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Closed-form solution!</strong><br><br>
+                    
+                    (A^T A)^{-1} A^T is called the <strong>pseudoinverse</strong> (A^+)<br><br>
+                    
+                    <strong>Geometric interpretation:</strong><br>
+                    Project b onto column space of A<br>
+                    Error e = b - Ax̂ is perpendicular to column space
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Applications of Least Squares</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Linear Regression:</strong><br>
+                    Fit line y = mx + b to data points<br>
+                    Minimize Σ(yᵢ - (mxᵢ + b))²<br><br>
+                    
+                    <strong>2. Curve Fitting:</strong><br>
+                    Polynomial regression, spline fitting<br><br>
+                    
+                    <strong>3. Signal Processing:</strong><br>
+                    Noise reduction, system identification<br><br>
+                    
+                    <strong>4. Computer Vision:</strong><br>
+                    Camera calibration, 3D reconstruction<br><br>
+                    
+                    <strong>5. Machine Learning:</strong><br>
+                    Training linear models (OLS in econometrics)<br>
+                    Foundation of many ML algorithms
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Transformations</h3>
+            
+            <div class="formula-box">
+                <div class="label">Affine Transformations</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $\mathbf{y} = A\mathbf{x} + \mathbf{b}$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Linear transformation + translation</strong><br><br>
+                    
+                    <strong>Properties:</strong><br>
+                    • Parallel lines remain parallel<br>
+                    • Ratios of distances preserved along lines<br>
+                    • Does NOT preserve angles or lengths<br><br>
+                    
+                    <strong>Examples:</strong><br>
+                    • Translation, rotation, scaling, shearing<br>
+                    • Used in computer graphics, robotics, ML preprocessing
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Common Transformations (2D)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Rotation (angle θ):</strong><br>
+                    $R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$<br><br>
+                    
+                    <strong>Scaling (sx, sy):</strong><br>
+                    $S = \begin{bmatrix} s_x & 0 \\ 0 & s_y \end{bmatrix}$<br><br>
+                    
+                    <strong>Reflection (across x-axis):</strong><br>
+                    $F = \begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$<br><br>
+                    
+                    <strong>Shear (horizontal):</strong><br>
+                    $H = \begin{bmatrix} 1 & k \\ 0 & 1 \end{bmatrix}$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Other Important Concepts</h3>
+            
+            <div class="formula-box">
+                <div class="label">Gram-Schmidt Orthogonalization</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Purpose:</strong> Convert any basis to orthonormal basis<br><br>
+                    
+                    <strong>Process:</strong><br>
+                    1. Start with basis vectors v₁, v₂, ..., vₙ<br>
+                    2. u₁ = v₁<br>
+                    3. For each subsequent vector:<br>
+                       uₖ = vₖ - proj_{u₁}(vₖ) - proj_{u₂}(vₖ) - ... - proj_{uₖ₋₁}(vₖ)<br>
+                    4. Normalize: eₖ = uₖ / ||uₖ||<br><br>
+                    
+                    <strong>Result:</strong> Orthonormal basis e₁, e₂, ..., eₙ<br>
+                    • eᵢ · eⱼ = 0 for i ≠ j (orthogonal)<br>
+                    • ||eᵢ|| = 1 (normalized)<br><br>
+                    
+                    <strong>Used in:</strong> QR decomposition, numerical stability
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Cramer's Rule</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Solving Ax = b for specific component xᵢ:</strong><br><br>
+                    
+                    $x_i = \frac{\det(A_i)}{\det(A)}$<br><br>
+                    
+                    where Aᵢ is A with i-th column replaced by b<br><br>
+                    
+                    <strong>Example (2×2):</strong><br>
+                    $x_1 = \frac{\det\begin{bmatrix} b_1 & a_{12} \\ b_2 & a_{22} \end{bmatrix}}{\det(A)}$<br><br>
+                    
+                    <strong>Limitation:</strong> Inefficient for large systems (use LU instead)<br>
+                    <strong>Use:</strong> Theoretical analysis, 2×2 or 3×3 systems
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Covariance Matrix</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Definition:</strong><br>
+                    $\Sigma = \frac{1}{n-1} X^T X$<br>
+                    (where X is centered: mean-subtracted)<br><br>
+                    
+                    <strong>Properties:</strong><br>
+                    • Symmetric: Σ = Σ^T<br>
+                    • Positive semi-definite<br>
+                    • Diagonal elements = variances<br>
+                    • Off-diagonal elements = covariances<br><br>
+                    
+                    <strong>Applications:</strong><br>
+                    • PCA (eigendecomposition of covariance matrix)<br>
+                    • Multivariate statistics<br>
+                    • Portfolio optimization (finance)<br>
+                    • Gaussian distributions in ML
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>Iterative vs Direct methods:</strong><br>
+                Direct (Gaussian elimination, LU): Exact but O(n³) complexity. Iterative (Jacobi, Gauss-Seidel, CG): Approximate but much faster for large sparse systems. Choose based on problem size and structure!<br><br>
+                
+                <strong>Conjugate Gradient is king:</strong><br>
+                For large symmetric positive definite systems, CG is almost always best. Theoretically exact in n steps, but usually converges in <<n iterations. Used everywhere in ML, FEM, PDEs.<br><br>
+                
+                <strong>Least squares = projection:</strong><br>
+                Normal equations A^TAx̂ = A^Tb project b onto column space of A. The solution x̂ minimizes ||Ax - b||². This IS linear regression!<br><br>
+                
+                <strong>Projection matrices are idempotent:</strong><br>
+                P² = P means applying projection twice = once. Makes sense: once you're in the subspace, projecting again doesn't change anything.<br><br>
+                
+                <strong>Gram-Schmidt numerical issues:</strong><br>
+                Classical Gram-Schmidt can be numerically unstable. Use modified Gram-Schmidt or Householder reflections for better accuracy.<br><br>
+                
+                <strong>Affine = linear + shift:</strong><br>
+                Most "real world" transformations are affine (rotation + translation). Pure linear transformations must map origin to origin.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/linear-algebra/linear-systems.js"></script>
+</body>
+</html>

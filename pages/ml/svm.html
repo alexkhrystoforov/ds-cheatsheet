@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Vector Machine - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Support Vector Machine (SVM)</h2>
+            <p>Maximum margin classifier with support vectors visualization!</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Add labeled points for two classes, adjust C parameter, then:<br>
+                • <strong>Train 10 Iterations</strong> - step through training gradually<br>
+                • <strong>Animate Training</strong> - watch SVM optimize automatically<br>
+                • <strong>Train to Convergence</strong> - instantly train until converged
+                <div class="stat-card">
+                    <div class="stat-label">Training Accuracy</div>
+                    <div class="stat-value" id="stat-accuracy">-</div>
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn" id="class-0-btn" onclick="selectClass(0)" style="background: #4a90e2;">Add Class -1 (Blue)</button>
+                <button class="btn" id="class-1-btn" onclick="selectClass(1)" style="background: #e74c3c;">Add Class +1 (Red)</button>
+                <button class="btn" id="add-point-btn" onclick="toggleAddPointMode()">Enable Add Point Mode</button>
+                <button class="btn btn-secondary" onclick="addRandomPoints()">Add Random Points</button>
+                <button class="btn btn-secondary" onclick="resetData()">Reset Data</button>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <div style="display: flex; align-items: center; gap: 15px; flex: 1;">
+                    <label style="font-weight: 500;">C Parameter (regularization):</label>
+                    <input type="range" id="c-slider" min="0.1" max="10" step="0.1" value="1" 
+                           style="flex: 1; max-width: 200px;" oninput="updateC()">
+                    <span id="c-value" style="font-weight: 600; color: #ff6b35; min-width: 50px;">1.0</span>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" id="show-margin-check" checked onchange="updatePlot()">
+                    <span>Show Margin</span>
+                </label>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <button class="btn" id="step-btn" onclick="stepSVM()" style="background: #3498db;">
+                    ⏭ Train 10 Iterations
+                </button>
+                <button class="btn" id="animate-btn" onclick="startAnimation()" style="background: #9b59b6;">
+                    ▶ Animate Training
+                </button>
+                <button class="btn" onclick="trainSVM()" style="background: #4caf50;">
+                    ⚡ Train to Convergence
+                </button>
+                <button class="btn btn-secondary" id="reset-svm-btn" onclick="resetSVM()">
+                    🔄 Reset SVM
+                </button>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Support Vectors</div>
+                    <div class="stat-value" id="stat-sv">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Margin Width</div>
+                    <div class="stat-value" id="stat-margin">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">C Parameter</div>
+                    <div class="stat-value" id="stat-c">1.0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Training Iterations</div>
+                    <div class="stat-value" id="stat-iterations">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Support Vector Machine (SVM) is a powerful classification algorithm that finds the optimal hyperplane (decision boundary) that maximizes the margin between two classes. The margin is the distance between the hyperplane and the nearest data points from each class, called support vectors. By maximizing this margin, SVM aims to create the most robust classifier that generalizes well to new data. The algorithm can handle non-linear boundaries using the kernel trick.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training data: labeled points (x, y, class)<br>
+                    • <strong>Classes:</strong> typically -1 and +1 (binary classification)<br>
+                    • <strong>C parameter:</strong> regularization strength (trade-off between margin and misclassification)<br>
+                    • <strong>Kernel:</strong> linear, polynomial, RBF (radial basis function)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • <strong>Hyperplane parameters:</strong> w (weight vector) and b (bias)<br>
+                    • <strong>Support vectors:</strong> critical points that define the margin<br>
+                    • <strong>Decision boundary:</strong> optimal separating hyperplane<br>
+                    • <strong>Margin:</strong> distance between boundary and nearest points (2/||w||)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Maximum Margin:</strong> SVM finds the hyperplane with the largest margin, making it more robust to new data.<br><br>
+                    <strong>Support Vectors:</strong> Only a few critical points (support vectors) determine the hyperplane. Other points can be removed without affecting the decision boundary.<br><br>
+                    <strong>Hard vs Soft Margin:</strong> Hard margin requires perfect separation (no misclassifications). Soft margin allows some violations using slack variables, controlled by C parameter.<br><br>
+                    <strong>C Parameter:</strong> Large C → small margin, few violations (risk overfitting). Small C → large margin, allow violations (better generalization).<br><br>
+                    <strong>Kernel Trick:</strong> Maps data to higher dimensions where it becomes linearly separable, without explicitly computing the transformation.
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Linear Decision Function</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$f(\mathbf{x}) = \mathbf{w} \cdot \mathbf{x} + b$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>w</strong> - weight vector (perpendicular to hyperplane)<br>
+                    • <strong>x</strong> - input feature vector<br>
+                    • <strong>b</strong> - bias term<br>
+                    • <strong>f(x) > 0</strong> → class +1, <strong>f(x) < 0</strong> → class -1<br>
+                    • Decision boundary: f(x) = 0
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Classification Rule</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\hat{y} = \text{sign}(\mathbf{w} \cdot \mathbf{x} + b)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>sign(z)</strong> = +1 if z ≥ 0, else -1<br>
+                    • Predicts class based on which side of hyperplane the point lies
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Margin Width</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Margin} = \frac{2}{\|\mathbf{w}\|}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>||w||</strong> - Euclidean norm of weight vector<br>
+                    • Larger margin → smaller ||w||<br>
+                    • Maximum margin means minimizing ||w||²
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Hard Margin SVM (Primal Form)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\min_{\mathbf{w}, b} \frac{1}{2}\|\mathbf{w}\|^2$$
+                    $$\text{subject to: } y_i(\mathbf{w} \cdot \mathbf{x}_i + b) \geq 1 \text{ for all } i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>y<sub>i</sub></strong> - true label (-1 or +1) for sample i<br>
+                    • <strong>x<sub>i</sub></strong> - feature vector for sample i<br>
+                    • Constraint ensures all points are correctly classified with margin ≥ 1<br>
+                    • Only works if data is linearly separable
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Soft Margin SVM (with slack variables)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\min_{\mathbf{w}, b, \boldsymbol{\xi}} \frac{1}{2}\|\mathbf{w}\|^2 + C \sum_{i=1}^{n} \xi_i$$
+                    $$\text{subject to: } y_i(\mathbf{w} \cdot \mathbf{x}_i + b) \geq 1 - \xi_i, \quad \xi_i \geq 0$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>ξ<sub>i</sub></strong> (xi) - slack variable, measures constraint violation for point i<br>
+                    • <strong>C</strong> - regularization parameter (penalty for violations)<br>
+                    • Allows some misclassifications to achieve better generalization<br>
+                    • Trade-off: maximize margin vs minimize misclassifications
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Support Vectors</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Support vectors are points where: } y_i(\mathbf{w} \cdot \mathbf{x}_i + b) = 1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Key properties:</strong><br>
+                    • Lie exactly on the margin boundaries<br>
+                    • Only these points affect the decision boundary<br>
+                    • Removing non-support vectors doesn't change the hyperplane<br>
+                    • Typically only a small fraction of training data
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Kernel Trick (for non-linear SVM)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$K(\mathbf{x}_i, \mathbf{x}_j) = \phi(\mathbf{x}_i) \cdot \phi(\mathbf{x}_j)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Common kernels:</strong><br>
+                    • <strong>Linear:</strong> $K(\mathbf{x}, \mathbf{x}') = \mathbf{x} \cdot \mathbf{x}'$<br>
+                    • <strong>Polynomial:</strong> $K(\mathbf{x}, \mathbf{x}') = (\mathbf{x} \cdot \mathbf{x}' + c)^d$<br>
+                    • <strong>RBF (Gaussian):</strong> $K(\mathbf{x}, \mathbf{x}') = \exp(-\gamma \|\mathbf{x} - \mathbf{x}'\|^2)$<br>
+                    • Allows SVM to handle non-linear decision boundaries<br>
+                    • Maps data to higher dimensions implicitly
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>When to use:</strong> SVM works excellently for binary classification with clear margin of separation, especially in high-dimensional spaces (text classification, image recognition, bioinformatics).<br><br>
+                <strong>Advantages:</strong> Effective in high dimensions, memory efficient (only uses support vectors), versatile (different kernels), robust to overfitting with proper C selection, works well with small to medium datasets.<br><br>
+                <strong>Limitations:</strong> Slow training on large datasets (O(n²) to O(n³)), doesn't provide probability estimates directly, sensitive to feature scaling, choice of kernel and parameters requires tuning, less effective when classes overlap heavily.<br><br>
+                <strong>C Parameter Guide:</strong><br>
+                • <strong>Large C (e.g., 10)</strong>: Strict, narrow margin, few violations → risk overfitting<br>
+                • <strong>Medium C (e.g., 1)</strong>: Balanced trade-off → good generalization<br>
+                • <strong>Small C (e.g., 0.1)</strong>: Relaxed, wide margin, allow violations → underfitting risk<br><br>
+                <strong>Feature Scaling:</strong> CRITICAL! SVM is sensitive to feature magnitudes. Always standardize/normalize features before training.<br><br>
+                <strong>Multi-class:</strong> SVM is naturally binary. For multi-class: use One-vs-Rest or One-vs-One strategies.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/svm.js"></script>
+</body>
+</html>

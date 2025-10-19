@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regression Metrics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Regression Metrics</h2>
+            <p>Essential metrics for evaluating regression models: MSE, RMSE, MAE, R², MAPE with interactive visualizations</p>
+        </div>
+
+        <!-- Replace the Interactive Regression Metrics Calculator section in your HTML -->
+
+        <div class="section">
+            <h3>Interactive Regression Metrics Calculator</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust predicted values to see how different metrics respond to errors. Compare how each metric penalizes different types of errors!
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Plot -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Predictions vs Actual Values</h4>
+                    <div id="regression-plot" style="width: 100%; height: 500px;"></div>
+                </div>
+                
+                <!-- Right Column: Controls and Metrics -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Adjust Predictions</h4>
+                        <div style="max-height: 350px; overflow-y: auto; padding-right: 10px; margin-bottom: 20px;">
+                            <div id="sliders-container"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Metrics</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">MSE</div>
+                                <div class="stat-value" id="metric-mse" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">RMSE</div>
+                                <div class="stat-value" id="metric-rmse" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">MAE</div>
+                                <div class="stat-value" id="metric-mae" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">R² Score</div>
+                                <div class="stat-value" id="metric-r2" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card" style="grid-column: 1 / -1;">
+                                <div class="stat-label">MAPE</div>
+                                <div class="stat-value" id="metric-mape" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+            
+            <div class="formula-box">
+                <div class="label">Mean Squared Error (MSE)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{MSE} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Average squared difference between predictions and actual values<br>
+                    <strong>Range:</strong> \([0, \infty)\) where 0 = perfect predictions<br>
+                    <strong>Units:</strong> Squared units of target variable<br>
+                    <strong>Key property:</strong> Heavily penalizes large errors (quadratic penalty)<br>
+                    <strong>When to use:</strong> When large errors are particularly undesirable<br>
+                    <strong>Limitation:</strong> Sensitive to outliers, units are squared (hard to interpret)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Root Mean Squared Error (RMSE)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2} = \sqrt{\text{MSE}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Square root of MSE, bringing it back to original units<br>
+                    <strong>Range:</strong> \([0, \infty)\) where 0 = perfect predictions<br>
+                    <strong>Units:</strong> Same units as target variable<br>
+                    <strong>Key property:</strong> More interpretable than MSE, still penalizes large errors heavily<br>
+                    <strong>When to use:</strong> Most common regression metric, easy to interpret<br>
+                    <strong>Advantage:</strong> Same scale as target variable, can be compared across datasets
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Mean Absolute Error (MAE)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{MAE} = \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y}_i|$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Average absolute difference between predictions and actual values<br>
+                    <strong>Range:</strong> \([0, \infty)\) where 0 = perfect predictions<br>
+                    <strong>Units:</strong> Same units as target variable<br>
+                    <strong>Key property:</strong> Linear penalty for errors (all errors weighted equally)<br>
+                    <strong>When to use:</strong> When all errors should be treated equally, robust to outliers<br>
+                    <strong>Advantage:</strong> More robust to outliers than MSE/RMSE, easy to interpret
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">R² Score (Coefficient of Determination)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$R^2 = 1 - \frac{\sum_{i=1}^{n} (y_i - \hat{y}_i)^2}{\sum_{i=1}^{n} (y_i - \bar{y})^2} = 1 - \frac{SS_{res}}{SS_{tot}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Proportion of variance in target variable explained by the model<br>
+                    <strong>Range:</strong> \((-\infty, 1]\) where 1 = perfect predictions<br>
+                    <strong>Units:</strong> Unitless (percentage)<br>
+                    • <strong>\(R^2 = 1\):</strong> Perfect predictions<br>
+                    • <strong>\(R^2 = 0\):</strong> Model no better than predicting mean<br>
+                    • <strong>\(R^2 < 0\):</strong> Model worse than predicting mean<br>
+                    <strong>Key property:</strong> Scale-independent, compares model to baseline (mean)<br>
+                    <strong>When to use:</strong> Comparing models, understanding variance explained<br>
+                    <strong>Limitation:</strong> Can be misleading, always increases with more features
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Mean Absolute Percentage Error (MAPE)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{MAPE} = \frac{100\%}{n} \sum_{i=1}^{n} \left| \frac{y_i - \hat{y}_i}{y_i} \right|$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Average absolute percentage error<br>
+                    <strong>Range:</strong> \([0\%, \infty)\) where 0% = perfect predictions<br>
+                    <strong>Units:</strong> Percentage (%)<br>
+                    <strong>Key property:</strong> Scale-independent, easy to interpret<br>
+                    <strong>When to use:</strong> When relative errors matter more than absolute errors<br>
+                    <strong>Limitation:</strong> Undefined when actual values are zero, biased towards underestimations
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Adjusted R² (for multiple features)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$R^2_{adj} = 1 - \frac{(1 - R^2)(n - 1)}{n - p - 1}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(n\) - number of samples<br>
+                    • \(p\) - number of features<br>
+                    <strong>What it measures:</strong> R² adjusted for number of features<br>
+                    <strong>Key property:</strong> Penalizes adding irrelevant features<br>
+                    <strong>When to use:</strong> Comparing models with different numbers of features
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Mean Squared Logarithmic Error (MSLE)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{MSLE} = \frac{1}{n} \sum_{i=1}^{n} (\log(1 + y_i) - \log(1 + \hat{y}_i))^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> MSE in log space<br>
+                    <strong>Key property:</strong> Penalizes underestimations more than overestimations<br>
+                    <strong>When to use:</strong> When relative errors matter, targets span many orders of magnitude<br>
+                    <strong>Use case:</strong> Predicting prices, populations (values vary widely)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>MSE vs MAE: Understanding the Difference</h3>
+            
+            <div class="info-text">
+                <strong>Key Difference:</strong> How they penalize errors<br><br>
+                
+                <strong>MSE (Quadratic Penalty):</strong><br>
+                • Small errors: minimal penalty<br>
+                • Large errors: severe penalty<br>
+                • Example: error of 2 → penalty of 4, error of 10 → penalty of 100<br>
+                • Use when: Large errors are much worse than small errors<br><br>
+                
+                <strong>MAE (Linear Penalty):</strong><br>
+                • All errors weighted equally<br>
+                • Example: error of 2 → penalty of 2, error of 10 → penalty of 10<br>
+                • Use when: All errors should be treated the same<br>
+                • More robust to outliers<br><br>
+                
+                <strong>Practical Example - House Price Prediction:</strong><br>
+                • MSE: Being off by $100k is 100× worse than being off by $10k<br>
+                • MAE: Being off by $100k is 10× worse than being off by $10k
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>When to Use Each Metric</h3>
+            
+            <div class="formula-box">
+                <div class="label">MSE / RMSE</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    ✅ <strong>Use when:</strong> Large errors are particularly bad, need differentiability for optimization<br>
+                    ❌ <strong>Avoid when:</strong> Data has many outliers, need interpretable metric in original units (use RMSE over MSE)<br>
+                    📌 <strong>Common in:</strong> Most ML competitions, neural network training (differentiable loss)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">MAE</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    ✅ <strong>Use when:</strong> All errors should be weighted equally, data has outliers, want robust metric<br>
+                    ❌ <strong>Avoid when:</strong> Large errors need special attention<br>
+                    📌 <strong>Common in:</strong> Financial forecasting, demand prediction
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">R²</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    ✅ <strong>Use when:</strong> Want to understand variance explained, compare models, need scale-independent metric<br>
+                    ❌ <strong>Avoid when:</strong> Comparing models with different features (use Adjusted R²), target has no variance<br>
+                    📌 <strong>Common in:</strong> Linear regression evaluation, model comparison
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">MAPE</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                    ✅ <strong>Use when:</strong> Relative errors matter, need interpretable percentage, comparing across scales<br>
+                    ❌ <strong>Avoid when:</strong> Target can be zero or near-zero, target has negative values<br>
+                    📌 <strong>Common in:</strong> Sales forecasting, business metrics
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common Pitfalls</h3>
+            
+            <div class="info-text">
+                <strong>1. Using MSE alone:</strong> Hard to interpret due to squared units. Prefer RMSE.<br><br>
+                
+                <strong>2. Relying only on R²:</strong> R² can be high even with poor predictions. Always check RMSE/MAE too.<br><br>
+                
+                <strong>3. Using MAPE with zero values:</strong> MAPE is undefined when actual = 0. Use MAE instead.<br><br>
+                
+                <strong>4. Comparing metrics across different scales:</strong> RMSE and MAE depend on scale. Use R² or MAPE for fair comparison.<br><br>
+                
+                <strong>5. Ignoring outliers:</strong> If data has outliers, MSE/RMSE will be dominated by them. Consider MAE or remove outliers.<br><br>
+                
+                <strong>6. Not scaling features:</strong> Many models benefit from feature scaling, affecting all metrics.<br><br>
+                
+                <strong>7. Overfitting on R²:</strong> Adding more features always increases R² (use Adjusted R² instead).
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Example Scenario</h3>
+            
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Problem:</strong> Predicting house prices<br><br>
+                    
+                    <strong>Actual prices:</strong> [100k, 200k, 300k, 400k, 500k]<br>
+                    <strong>Model A predictions:</strong> [110k, 210k, 310k, 410k, 510k] (consistently +10k)<br>
+                    <strong>Model B predictions:</strong> [100k, 200k, 300k, 400k, 600k] (one large error)<br><br>
+                    
+                    <strong>Model A metrics:</strong><br>
+                    • MAE = 10k<br>
+                    • RMSE = 10k<br>
+                    • R² = 0.998<br>
+                    • MAPE = 3.3%<br><br>
+                    
+                    <strong>Model B metrics:</strong><br>
+                    • MAE = 20k<br>
+                    • RMSE = 44.7k (heavily penalized!)<br>
+                    • R² = 0.96<br>
+                    • MAPE = 4%<br><br>
+                    
+                    <strong>Conclusion:</strong> Model A is consistently slightly off. Model B has one big error that RMSE catches but MAE doesn't emphasize as much. Choose based on whether you care more about consistency (Model A) or avoiding large errors.
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/metrics/regression-metrics.js"></script>
+</body>
+</html>

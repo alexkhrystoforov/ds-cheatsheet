@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Segmentation Metrics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Segmentation Metrics</h2>
+            <p>Essential metrics for evaluating semantic and instance segmentation: IoU, Dice, Pixel Accuracy, mIoU</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Segmentation Visualization</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the predicted segmentation mask to see how different metrics respond. The heatmap shows pixel-level agreement between ground truth and prediction.
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Segmentation Masks</h4>
+                    <div id="segmentation-plot" style="width: 100%; height: 500px;"></div>
+                </div>
+                
+                <!-- Right Column: Controls and Metrics -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Adjust Prediction</h4>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Prediction Offset X: <span id="offset-x-val" style="color: #ff6b35;">0</span></label>
+                            <input type="range" id="offset-x" min="-5" max="5" value="0" style="width: 100%;" oninput="updateSegmentation()">
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Prediction Offset Y: <span id="offset-y-val" style="color: #ff6b35;">0</span></label>
+                            <input type="range" id="offset-y" min="-5" max="5" value="0" style="width: 100%;" oninput="updateSegmentation()">
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Prediction Scale: <span id="scale-val" style="color: #ff6b35;">1.0</span></label>
+                            <input type="range" id="scale" min="0.5" max="1.5" step="0.1" value="1.0" style="width: 100%;" oninput="updateSegmentation()">
+                        </div>
+                        
+                        <button class="btn" onclick="resetSegmentation()" style="width: 100%; margin-top: 10px;">Reset to Perfect Match</button>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Metrics</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">IoU</div>
+                                <div class="stat-value" id="metric-iou" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Dice</div>
+                                <div class="stat-value" id="metric-dice" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Pixel Accuracy</div>
+                                <div class="stat-value" id="metric-pixel-acc" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Precision</div>
+                                <div class="stat-value" id="metric-precision" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card" style="grid-column: 1 / -1;">
+                                <div class="stat-label">Recall</div>
+                                <div class="stat-value" id="metric-recall" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 15px; padding: 12px; background: #f0f8ff; border-radius: 8px; font-size: 13px;">
+                            <strong>Pixel Counts:</strong><br>
+                            TP: <span id="count-tp" style="font-weight: 600;">-</span> | 
+                            FP: <span id="count-fp" style="font-weight: 600;">-</span><br>
+                            FN: <span id="count-fn" style="font-weight: 600;">-</span> | 
+                            TN: <span id="count-tn" style="font-weight: 600;">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>IoU (Intersection over Union) / Jaccard Index</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is IoU?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    IoU measures the overlap between predicted and ground truth segmentation masks. It's the ratio of intersection area to union area. Most popular metric for segmentation tasks.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">IoU Formula</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\text{IoU} = \frac{\text{Area of Intersection}}{\text{Area of Union}} = \frac{TP}{TP + FP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • TP (True Positive) - correctly predicted foreground pixels<br>
+                    • FP (False Positive) - background predicted as foreground<br>
+                    • FN (False Negative) - foreground predicted as background<br>
+                    <strong>Range:</strong> [0, 1] where 1 = perfect overlap<br>
+                    <strong>Interpretation:</strong><br>
+                    • IoU > 0.5: Acceptable<br>
+                    • IoU > 0.7: Good<br>
+                    • IoU > 0.9: Excellent
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Dice Coefficient (F1 Score for Segmentation)</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is Dice?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Dice coefficient emphasizes overlap more than IoU. It's the harmonic mean of precision and recall, commonly used in medical image segmentation where overlap is critical.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Dice Formula</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\text{Dice} = \frac{2 \times \text{Area of Intersection}}{\text{Total Area}} = \frac{2 \times TP}{2 \times TP + FP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Relation to IoU:</strong><br>
+                    $$\text{Dice} = \frac{2 \times \text{IoU}}{1 + \text{IoU}}$$<br>
+                    <strong>Range:</strong> [0, 1] where 1 = perfect overlap<br>
+                    <strong>Key difference:</strong> Dice is more forgiving than IoU - always higher or equal<br>
+                    <strong>When to use:</strong> Medical imaging, when small objects matter more
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Pixel Accuracy</h3>
+            
+            <div class="formula-box">
+                <div class="label">Pixel Accuracy Formula</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\text{Pixel Accuracy} = \frac{TP + TN}{TP + TN + FP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Percentage of correctly classified pixels<br>
+                    <strong>Range:</strong> [0, 1] where 1 = all pixels correct<br>
+                    <strong>Limitation:</strong> Can be misleading with imbalanced classes (e.g., small objects)<br>
+                    <strong>Example:</strong> If background is 95% of image, predicting all background gives 95% accuracy!
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mean IoU (mIoU)</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is mIoU?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Mean IoU averages IoU scores across all classes. It's the standard metric for semantic segmentation benchmarks like PASCAL VOC, Cityscapes, and ADE20K.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">mIoU Formula</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\text{mIoU} = \frac{1}{N} \sum_{i=1}^{N} \text{IoU}_i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • N - number of classes (including background)<br>
+                    • IoU_i - IoU for class i<br>
+                    <strong>Example:</strong> For 3 classes with IoU = [0.8, 0.6, 0.9], mIoU = (0.8 + 0.6 + 0.9) / 3 = 0.77
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Precision and Recall for Segmentation</h3>
+            
+            <div class="formula-box">
+                <div class="label">Precision (Positive Predictive Value)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Precision} = \frac{TP}{TP + FP}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Of all predicted foreground pixels, how many are correct?<br>
+                    <strong>Interpretation:</strong> High precision = few false alarms
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Recall (Sensitivity)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Recall} = \frac{TP}{TP + FN}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>What it measures:</strong> Of all ground truth foreground pixels, how many did we detect?<br>
+                    <strong>Interpretation:</strong> High recall = few missed pixels
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>IoU vs Dice: When to Use Which?</h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">Use IoU</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        ✅ Standard benchmark comparisons<br>
+                        ✅ Object detection and segmentation<br>
+                        ✅ When you want stricter evaluation<br>
+                        ✅ General-purpose segmentation<br><br>
+                        📌 <strong>Common in:</strong> COCO, PASCAL VOC, instance segmentation
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Use Dice</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        ✅ Medical image segmentation<br>
+                        ✅ Small object segmentation<br>
+                        ✅ When overlap is more important<br>
+                        ✅ Imbalanced datasets<br><br>
+                        📌 <strong>Common in:</strong> Tumor segmentation, organ segmentation
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common Segmentation Benchmarks</h3>
+            
+            <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr);">
+                <div class="stat-card">
+                    <div class="stat-label">PASCAL VOC</div>
+                    <div style="font-size: 16px; margin-top: 10px;">
+                        21 classes<br>
+                        mIoU metric<br>
+                        Classic benchmark
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Cityscapes</div>
+                    <div style="font-size: 16px; margin-top: 10px;">
+                        30 classes<br>
+                        Urban scenes<br>
+                        Autonomous driving
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">ADE20K</div>
+                    <div style="font-size: 16px; margin-top: 10px;">
+                        150 classes<br>
+                        Scene parsing<br>
+                        Diverse scenarios
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>Relationship between metrics:</strong> Dice is always ≥ IoU. For IoU = 0.5, Dice = 0.67. Both reach 1.0 for perfect segmentation.<br><br>
+                
+                <strong>Class imbalance:</strong> Pixel accuracy can be misleading. Use IoU or Dice which focus on the object of interest.<br><br>
+                
+                <strong>Small objects:</strong> Small objects significantly impact IoU/Dice more than pixel accuracy. Even small errors lead to low IoU for tiny objects.<br><br>
+                
+                <strong>Loss functions:</strong> Dice loss is popular for training segmentation models, especially for medical imaging. IoU loss (or soft IoU) is also used.<br><br>
+                
+                <strong>Multi-class segmentation:</strong> Always report mIoU for fair comparison. Per-class IoU helps identify which classes the model struggles with.
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Example Calculation</h3>
+            
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Scenario:</strong> Segmenting a tumor in a medical image (100×100 pixels = 10,000 total)<br><br>
+                    
+                    <strong>Ground Truth:</strong> 500 tumor pixels (5% of image)<br>
+                    <strong>Prediction:</strong> 550 pixels classified as tumor<br><br>
+                    
+                    <strong>Pixel counts:</strong><br>
+                    • TP (correctly predicted tumor): 450 pixels<br>
+                    • FP (false alarm): 100 pixels<br>
+                    • FN (missed tumor): 50 pixels<br>
+                    • TN (correctly predicted background): 9,400 pixels<br><br>
+                    
+                    <strong>Metrics:</strong><br>
+                    $$\text{IoU} = \frac{450}{450 + 100 + 50} = \frac{450}{600} = 0.75$$<br>
+                    
+                    $$\text{Dice} = \frac{2 \times 450}{2 \times 450 + 100 + 50} = \frac{900}{1050} = 0.857$$<br>
+                    
+                    $$\text{Pixel Accuracy} = \frac{450 + 9400}{10000} = 0.985 = 98.5\%$$<br>
+                    
+                    $$\text{Precision} = \frac{450}{550} = 0.818 = 81.8\%$$<br>
+                    
+                    $$\text{Recall} = \frac{450}{500} = 0.90 = 90\%$$<br><br>
+                    
+                    <strong>Interpretation:</strong> Good segmentation (IoU = 0.75). Dice is higher (0.857) as expected. Pixel accuracy is misleading (98.5%) due to large background. Model has high recall but some false positives.
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/metrics/segmentation-metrics.js"></script>
+</body>
+</html>

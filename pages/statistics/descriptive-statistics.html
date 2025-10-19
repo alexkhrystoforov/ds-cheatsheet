@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Descriptive Statistics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Descriptive Statistics</h2>
+            <p>Foundational statistical measures: Mean, Expectation, Variance, and Central Tendency</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Statistics Visualization</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Add or remove data points by clicking on the plot, or use the sliders to adjust values. Watch how mean, variance, and other statistics change in real-time!
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Data Distribution</h4>
+                    <div id="stats-plot" style="width: 100%; height: 500px;"></div>
+                    <div style="margin-top: 15px;">
+                        <button class="btn" onclick="addRandomPoint()">Add Random Point</button>
+                        <button class="btn btn-secondary" onclick="resetData()">Reset Data</button>
+                    </div>
+                </div>
+                
+                <!-- Right Column: Statistics -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Measures of Central Tendency</h4>
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Mean (μ)</div>
+                                <div class="stat-value" id="stat-mean" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Median</div>
+                                <div class="stat-value" id="stat-median" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Mode</div>
+                                <div class="stat-value" id="stat-mode" style="font-size: 24px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Measures of Spread</h4>
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Variance (σ²)</div>
+                                <div class="stat-value" id="stat-variance" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Std Deviation (σ)</div>
+                                <div class="stat-value" id="stat-std" style="font-size: 24px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Range</div>
+                                <div class="stat-value" id="stat-range" style="font-size: 24px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Other Statistics</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Q1 (25%)</div>
+                                <div class="stat-value" id="stat-q1" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Q3 (75%)</div>
+                                <div class="stat-value" id="stat-q3" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">IQR</div>
+                                <div class="stat-value" id="stat-iqr" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Count (n)</div>
+                                <div class="stat-value" id="stat-count" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Arithmetic Mean</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is Arithmetic Mean?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    The arithmetic mean (average) is the sum of all values divided by the count. It's the most common measure of central tendency.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Sample Mean Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i = \frac{x_1 + x_2 + \cdots + x_n}{n}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(\bar{x}\) - sample mean (x-bar)<br>
+                    • n - number of observations<br>
+                    • x_i - individual data point<br><br>
+                    <strong>Properties:</strong><br>
+                    • Sensitive to outliers (extreme values pull the mean)<br>
+                    • Best for symmetric distributions<br>
+                    • Minimizes sum of squared deviations<br>
+                    • Can be affected by skewness
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Expectation (Expected Value)</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is Expected Value?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Expected value is the theoretical mean of a probability distribution - the long-run average if you repeated an experiment infinitely many times.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Discrete Random Variable</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$E[X] = \mu = \sum_{i=1}^{n} x_i \cdot P(X = x_i)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Example:</strong> Rolling a fair die<br>
+                    $$E[X] = 1 \cdot \frac{1}{6} + 2 \cdot \frac{1}{6} + 3 \cdot \frac{1}{6} + 4 \cdot \frac{1}{6} + 5 \cdot \frac{1}{6} + 6 \cdot \frac{1}{6} = 3.5$$
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Continuous Random Variable</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$E[X] = \int_{-\infty}^{\infty} x \cdot f(x) \, dx$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • f(x) - probability density function (PDF)<br>
+                    • Integration over all possible values weighted by probability
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Properties of Expectation</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Linearity:</strong><br>
+                    $$E[aX + bY] = aE[X] + bE[Y]$$<br>
+                    <strong>Constant:</strong><br>
+                    $$E[c] = c$$<br>
+                    <strong>Function of random variable:</strong><br>
+                    $$E[g(X)] = \sum g(x_i) \cdot P(X = x_i)$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Variance and Standard Deviation</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is Variance?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Variance measures how spread out the data is from the mean. It's the average of squared deviations from the mean. Standard deviation is the square root of variance (same units as data).
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Population Variance</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\sigma^2 = \frac{1}{N} \sum_{i=1}^{N} (x_i - \mu)^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • σ² - population variance (sigma squared)<br>
+                    • N - population size<br>
+                    • μ - population mean<br>
+                    • Used when you have the entire population
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Sample Variance</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$s^2 = \frac{1}{n-1} \sum_{i=1}^{n} (x_i - \bar{x})^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • s² - sample variance<br>
+                    • n - sample size<br>
+                    • \(\bar{x}\) - sample mean<br>
+                    • Divided by (n-1) for unbiased estimator (Bessel's correction)<br>
+                    • Used when you have a sample from population
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Variance using Expectation</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\text{Var}(X) = E[(X - \mu)^2] = E[X^2] - (E[X])^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Computational formula:</strong> Often easier to calculate<br>
+                    "Expected value of square minus square of expected value"
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Standard Deviation</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$\sigma = \sqrt{\sigma^2} \quad \text{or} \quad s = \sqrt{s^2}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Advantage:</strong> Same units as original data (easier to interpret)<br>
+                    <strong>Example:</strong> If data is in dollars, std is in dollars (not dollars²)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Properties of Variance</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Constant:</strong><br>
+                    $$\text{Var}(c) = 0$$<br>
+                    <strong>Scaling:</strong><br>
+                    $$\text{Var}(aX) = a^2 \text{Var}(X)$$<br>
+                    <strong>Shifting (adding constant):</strong><br>
+                    $$\text{Var}(X + b) = \text{Var}(X)$$<br>
+                    <strong>Independent variables:</strong><br>
+                    $$\text{Var}(X + Y) = \text{Var}(X) + \text{Var}(Y)$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Median and Mode</h3>
+            
+            <div class="formula-box">
+                <div class="label">Median</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    The middle value when data is sorted. Splits data into two equal halves.
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666;">
+                    <strong>If n is odd:</strong><br>
+                    $$\text{Median} = x_{(n+1)/2}$$<br>
+                    <strong>If n is even:</strong><br>
+                    $$\text{Median} = \frac{x_{n/2} + x_{(n/2)+1}}{2}$$<br><br>
+                    <strong>Properties:</strong><br>
+                    • Robust to outliers (not affected by extreme values)<br>
+                    • Better than mean for skewed distributions<br>
+                    • 50th percentile (Q2)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Mode</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    The most frequently occurring value in the dataset.
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666;">
+                    <strong>Properties:</strong><br>
+                    • Can have multiple modes (bimodal, multimodal)<br>
+                    • Can have no mode (all values unique)<br>
+                    • Most useful for categorical data<br>
+                    • Not affected by outliers<br><br>
+                    <strong>Example:</strong> [1, 2, 2, 3, 4, 4, 4, 5] → Mode = 4
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Quartiles and Percentiles</h3>
+            
+            <div class="formula-box">
+                <div class="label">Quartiles</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Quartiles divide the data into four equal parts.
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666;">
+                    • <strong>Q1 (25th percentile):</strong> 25% of data below this value<br>
+                    • <strong>Q2 (50th percentile):</strong> Median<br>
+                    • <strong>Q3 (75th percentile):</strong> 75% of data below this value<br><br>
+                    
+                    <strong>Interquartile Range (IQR):</strong><br>
+                    $$\text{IQR} = Q3 - Q1$$<br>
+                    Measures spread of middle 50% of data (robust to outliers)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Outlier Detection using IQR</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Lower fence:</strong> \(Q1 - 1.5 \times \text{IQR}\)<br>
+                    <strong>Upper fence:</strong> \(Q3 + 1.5 \times \text{IQR}\)<br><br>
+                    Values outside these fences are considered outliers
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mean vs Median vs Mode</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">Use Mean When:</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        ✅ Data is symmetric<br>
+                        ✅ No outliers<br>
+                        ✅ Interval/ratio data<br>
+                        ✅ Need to use all data points<br><br>
+                        ❌ Sensitive to outliers<br>
+                        ❌ Skewed distributions
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Use Median When:</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        ✅ Data is skewed<br>
+                        ✅ Outliers present<br>
+                        ✅ Ordinal data<br>
+                        ✅ Want robust measure<br><br>
+                        ✅ Income, house prices<br>
+                        ✅ Better for rankings
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Use Mode When:</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        ✅ Categorical data<br>
+                        ✅ Finding most common<br>
+                        ✅ Nominal data<br>
+                        ✅ Discrete distributions<br><br>
+                        ✅ Most popular product<br>
+                        ✅ Most frequent rating
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>Relationship in symmetric distributions:</strong><br>
+                Mean = Median = Mode (perfectly symmetric like Normal distribution)<br><br>
+                
+                <strong>Right-skewed (positive skew):</strong><br>
+                Mode < Median < Mean (e.g., income distribution)<br><br>
+                
+                <strong>Left-skewed (negative skew):</strong><br>
+                Mean < Median < Mode (e.g., age at retirement)<br><br>
+                
+                <strong>Why n-1 in sample variance?</strong><br>
+                Bessel's correction: Using sample mean underestimates population variance. Dividing by (n-1) instead of n gives unbiased estimator.<br><br>
+                
+                <strong>Variance units problem:</strong><br>
+                Variance is in squared units (hard to interpret). Standard deviation fixes this by taking square root.<br><br>
+                
+                <strong>Coefficient of Variation (CV):</strong><br>
+                $$CV = \frac{\sigma}{\mu} \times 100\%$$<br>
+                Relative variability - useful for comparing spread across different scales
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/statistics/descriptive-statistics.js"></script>
+</body>
+</html>

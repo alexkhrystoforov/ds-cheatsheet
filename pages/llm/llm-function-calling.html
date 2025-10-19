@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Function Calling & RAG - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>LLM Function Calling & RAG</h2>
+            <p>Transform natural language to function calls using embeddings and retrieval</p>
+        </div>
+
+        <div class="section">
+            <h3>The Complete Pipeline</h3>
+            <p>Transform natural language commands into executable function calls.</p>
+
+            <div class="formula-box">
+                <strong>Pipeline Flow:</strong><br>
+                User Input → Preprocessing → RAG Search → Prompt Enhancement → LLM → Validation → Execution → Learning
+            </div>
+
+            <h4>Stage 1: Text Preprocessing</h4>
+            <div class="formula-box">
+                $$\text{Input: } \texttt{" create/ user Anna ... "} \rightarrow \text{Output: } \texttt{"create user Anna ..."}$$
+            </div>
+            <ul>
+                <li><strong>Remove whitespace:</strong> Trim, normalize spaces</li>
+                <li><strong>Normalize quotes:</strong> Convert smart quotes to standard</li>
+                <li><strong>Handle special chars:</strong> Clean invalid characters</li>
+                <li><strong>Extract keywords:</strong> Identify intent (create, list, update, delete)</li>
+            </ul>
+
+
+            <h4>Stage 2: RAG Search (Embeddings)</h4>
+            <p>Search vector database for similar examples using sentence embeddings.</p>
+
+            <div class="formula-box">
+                <strong>Embedding Generation:</strong>
+                $$\text{text} \xrightarrow{\text{BERT}} \text{tokens} \xrightarrow{\text{pooling}} \text{embedding} \in \mathbb{R}^{384}$$
+                <strong>Cosine Similarity:</strong>
+                $$\text{similarity}(q, d) = \frac{q \cdot d}{\|q\| \|d\|} = \cos(\theta)$$
+            </div>
+
+            <ul>
+                <li><strong>Model:</strong> SentenceTransformers (all-MiniLM-L6-v2)</li>
+                <li><strong>Tokenization:</strong> Split text into subword tokens</li>
+                <li><strong>Contextualization:</strong> BERT processes tokens with attention</li>
+                <li><strong>Pooling:</strong> Mean pooling over token embeddings</li>
+                <li><strong>Normalization:</strong> L2 normalize to unit vector (384 dimensions)</li>
+                <li><strong>Search:</strong> ChromaDB returns top-k most similar documents</li>
+            </ul>
+
+
+            <h4>Stage 3: Prompt Enhancement</h4>
+            <p>Build context-rich prompt with rules, examples, and user command.</p>
+
+            <div class="code-block">
+                <div class="code-header">Enhanced Prompt Structure</div>
+                <pre><code>You are a function call generator. Convert user commands to exact function calls.
+
+RULES:
+1. Output ONLY the function call - nothing else
+2. Use exact function names from available functions
+3. Follow patterns from examples below
+
+RELEVANT FUNCTIONS:
+- create_user(name, email, role) - creates new user account
+
+RELEVANT EXAMPLES:
+User: create user John with email john@test.com
+Function: create_user('John', 'john@test.com', 'user')
+
+User: add new user Bob Wilson as manager
+Function: create_user('Bob Wilson', 'bob@company.com', 'manager')
+
+USER COMMAND: "create user Anna with email anna@test.com as admin"
+FUNCTION CALL:</code></pre>
+            </div>
+
+            <h4>Stage 4: LLM Response</h4>
+            <p>Model generates function call based on enhanced prompt.</p>
+
+            <div class="formula-box">
+                $$\text{Prompt} \xrightarrow{\text{LLM}} \texttt{create\_user('Anna', 'anna@test.com', 'admin')}$$
+            </div>
+
+
+            <h4>Stage 5: Validation & Parsing</h4>
+            <p>Extract and validate function name and parameters.</p>
+
+            <ul>
+                <li><strong>Syntax validation:</strong> Check for valid function call format</li>
+                <li><strong>Function exists:</strong> Verify function name in available functions</li>
+                <li><strong>Parameter extraction:</strong> Parse quoted strings, handle escaping</li>
+                <li><strong>Parameter validation:</strong> Email format, role values, types</li>
+            </ul>
+
+
+            <h4>Stage 6: Execution</h4>
+            <p>Execute validated function call against database.</p>
+
+
+            <h4>Stage 7: Learning (Feedback Loop)</h4>
+            <p>Add successful patterns back to RAG database for future use.</p>
+
+        </div>
+
+        <div class="section">
+            <h3>ChromaDB Document Structure</h3>
+            <p>Vector database stores 594+ documents across 5 categories:</p>
+
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Count</th>
+                        <th>Purpose</th>
+                        <th>Example</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>examples</strong></td>
+                        <td>~400</td>
+                        <td>Training patterns</td>
+                        <td>"User: create user John\nFunction: create_user('John'...)"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>functions</strong></td>
+                        <td>~50</td>
+                        <td>Function descriptions</td>
+                        <td>"create_user(name, email, role) - creates new user account"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>schema</strong></td>
+                        <td>~10</td>
+                        <td>Database structure</td>
+                        <td>"users table: id, name, email, role, created_at"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>corrections</strong></td>
+                        <td>~80</td>
+                        <td>Error patterns</td>
+                        <td>"Wrong: add_user() → Correct: create_user()"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>patterns</strong></td>
+                        <td>~54</td>
+                        <td>Parameter extraction</td>
+                        <td>"email pattern: with email {email}"</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="code-block">
+                <div class="code-header">Example Document Structure</div>
+                <pre><code>{
+  "id": "func_create_user_a7b8c9d2",
+  "document": "create_user(name, email, role) - creates new user",
+  "metadata": {
+    "type": "function",
+    "function_name": "create_user",
+    "category": "user_management",
+    "complexity": "simple"
+  },
+  "embedding": [0.0234, -0.1567, 0.0891, ...] // 384 dims
+}</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Success & Failure Criteria</h3>
+
+            <h4>✓ Success Conditions:</h4>
+            <ul>
+                <li>LLM response is parseable as valid function call</li>
+                <li>Function name exists in available functions</li>
+                <li>Parameters are correctly extracted and validated</li>
+                <li>Database operation completes without errors</li>
+            </ul>
+
+            <h4>✗ Failure Conditions:</h4>
+            <ul>
+                <li><strong>Unparseable response:</strong> "I can't help with that"</li>
+                <li><strong>Unknown function:</strong> unknown_function('param')</li>
+                <li><strong>Wrong parameter count:</strong> create_user('only_name')</li>
+                <li><strong>Invalid parameters:</strong> create_user('Name', 'invalid-email', 'bad_role')</li>
+                <li><strong>Database errors:</strong> Email already exists, connection failed</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Multi-Function Workflows</h3>
+
+            <h4>1. Chain of Functions (Sequential)</h4>
+            <p>Execute functions in sequence, passing outputs as inputs.</p>
+
+            <div class="formula-box">
+                $$f_1(x_1, y_2) \rightarrow z \rightarrow f_2(z) \rightarrow \text{result}$$
+            </div>
+
+            <p><strong>Example:</strong> "create user John then assign him project Alpha"</p>
+            <ul>
+                <li>Step 1: create_user('John', 'john@test.com', 'developer') → user_id</li>
+                <li>Step 2: assign_project(user_id, 'Alpha')</li>
+            </ul>
+
+            <h4>2. Complex Function (Single Call)</h4>
+            <p>Single function handles multiple related operations.</p>
+
+            <div class="formula-box">
+                $$f_{\text{complex}}(x_1, y_2, z_1) \rightarrow \text{combined result}$$
+            </div>
+
+            <p><strong>Example:</strong> "create user John with email and assign role developer"</p>
+            <ul>
+                <li>Single call: create_user_with_setup('John', 'john@test.com', 'developer', auto_assign_projects=True)</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <ul>
+                <li><strong>Embeddings:</strong> Dense vectors (384-dim) capture semantic meaning</li>
+                <li><strong>Cosine Similarity:</strong> Ranges [0, 1], higher = more similar</li>
+                <li><strong>RAG Benefits:</strong> Grounds LLM in relevant examples, improves accuracy</li>
+                <li><strong>Prompt Engineering:</strong> Clear rules + examples = better function calls</li>
+                <li><strong>Validation Critical:</strong> Always validate before execution</li>
+                <li><strong>Feedback Loop:</strong> Successful patterns improve future performance</li>
+                <li><strong>Temperature=0:</strong> Use deterministic generation for function calls</li>
+                <li><strong>ChromaDB:</strong> Fast vector search optimized for embeddings</li>
+            </ul>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/llm.js"></script>
+</body>
+</html>

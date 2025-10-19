@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature Engineering - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Feature Engineering</h2>
+            <p>The art and science of creating, transforming, and selecting features to improve model performance</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Feature Transformation Impact</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> See how different feature transformations affect model performance. The demo shows the same data with different preprocessing techniques.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="generateData()">Generate New Data</button>
+                <button class="btn btn-secondary" onclick="showOriginal()">Original Features</button>
+                <button class="btn btn-secondary" onclick="showScaled()">Scaled Features</button>
+                <button class="btn btn-secondary" onclick="showPolynomial()">Polynomial Features</button>
+                <button class="btn" onclick="showComparison()" style="background: #4caf50;">
+                    Show All Comparisons
+                </button>
+            </div>
+            <div id="plot"></div>
+
+            <div class="stats-grid" style="margin-top: 20px;">
+                <div class="stat-card">
+                    <div class="stat-label">Original R²</div>
+                    <div class="stat-value" id="stat-original">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Scaled R²</div>
+                    <div class="stat-value" id="stat-scaled">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Polynomial R²</div>
+                    <div class="stat-value" id="stat-poly">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Best Method</div>
+                    <div class="stat-value" id="stat-best">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>The Three Pillars of Feature Engineering</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                    <div class="label" style="color: #2196f3;">1. Feature Selection</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>Goal:</strong> Choose the most relevant features<br><br>
+                        <strong>Why:</strong><br>
+                        • Reduce overfitting (curse of dimensionality)<br>
+                        • Improve model performance<br>
+                        • Faster training and prediction<br>
+                        • Better interpretability<br><br>
+                        <strong>Methods:</strong><br>
+                        • Filter methods (correlation, chi-square)<br>
+                        • Wrapper methods (RFE, forward/backward)<br>
+                        • Embedded methods (Lasso, tree importance)
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                    <div class="label" style="color: #9c27b0;">2. Feature Transformation</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>Goal:</strong> Convert features to better representations<br><br>
+                        <strong>Why:</strong><br>
+                        • Meet algorithm assumptions<br>
+                        • Improve convergence<br>
+                        • Handle different scales<br>
+                        • Make patterns more visible<br><br>
+                        <strong>Methods:</strong><br>
+                        • Scaling (standardization, normalization)<br>
+                        • Encoding (one-hot, label, target)<br>
+                        • Binning/Discretization<br>
+                        • Mathematical transforms (log, sqrt, Box-Cox)
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">3. Feature Creation</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>Goal:</strong> Generate new informative features<br><br>
+                        <strong>Why:</strong><br>
+                        • Capture domain knowledge<br>
+                        • Create non-linear patterns<br>
+                        • Combine information<br>
+                        • Extract hidden signals<br><br>
+                        <strong>Methods:</strong><br>
+                        • Polynomial features (x², x·y)<br>
+                        • Domain-specific features<br>
+                        • Aggregations (mean, max, count)<br>
+                        • Date/time features (hour, day_of_week)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Feature Selection Methods</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #2196f3;">
+                <div class="label" style="color: #2196f3;">Filter Methods</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Idea:</strong> Rank features independently using statistical tests<br><br>
+
+                    <strong>1. Correlation Coefficient (Numerical → Numerical):</strong><br>
+                    $$r = \frac{\sum_{i=1}^{n}(x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum_{i=1}^{n}(x_i - \bar{x})^2}\sqrt{\sum_{i=1}^{n}(y_i - \bar{y})^2}}$$
+                    • Values: -1 to +1<br>
+                    • |r| > 0.7 = strong correlation<br>
+                    • Remove highly correlated features (multicollinearity)<br><br>
+
+                    <strong>2. Chi-Square Test (Categorical → Categorical):</strong><br>
+                    $$\chi^2 = \sum_{i=1}^{n} \frac{(O_i - E_i)^2}{E_i}$$
+                    • O<sub>i</sub> = observed frequency<br>
+                    • E<sub>i</sub> = expected frequency<br>
+                    • High χ² = strong relationship<br><br>
+
+                    <strong>3. Mutual Information:</strong><br>
+                    $$I(X; Y) = \sum_{x \in X} \sum_{y \in Y} P(x, y) \log\frac{P(x, y)}{P(x)P(y)}$$
+                    • Measures dependency between variables<br>
+                    • Works for non-linear relationships<br>
+                    • Values: 0 (independent) to +∞<br><br>
+
+                    <strong>4. Variance Threshold:</strong><br>
+                    • Remove features with low variance<br>
+                    • If variance < threshold → feature is nearly constant → not useful<br>
+                    • Example: Variance < 0.01 → remove<br><br>
+
+                    <strong>Pros:</strong> Fast, simple, model-agnostic<br>
+                    <strong>Cons:</strong> Ignores feature interactions
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                <div class="label" style="color: #9c27b0;">Wrapper Methods</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Idea:</strong> Use model performance to select features<br><br>
+
+                    <strong>1. Recursive Feature Elimination (RFE):</strong><br>
+                    &nbsp;&nbsp;1. Train model on all features<br>
+                    &nbsp;&nbsp;2. Rank features by importance<br>
+                    &nbsp;&nbsp;3. Remove least important feature<br>
+                    &nbsp;&nbsp;4. Repeat until desired number of features<br><br>
+
+                    <strong>2. Forward Selection:</strong><br>
+                    &nbsp;&nbsp;1. Start with 0 features<br>
+                    &nbsp;&nbsp;2. Add feature that improves performance most<br>
+                    &nbsp;&nbsp;3. Repeat until no improvement<br><br>
+
+                    <strong>3. Backward Elimination:</strong><br>
+                    &nbsp;&nbsp;1. Start with all features<br>
+                    &nbsp;&nbsp;2. Remove feature that hurts performance least<br>
+                    &nbsp;&nbsp;3. Repeat until performance drops<br><br>
+
+                    <strong>Pros:</strong> Considers feature interactions, optimal for specific model<br>
+                    <strong>Cons:</strong> Computationally expensive, risk of overfitting
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Embedded Methods</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Idea:</strong> Feature selection built into model training<br><br>
+
+                    <strong>1. Lasso (L1 Regularization):</strong><br>
+                    $$\text{Loss} = \text{MSE} + \lambda \sum_{j=1}^{d} |w_j|$$
+                    • Forces some coefficients to exactly 0<br>
+                    • Features with w<sub>j</sub> = 0 are automatically removed<br>
+                    • λ controls sparsity<br><br>
+
+                    <strong>2. Ridge (L2 Regularization):</strong><br>
+                    $$\text{Loss} = \text{MSE} + \lambda \sum_{j=1}^{d} w_j^2$$
+                    • Shrinks coefficients but doesn't zero them out<br>
+                    • Better for reducing multicollinearity<br>
+                    • Doesn't do feature selection directly<br><br>
+
+                    <strong>3. Tree-Based Feature Importance:</strong><br>
+                    • Random Forest: Mean Decrease in Impurity<br>
+                    • XGBoost: Gain, Cover, Frequency<br>
+                    • Select features with importance > threshold<br><br>
+
+                    <strong>4. Elastic Net:</strong><br>
+                    $$\text{Loss} = \text{MSE} + \lambda_1 \sum |w_j| + \lambda_2 \sum w_j^2$$
+                    • Combines L1 and L2<br>
+                    • Gets benefits of both<br><br>
+
+                    <strong>Pros:</strong> Fast, considers interactions, built into training<br>
+                    <strong>Cons:</strong> Model-specific
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Feature Transformation Techniques</h3>
+
+            <div class="formula-box" style="background: #fff9e6; border-left-color: #ffc107;">
+                <div class="label" style="color: #f57c00;">Scaling Methods</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Standardization (Z-score normalization):</strong><br>
+                    $$x' = \frac{x - \mu}{\sigma}$$
+                    • Result: mean = 0, std = 1<br>
+                    • Use when: Features have different scales<br>
+                    • Required for: SVM, Neural Networks, PCA, K-Means<br>
+                    • Preserves outliers<br><br>
+
+                    <strong>2. Min-Max Normalization:</strong><br>
+                    $$x' = \frac{x - x_{min}}{x_{max} - x_{min}}$$
+                    • Result: values in [0, 1]<br>
+                    • Use when: Need bounded range<br>
+                    • Required for: Neural networks with sigmoid/tanh<br>
+                    • Sensitive to outliers<br><br>
+
+                    <strong>3. Robust Scaling:</strong><br>
+                    $$x' = \frac{x - Q_{50}}{Q_{75} - Q_{25}}$$
+                    • Uses median (Q<sub>50</sub>) and IQR<br>
+                    • Robust to outliers<br>
+                    • Use when: Data has many outliers<br><br>
+
+                    <strong>4. MaxAbs Scaling:</strong><br>
+                    $$x' = \frac{x}{\max(|x|)}$$
+                    • Result: values in [-1, 1]<br>
+                    • Preserves sparsity (doesn't shift zero)<br>
+                    • Use for: Sparse data<br><br>
+
+                    <strong>When NOT to scale:</strong> Tree-based models (Decision Trees, Random Forest, XGBoost)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                <div class="label" style="color: #2196f3;">Encoding Categorical Features</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. One-Hot Encoding:</strong><br>
+                    • Create binary column for each category<br>
+                    • Example: Color [Red, Green, Blue] → 3 columns<br>
+                    • Use when: Few categories (< 10), no ordinal relationship<br>
+                    • Cons: High dimensionality with many categories<br><br>
+
+                    $$\text{Color=Red} \rightarrow [1, 0, 0]$$
+                    $$\text{Color=Green} \rightarrow [0, 1, 0]$$
+                    $$\text{Color=Blue} \rightarrow [0, 0, 1]$$<br>
+
+                    <strong>2. Label Encoding:</strong><br>
+                    • Assign integer to each category<br>
+                    • Example: [Red, Green, Blue] → [0, 1, 2]<br>
+                    • Use when: Ordinal relationship (Low, Medium, High)<br>
+                    • Cons: Implies order when there isn't one<br><br>
+
+                    <strong>3. Target Encoding (Mean Encoding):</strong><br>
+                    $$\text{encoded}(c) = \mathbb{E}[y | \text{category} = c]$$
+                    • Replace category with mean of target for that category<br>
+                    • Example: City → average price in that city<br>
+                    • Pros: Works with high cardinality<br>
+                    • Cons: Risk of overfitting (use smoothing/cross-validation)<br><br>
+
+                    <strong>4. Frequency Encoding:</strong><br>
+                    $$\text{encoded}(c) = \frac{\text{count}(c)}{n}$$
+                    • Replace with frequency of category<br>
+                    • Use when: Frequency itself is informative<br><br>
+
+                    <strong>5. Binary Encoding:</strong><br>
+                    • Convert categories to binary representation<br>
+                    • Use when: High cardinality (100+ categories)<br>
+                    • Fewer features than one-hot
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                <div class="label" style="color: #9c27b0;">Mathematical Transformations</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Log Transform:</strong><br>
+                    $$x' = \log(x + 1)$$
+                    • Use for: Right-skewed distributions<br>
+                    • Makes multiplicative relationships additive<br>
+                    • Common for: Income, prices, populations<br><br>
+
+                    <strong>2. Square Root / Cube Root:</strong><br>
+                    $$x' = \sqrt{x} \quad \text{or} \quad x' = \sqrt[3]{x}$$
+                    • Milder than log transform<br>
+                    • Use for: Moderately skewed data<br><br>
+
+                    <strong>3. Box-Cox Transform:</strong><br>
+                    $$x' = \begin{cases} \frac{x^\lambda - 1}{\lambda} & \text{if } \lambda \neq 0 \\ \log(x) & \text{if } \lambda = 0 \end{cases}$$
+                    • Automatically finds best λ<br>
+                    • Makes data more normal<br>
+                    • Requires x > 0<br><br>
+
+                    <strong>4. Yeo-Johnson Transform:</strong><br>
+                    • Similar to Box-Cox but works with negative values<br>
+                    • More flexible<br><br>
+
+                    <strong>5. Quantile Transform:</strong><br>
+                    • Maps to uniform or normal distribution<br>
+                    • Robust to outliers<br>
+                    • Non-parametric
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Binning / Discretization</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Convert continuous features to categorical bins</strong><br><br>
+
+                    <strong>1. Equal-Width Binning:</strong><br>
+                    • Divide range into equal-sized bins<br>
+                    • Example: Age [0-20, 20-40, 40-60, 60-80]<br>
+                    • Simple but sensitive to outliers<br><br>
+
+                    <strong>2. Equal-Frequency Binning (Quantiles):</strong><br>
+                    • Each bin has same number of samples<br>
+                    • More robust to outliers<br>
+                    • Better for skewed distributions<br><br>
+
+                    <strong>3. Custom Binning:</strong><br>
+                    • Use domain knowledge<br>
+                    • Example: Income [Low: <30k, Medium: 30k-100k, High: >100k]<br><br>
+
+                    <strong>4. K-Means Binning:</strong><br>
+                    • Use K-Means clustering to find bin edges<br>
+                    • Data-driven approach<br><br>
+
+                    <strong>Why bin?</strong><br>
+                    • Capture non-linear relationships<br>
+                    • Reduce noise and outliers<br>
+                    • Make patterns more obvious<br>
+                    • Handle missing values (create "unknown" bin)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Feature Creation Techniques</h3>
+
+            <div class="formula-box" style="background: #fff3e0; border-left-color: #ff9800;">
+                <div class="label" style="color: #ff9800;">Polynomial Features</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Create interaction and higher-order terms</strong><br><br>
+
+                    <strong>Degree 2 (quadratic):</strong><br>
+                    Given features [x₁, x₂], create:<br>
+                    $$[1, x_1, x_2, x_1^2, x_1 x_2, x_2^2]$$<br>
+
+                    <strong>General degree d:</strong><br>
+                    For n features, creates $\binom{n+d}{d}$ new features<br><br>
+
+                    <strong>Example (2 features, degree 2):</strong><br>
+                    • Original: [height, weight]<br>
+                    • New: [1, height, weight, height², height·weight, weight²]<br><br>
+
+                    <strong>When to use:</strong><br>
+                    • Linear models need non-linear patterns<br>
+                    • Relationships are polynomial<br><br>
+
+                    <strong>Warning:</strong><br>
+                    • Exponential growth in features<br>
+                    • 10 features, degree 3 → 286 features!<br>
+                    • Use with regularization (Ridge/Lasso)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fce4ec; border-left-color: #e91e63;">
+                <div class="label" style="color: #e91e63;">Domain-Specific Features</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Leverage domain knowledge to create meaningful features</strong><br><br>
+
+                    <strong>Real Estate Example:</strong><br>
+                    • price_per_sqft = price / area<br>
+                    • rooms_per_person = num_rooms / num_occupants<br>
+                    • age_of_house = current_year - built_year<br>
+                    • distance_to_city_center = calculate from coordinates<br><br>
+
+                    <strong>E-commerce Example:</strong><br>
+                    • cart_total = quantity × price<br>
+                    • discount_ratio = discount / original_price<br>
+                    • is_weekend = day_of_week in [6, 7]<br>
+                    • time_since_last_purchase = current_date - last_purchase_date<br><br>
+
+                    <strong>Finance Example:</strong><br>
+                    • debt_to_income = total_debt / annual_income<br>
+                    • moving_average_7d = mean(price, last_7_days)<br>
+                    • volatility = std(returns, last_30_days)<br>
+                    • price_change_pct = (current - previous) / previous<br><br>
+
+                    <strong>Tips:</strong><br>
+                    • Talk to domain experts<br>
+                    • Research existing literature<br>
+                    • Think about what YOU would use to make decisions
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #e0f2f1; border-left-color: #009688;">
+                <div class="label" style="color: #009688;">Date/Time Features</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Extract rich information from timestamps</strong><br><br>
+
+                    <strong>From datetime '2024-03-15 14:30:00', extract:</strong><br>
+                    • year = 2024<br>
+                    • month = 3<br>
+                    • day = 15<br>
+                    • hour = 14<br>
+                    • minute = 30<br>
+                    • day_of_week = 5 (Friday)<br>
+                    • day_of_year = 75<br>
+                    • week_of_year = 11<br>
+                    • quarter = 1<br>
+                    • is_weekend = 0<br>
+                    • is_month_start = 0<br>
+                    • is_month_end = 0<br>
+                    • season = 'Spring'<br><br>
+
+                    <strong>Cyclical encoding (for periodic features):</strong><br>
+                    $$\text{hour\_sin} = \sin\left(\frac{2\pi \cdot \text{hour}}{24}\right)$$
+                    $$\text{hour\_cos} = \cos\left(\frac{2\pi \cdot \text{hour}}{24}\right)$$
+                    • Captures that hour 23 and hour 0 are close<br>
+                    • Also works for: day_of_week, month, day_of_year<br><br>
+
+                    <strong>Time differences:</strong><br>
+                    • days_since_signup<br>
+                    • hours_since_last_login<br>
+                    • age_at_purchase = purchase_date - birthdate
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                <div class="label" style="color: #9c27b0;">Aggregation Features</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Create statistical summaries from grouped data</strong><br><br>
+
+                    <strong>Example: Customer transaction data</strong><br><br>
+
+                    <strong>Per customer aggregations:</strong><br>
+                    • total_purchases = count(transactions)<br>
+                    • avg_purchase_amount = mean(amount)<br>
+                    • max_purchase = max(amount)<br>
+                    • min_purchase = min(amount)<br>
+                    • std_purchase = std(amount)<br>
+                    • total_spent = sum(amount)<br>
+                    • days_since_first_purchase = current_date - min(date)<br>
+                    • purchase_frequency = count(transactions) / days_active<br><br>
+
+                    <strong>Time window aggregations:</strong><br>
+                    • purchases_last_7_days<br>
+                    • avg_amount_last_30_days<br>
+                    • trend = (recent_avg - old_avg) / old_avg<br><br>
+
+                    <strong>Ratio features:</strong><br>
+                    • mobile_usage_ratio = mobile_transactions / total_transactions<br>
+                    • weekend_ratio = weekend_purchases / total_purchases
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Text Features</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>Extract features from text data</strong><br><br>
+
+                    <strong>Basic features:</strong><br>
+                    • text_length = len(text)<br>
+                    • word_count = len(text.split())<br>
+                    • char_count = len(text)<br>
+                    • avg_word_length = char_count / word_count<br>
+                    • num_punctuation = count('.', '!', '?', etc.)<br>
+                    • num_uppercase = count(uppercase_letters)<br>
+                    • num_digits = count(digits)<br><br>
+
+                    <strong>NLP features:</strong><br>
+                    • sentiment_score (positive/negative)<br>
+                    • num_unique_words<br>
+                    • lexical_diversity = unique_words / total_words<br><br>
+
+                    <strong>Bag of Words (BoW):</strong><br>
+                    • Count frequency of each word<br>
+                    • Creates sparse feature vector<br><br>
+
+                    <strong>TF-IDF (Term Frequency-Inverse Document Frequency):</strong><br>
+                    $$\text{TF-IDF}(t, d) = \text{TF}(t, d) \times \log\frac{N}{\text{DF}(t)}$$
+                    • Weighs common vs rare words<br>
+                    • Better than simple counts
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Feature Engineering Workflow</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #2196f3;">
+                <div class="label" style="color: #2196f3;">Step-by-Step Process</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Understand the Data</strong><br>
+                    • Explore distributions, correlations, missing values<br>
+                    • Identify feature types (numerical, categorical, text, dates)<br>
+                    • Check for outliers and anomalies<br><br>
+
+                    <strong>2. Handle Missing Values</strong><br>
+                    • Drop if < 5% missing<br>
+                    • Impute with mean/median/mode<br>
+                    • Create "is_missing" indicator feature<br>
+                    • Use advanced methods (KNN, MICE)<br><br>
+
+                    <strong>3. Transform Features</strong><br>
+                    • Scale numerical features<br>
+                    • Encode categorical features<br>
+                    • Apply mathematical transforms if needed<br>
+                    • Bin continuous variables if beneficial<br><br>
+
+                    <strong>4. Create New Features</strong><br>
+                    • Domain-specific features<br>
+                    • Interaction terms<br>
+                    • Polynomial features<br>
+                    • Aggregations<br>
+                    • Date/time extractions<br><br>
+
+                    <strong>5. Select Features</strong><br>
+                    • Remove low-variance features<br>
+                    • Remove highly correlated features<br>
+                    • Use feature importance<br>
+                    • Apply dimensionality reduction (PCA)<br><br>
+
+                    <strong>6. Validate</strong><br>
+                    • Cross-validation to check improvement<br>
+                    • Watch for data leakage!<br>
+                    • Ensure features available at prediction time<br><br>
+
+                    <strong>7. Iterate</strong><br>
+                    • Try different combinations<br>
+                    • A/B test feature sets<br>
+                    • Monitor production performance
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common Pitfalls & Best Practices</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+                <div class="formula-box" style="background: #ffebee; border-left-color: #f44336;">
+                    <div class="label" style="color: #f44336;">⚠️ Common Mistakes</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>1. Data Leakage:</strong><br>
+                        • Using future information in features<br>
+                        • Fitting scaler on test data<br>
+                        • Target leakage (feature derived from target)<br><br>
+
+                        <strong>2. Not Splitting Before Processing:</strong><br>
+                        • Always split train/test FIRST<br>
+                        • Fit transformers only on train data<br>
+                        • Apply (transform) on test data<br><br>
+
+                        <strong>3. Ignoring Feature Scale:</strong><br>
+                        • Forgetting to scale for algorithms that need it<br>
+                        • Mixing scaled and unscaled features<br><br>
+
+                        <strong>4. Creating Too Many Features:</strong><br>
+                        • Curse of dimensionality<br>
+                        • Overfitting<br>
+                        • Slow training<br><br>
+
+                        <strong>5. Not Handling Missing Values:</strong><br>
+                        • Many algorithms can't handle NaN<br>
+                        • Must impute or remove<br><br>
+
+                        <strong>6. Encoding Ordinal as Nominal:</strong><br>
+                        • Using one-hot for ordered categories<br>
+                        • Loses ordinal information
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">✓ Best Practices</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>1. Use Pipelines:</strong><br>
+                        • sklearn.pipeline.Pipeline<br>
+                        • Ensures proper train/test splitting<br>
+                        • Reproducible transformations<br><br>
+
+                        <strong>2. Save Preprocessing Objects:</strong><br>
+                        • Save scalers, encoders for production<br>
+                        • Ensure same transform at inference<br><br>
+
+                        <strong>3. Version Your Features:</strong><br>
+                        • Track which features were used<br>
+                        • A/B test feature sets<br>
+                        • Rollback if needed<br><br>
+
+                        <strong>4. Document Domain Logic:</strong><br>
+                        • Explain why features were created<br>
+                        • Record business rules<br>
+                        • Help future engineers<br><br>
+
+                        <strong>5. Monitor Feature Drift:</strong><br>
+                        • Track feature distributions over time<br>
+                        • Alert on significant changes<br>
+                        • Retrain when needed<br><br>
+
+                        <strong>6. Start Simple:</strong><br>
+                        • Baseline with basic features<br>
+                        • Add complexity incrementally<br>
+                        • Measure each addition's impact
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Python Examples</h3>
+
+            <div class="formula-box" style="background: #f5f5f5; border-left-color: #333;">
+                <div class="label">Complete Feature Engineering Pipeline</div>
+                <pre style="margin: 10px 0; padding: 15px; background: #282c34; color: #abb2bf; border-radius: 4px; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.5;">
+<span style="color: #c678dd;">import</span> pandas <span style="color: #c678dd;">as</span> pd
+<span style="color: #c678dd;">import</span> numpy <span style="color: #c678dd;">as</span> np
+<span style="color: #c678dd;">from</span> sklearn.pipeline <span style="color: #c678dd;">import</span> Pipeline
+<span style="color: #c678dd;">from</span> sklearn.preprocessing <span style="color: #c678dd;">import</span> StandardScaler, OneHotEncoder
+<span style="color: #c678dd;">from</span> sklearn.impute <span style="color: #c678dd;">import</span> SimpleImputer
+<span style="color: #c678dd;">from</span> sklearn.compose <span style="color: #c678dd;">import</span> ColumnTransformer
+<span style="color: #c678dd;">from</span> sklearn.feature_selection <span style="color: #c678dd;">import</span> SelectKBest, f_classif
+<span style="color: #c678dd;">from</span> sklearn.ensemble <span style="color: #c678dd;">import</span> RandomForestClassifier
+
+<span style="color: #5c6370;"># Example dataset</span>
+df = pd.DataFrame({
+    <span style="color: #98c379;">'age'</span>: [<span style="color: #d19a66;">25</span>, <span style="color: #d19a66;">30</span>, <span style="color: #d19a66;">35</span>, np.nan, <span style="color: #d19a66;">40</span>],
+    <span style="color: #98c379;">'income'</span>: [<span style="color: #d19a66;">50000</span>, <span style="color: #d19a66;">60000</span>, <span style="color: #d19a66;">75000</span>, <span style="color: #d19a66;">80000</span>, <span style="color: #d19a66;">90000</span>],
+    <span style="color: #98c379;">'city'</span>: [<span style="color: #98c379;">'NYC'</span>, <span style="color: #98c379;">'LA'</span>, <span style="color: #98c379;">'NYC'</span>, <span style="color: #98c379;">'SF'</span>, <span style="color: #98c379;">'LA'</span>],
+    <span style="color: #98c379;">'purchased'</span>: [<span style="color: #d19a66;">0</span>, <span style="color: #d19a66;">1</span>, <span style="color: #d19a66;">0</span>, <span style="color: #d19a66;">1</span>, <span style="color: #d19a66;">1</span>]
+})
+
+<span style="color: #5c6370;"># Separate features and target</span>
+X = df.drop(<span style="color: #98c379;">'purchased'</span>, axis=<span style="color: #d19a66;">1</span>)
+y = df[<span style="color: #98c379;">'purchased'</span>]
+
+<span style="color: #5c6370;"># Define column types</span>
+numeric_features = [<span style="color: #98c379;">'age'</span>, <span style="color: #98c379;">'income'</span>]
+categorical_features = [<span style="color: #98c379;">'city'</span>]
+
+<span style="color: #5c6370;"># Create preprocessing pipelines</span>
+numeric_transformer = Pipeline(steps=[
+    (<span style="color: #98c379;">'imputer'</span>, SimpleImputer(strategy=<span style="color: #98c379;">'median'</span>)),
+    (<span style="color: #98c379;">'scaler'</span>, StandardScaler())
+])
+
+categorical_transformer = Pipeline(steps=[
+    (<span style="color: #98c379;">'imputer'</span>, SimpleImputer(strategy=<span style="color: #98c379;">'constant'</span>, fill_value=<span style="color: #98c379;">'missing'</span>)),
+    (<span style="color: #98c379;">'onehot'</span>, OneHotEncoder(handle_unknown=<span style="color: #98c379;">'ignore'</span>))
+])
+
+<span style="color: #5c6370;"># Combine transformers</span>
+preprocessor = ColumnTransformer(
+    transformers=[
+        (<span style="color: #98c379;">'num'</span>, numeric_transformer, numeric_features),
+        (<span style="color: #98c379;">'cat'</span>, categorical_transformer, categorical_features)
+    ])
+
+<span style="color: #5c6370;"># Complete pipeline with model</span>
+pipeline = Pipeline(steps=[
+    (<span style="color: #98c379;">'preprocessor'</span>, preprocessor),
+    (<span style="color: #98c379;">'feature_selection'</span>, SelectKBest(f_classif, k=<span style="color: #d19a66;">3</span>)),
+    (<span style="color: #98c379;">'classifier'</span>, RandomForestClassifier())
+])
+
+<span style="color: #5c6370;"># Fit pipeline</span>
+pipeline.fit(X, y)
+
+<span style="color: #5c6370;"># Predict on new data</span>
+new_data = pd.DataFrame({<span style="color: #98c379;">'age'</span>: [<span style="color: #d19a66;">28</span>], <span style="color: #98c379;">'income'</span>: [<span style="color: #d19a66;">65000</span>], <span style="color: #98c379;">'city'</span>: [<span style="color: #98c379;">'NYC'</span>]})
+prediction = pipeline.predict(new_data)
+</pre>
+            </div>
+
+            <div class="formula-box" style="background: #f5f5f5; border-left-color: #333;">
+                <div class="label">Creating Custom Features</div>
+                <pre style="margin: 10px 0; padding: 15px; background: #282c34; color: #abb2bf; border-radius: 4px; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.5;">
+<span style="color: #5c6370;"># Polynomial features</span>
+<span style="color: #c678dd;">from</span> sklearn.preprocessing <span style="color: #c678dd;">import</span> PolynomialFeatures
+
+poly = PolynomialFeatures(degree=<span style="color: #d19a66;">2</span>, include_bias=<span style="color: #d19a66;">False</span>)
+X_poly = poly.fit_transform(X[[<span style="color: #98c379;">'age'</span>, <span style="color: #98c379;">'income'</span>]])
+<span style="color: #61afef;">print</span>(poly.get_feature_names_out())  <span style="color: #5c6370;"># ['age', 'income', 'age^2', 'age*income', 'income^2']</span>
+
+<span style="color: #5c6370;"># Date features</span>
+df[<span style="color: #98c379;">'date'</span>] = pd.to_datetime([<span style="color: #98c379;">'2024-01-15'</span>, <span style="color: #98c379;">'2024-03-20'</span>, <span style="color: #98c379;">'2024-06-10'</span>, <span style="color: #98c379;">'2024-12-25'</span>, <span style="color: #98c379;">'2024-08-30'</span>])
+df[<span style="color: #98c379;">'year'</span>] = df[<span style="color: #98c379;">'date'</span>].dt.year
+df[<span style="color: #98c379;">'month'</span>] = df[<span style="color: #98c379;">'date'</span>].dt.month
+df[<span style="color: #98c379;">'day_of_week'</span>] = df[<span style="color: #98c379;">'date'</span>].dt.dayofweek
+df[<span style="color: #98c379;">'is_weekend'</span>] = df[<span style="color: #98c379;">'day_of_week'</span>].isin([<span style="color: #d19a66;">5</span>, <span style="color: #d19a66;">6</span>]).astype(<span style="color: #61afef;">int</span>)
+
+<span style="color: #5c6370;"># Cyclical encoding</span>
+df[<span style="color: #98c379;">'month_sin'</span>] = np.sin(<span style="color: #d19a66;">2</span> * np.pi * df[<span style="color: #98c379;">'month'</span>] / <span style="color: #d19a66;">12</span>)
+df[<span style="color: #98c379;">'month_cos'</span>] = np.cos(<span style="color: #d19a66;">2</span> * np.pi * df[<span style="color: #98c379;">'month'</span>] / <span style="color: #d19a66;">12</span>)
+
+<span style="color: #5c6370;"># Domain-specific features</span>
+df[<span style="color: #98c379;">'income_age_ratio'</span>] = df[<span style="color: #98c379;">'income'</span>] / df[<span style="color: #98c379;">'age'</span>]
+df[<span style="color: #98c379;">'age_group'</span>] = pd.cut(df[<span style="color: #98c379;">'age'</span>], bins=[<span style="color: #d19a66;">0</span>, <span style="color: #d19a66;">30</span>, <span style="color: #d19a66;">50</span>, <span style="color: #d19a66;">100</span>], labels=[<span style="color: #98c379;">'young'</span>, <span style="color: #98c379;">'middle'</span>, <span style="color: #98c379;">'senior'</span>])
+
+<span style="color: #5c6370;"># Aggregation features</span>
+city_stats = df.groupby(<span style="color: #98c379;">'city'</span>)[<span style="color: #98c379;">'income'</span>].agg([<span style="color: #98c379;">'mean'</span>, <span style="color: #98c379;">'std'</span>, <span style="color: #98c379;">'count'</span>])
+df = df.merge(city_stats, left_on=<span style="color: #98c379;">'city'</span>, right_index=<span style="color: #d19a66;">True</span>, suffixes=(<span style="color: #98c379;">''</span>, <span style="color: #98c379;">'_city'</span>))
+</pre>
+            </div>
+
+            <div class="formula-box" style="background: #f5f5f5; border-left-color: #333;">
+                <div class="label">Feature Selection</div>
+                <pre style="margin: 10px 0; padding: 15px; background: #282c34; color: #abb2bf; border-radius: 4px; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.5;">
+<span style="color: #c678dd;">from</span> sklearn.feature_selection <span style="color: #c678dd;">import</span> (
+    SelectKBest, chi2, mutual_info_classif,
+    RFE, SelectFromModel
+)
+<span style="color: #c678dd;">from</span> sklearn.linear_model <span style="color: #c678dd;">import</span> LogisticRegression, Lasso
+
+<span style="color: #5c6370;"># Filter method: Chi-square</span>
+selector_chi2 = SelectKBest(chi2, k=<span style="color: #d19a66;">5</span>)
+X_selected = selector_chi2.fit_transform(X_positive, y)  <span style="color: #5c6370;"># chi2 needs non-negative</span>
+
+<span style="color: #5c6370;"># Filter method: Mutual Information</span>
+selector_mi = SelectKBest(mutual_info_classif, k=<span style="color: #d19a66;">5</span>)
+X_selected = selector_mi.fit_transform(X, y)
+
+<span style="color: #5c6370;"># Wrapper method: RFE</span>
+model = LogisticRegression()
+rfe = RFE(estimator=model, n_features_to_select=<span style="color: #d19a66;">5</span>)
+X_selected = rfe.fit_transform(X, y)
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">"Selected features:"</span>, rfe.support_)
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">"Feature ranking:"</span>, rfe.ranking_)
+
+<span style="color: #5c6370;"># Embedded method: Lasso</span>
+lasso = Lasso(alpha=<span style="color: #d19a66;">0.01</span>)
+selector_lasso = SelectFromModel(lasso)
+X_selected = selector_lasso.fit_transform(X, y)
+
+<span style="color: #5c6370;"># Embedded method: Tree-based</span>
+rf = RandomForestClassifier(n_estimators=<span style="color: #d19a66;">100</span>)
+rf.fit(X, y)
+importances = rf.feature_importances_
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">"Feature importances:"</span>, importances)
+
+<span style="color: #5c6370;"># Select top k features by importance</span>
+selector_rf = SelectFromModel(rf, prefit=<span style="color: #d19a66;">True</span>, threshold=<span style="color: #98c379;">'median'</span>)
+X_selected = selector_rf.transform(X)
+</pre>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/feature-engineering.js"></script>
+</body>
+</html>

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Probability Distributions - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Probability Distributions</h2>
+            <p>Interactive exploration of key probability distributions: Normal, Uniform, Binomial, Poisson, Exponential</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Distribution Explorer</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Select a distribution and adjust its parameters to see how the shape changes. Watch mean, variance, and probability calculations update in real-time!
+            </div>
+            
+            <div style="margin: 20px 0;">
+                <label style="font-weight: 500; margin-right: 15px;">Select Distribution:</label>
+                <select id="dist-selector" onchange="changeDistribution()" style="padding: 8px 15px; font-size: 14px; border-radius: 5px; border: 2px solid #e0e0e0;">
+                    <option value="normal">Normal (Gaussian)</option>
+                    <option value="uniform">Uniform</option>
+                    <option value="binomial">Binomial</option>
+                    <option value="poisson">Poisson</option>
+                    <option value="exponential">Exponential</option>
+                </select>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Distribution Curve</h4>
+                    <div id="dist-plot" style="width: 100%; height: 500px;"></div>
+                </div>
+                
+                <!-- Right Column: Parameters and Stats -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Parameters</h4>
+                        <div id="params-container"></div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Distribution Statistics</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Mean (μ)</div>
+                                <div class="stat-value" id="dist-mean" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Variance (σ²)</div>
+                                <div class="stat-value" id="dist-variance" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Std Dev (σ)</div>
+                                <div class="stat-value" id="dist-std" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Mode</div>
+                                <div class="stat-value" id="dist-mode" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="dist-info" style="padding: 15px; background: #f0f8ff; border-radius: 8px; border-left: 4px solid #4a90e2; font-size: 13px; line-height: 1.6;">
+                        <!-- Distribution-specific info will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Normal Distribution (Gaussian)</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is Normal Distribution?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    The most important distribution in statistics! Bell-shaped, symmetric curve. Many natural phenomena follow normal distribution due to Central Limit Theorem.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Probability Density Function (PDF)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$f(x) = \frac{1}{\sigma\sqrt{2\pi}} e^{-\frac{1}{2}\left(\frac{x-\mu}{\sigma}\right)^2}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Parameters:</strong><br>
+                    • μ (mu) - mean (location parameter)<br>
+                    • σ (sigma) - standard deviation (scale parameter)<br><br>
+                    <strong>Properties:</strong><br>
+                    • Symmetric around mean<br>
+                    • Mean = Median = Mode = μ<br>
+                    • 68% of data within μ ± σ<br>
+                    • 95% of data within μ ± 2σ<br>
+                    • 99.7% of data within μ ± 3σ (empirical rule)<br><br>
+                    <strong>Examples:</strong> Heights, IQ scores, measurement errors
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Standard Normal Distribution (Z-distribution)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$Z = \frac{X - \mu}{\sigma} \sim N(0, 1)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    Transform any normal distribution to standard normal (μ=0, σ=1)<br>
+                    Used for z-scores and probability calculations
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Uniform Distribution</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What is Uniform Distribution?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    All values have equal probability. Flat distribution where every outcome in range [a, b] is equally likely.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Probability Density Function (PDF)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$f(x) = \begin{cases} \frac{1}{b-a} & \text{if } a \leq x \leq b \\ 0 & \text{otherwise} \end{cases}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Parameters:</strong><br>
+                    • a - minimum value<br>
+                    • b - maximum value<br><br>
+                    <strong>Statistics:</strong><br>
+                    • Mean: μ = (a + b) / 2<br>
+                    • Variance: σ² = (b - a)² / 12<br><br>
+                    <strong>Examples:</strong> Random number generators, waiting time with no information
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Binomial Distribution</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">What is Binomial Distribution?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Models number of successes in n independent trials, each with probability p. Discrete distribution for binary outcomes (success/failure).
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Probability Mass Function (PMF)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}$$
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\binom{n}{k} = \frac{n!}{k!(n-k)!}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Parameters:</strong><br>
+                    • n - number of trials<br>
+                    • p - probability of success<br>
+                    • k - number of successes (0, 1, 2, ..., n)<br><br>
+                    <strong>Statistics:</strong><br>
+                    • Mean: μ = np<br>
+                    • Variance: σ² = np(1-p)<br><br>
+                    <strong>Examples:</strong> Coin flips, quality control (defect rate), clinical trials
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Poisson Distribution</h3>
+            
+            <div class="formula-box" style="background: #fff9e6; border-left-color: #ffc107;">
+                <div class="label" style="color: #f39c12;">What is Poisson Distribution?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Models number of events occurring in fixed interval of time/space when events happen independently at constant average rate.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Probability Mass Function (PMF)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$P(X = k) = \frac{\lambda^k e^{-\lambda}}{k!}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Parameter:</strong><br>
+                    • λ (lambda) - average rate (events per interval)<br>
+                    • k - number of events (0, 1, 2, ...)<br><br>
+                    <strong>Statistics:</strong><br>
+                    • Mean: μ = λ<br>
+                    • Variance: σ² = λ<br>
+                    • Standard deviation: σ = √λ<br><br>
+                    <strong>Key property:</strong> Mean equals variance!<br><br>
+                    <strong>Examples:</strong> Customer arrivals, website visits, emails per hour, accidents per month
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Exponential Distribution</h3>
+            
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">What is Exponential Distribution?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Models time between events in Poisson process. Describes waiting time until next event. Memoryless property!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Probability Density Function (PDF)</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$f(x) = \lambda e^{-\lambda x} \quad \text{for } x \geq 0$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Parameter:</strong><br>
+                    • λ (lambda) - rate parameter (events per unit time)<br><br>
+                    <strong>Statistics:</strong><br>
+                    • Mean: μ = 1/λ<br>
+                    • Variance: σ² = 1/λ²<br>
+                    • Mode: 0 (most likely time is immediately)<br><br>
+                    <strong>Memoryless property:</strong><br>
+                    P(X > s + t | X > s) = P(X > t)<br>
+                    Past doesn't affect future waiting time<br><br>
+                    <strong>Examples:</strong> Time until next customer, component lifetime, radioactive decay
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Central Limit Theorem (CLT)</h3>
+            
+            <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                <div class="label" style="color: #2196f3;">The Most Important Theorem in Statistics!</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    When you sum (or average) many independent, identically distributed (i.i.d.) random variables, the result approaches a normal distribution - regardless of the original distribution shape!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Central Limit Theorem Statement</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8; margin-bottom: 10px;">
+                    Let X₁, X₂, ..., Xₙ be i.i.d. random variables with mean μ and variance σ².<br>
+                    The sample mean approaches normal distribution as n → ∞:
+                </div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\bar{X} = \frac{X_1 + X_2 + \cdots + X_n}{n} \sim N\left(\mu, \frac{\sigma^2}{n}\right)$$
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\frac{\bar{X} - \mu}{\sigma / \sqrt{n}} \sim N(0, 1)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Key insights:</strong><br>
+                    • Works for ANY original distribution (uniform, exponential, etc.)<br>
+                    • Larger n → better approximation (usually n ≥ 30 is sufficient)<br>
+                    • Standard error decreases with √n<br>
+                    • Explains why normal distribution is everywhere in nature<br><br>
+                    <strong>Why it matters:</strong><br>
+                    • Foundation for confidence intervals<br>
+                    • Basis for hypothesis testing<br>
+                    • Justifies using normal distribution for sample means<br>
+                    • Many natural phenomena are sums of random effects
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">CLT Visualization Example</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Experiment:</strong> Roll a fair die (uniform distribution, not normal!)<br>
+                    • Single roll: Uniform{1, 2, 3, 4, 5, 6}<br>
+                    • Average of 2 rolls: Slightly bell-shaped<br>
+                    • Average of 10 rolls: Very bell-shaped<br>
+                    • Average of 30 rolls: Almost perfectly normal!<br><br>
+                    
+                    This is why:<br>
+                    • Heights are normal (sum of many genetic factors)<br>
+                    • Measurement errors are normal (sum of many small errors)<br>
+                    • Many natural phenomena follow normal distribution
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Distribution Comparison</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">Continuous vs Discrete</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Continuous:</strong><br>
+                        • Normal, Uniform, Exponential<br>
+                        • Can take any value in range<br>
+                        • Use PDF (probability density)<br>
+                        • P(X = exact value) = 0<br><br>
+                        
+                        <strong>Discrete:</strong><br>
+                        • Binomial, Poisson<br>
+                        • Can take specific values only<br>
+                        • Use PMF (probability mass)<br>
+                        • P(X = k) > 0 for valid k
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">When to Use Which?</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Normal:</strong> Continuous measurements, CLT applies<br>
+                        <strong>Uniform:</strong> All outcomes equally likely<br>
+                        <strong>Binomial:</strong> Fixed trials, binary outcome<br>
+                        <strong>Poisson:</strong> Count events, rare occurrences<br>
+                        <strong>Exponential:</strong> Waiting times, lifetimes<br><br>
+                        
+                        <strong>Approximations:</strong><br>
+                        • Binomial(n, p) ≈ Normal when np > 5<br>
+                        • Poisson(λ) ≈ Normal when λ > 10<br>
+                        • Binomial(n, p) ≈ Poisson(np) when n large, p small
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>Why normal distribution is special:</strong><br>
+                Central Limit Theorem! Sum of many random variables → Normal distribution. This explains why so many natural phenomena are normally distributed.<br><br>
+                
+                <strong>Poisson vs Binomial:</strong><br>
+                Binomial: Fixed n trials. Poisson: Events in continuous time/space (n → ∞, p → 0, but np = λ constant).<br><br>
+                
+                <strong>Exponential is memoryless:</strong><br>
+                If you've waited 10 minutes for a bus, probability of waiting another 5 minutes is same as if you just arrived. Only distribution with this property!<br><br>
+                
+                <strong>Standard deviation in different units:</strong><br>
+                Uniform: Range/√12, Normal: user-defined, Exponential: same as mean<br><br>
+                
+                <strong>Mode location:</strong><br>
+                Normal: at mean. Exponential: at 0. Poisson: floor(λ) or floor(λ)-1. Binomial: near np.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/statistics/distributions.js"></script>
+</body>
+</html>

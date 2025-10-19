@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCA (Principal Component Analysis) - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>PCA (Principal Component Analysis)</h2>
+            <p>Dimensionality reduction technique that finds the most important directions in your data</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo 1: 2D Data Projection</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Generate random data to see how PCA finds the direction of maximum variance (PC1) and the perpendicular direction (PC2). The data is projected onto these principal components.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="generateData2D()">Generate Random Data</button>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 10px;">
+                    <label style="font-weight: 500;">Correlation:</label>
+                    <input type="range" id="correlation-slider" min="-90" max="90" value="60"
+                           style="width: 200px;" oninput="updateCorrelationDisplay()">
+                    <span id="correlation-value" style="min-width: 60px;">0.60</span>
+                </div>
+            </div>
+            <div id="plot2d"></div>
+
+            <div class="stats-grid" style="margin-top: 20px;">
+                <div class="stat-card">
+                    <div class="stat-label">PC1 Variance Explained</div>
+                    <div class="stat-value" id="stat-pc1">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">PC2 Variance Explained</div>
+                    <div class="stat-value" id="stat-pc2">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Variance Kept</div>
+                    <div class="stat-value" id="stat-total">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo 2: Image Compression with PCA</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Upload an image or use the sample image. Adjust the number of principal components to see how PCA can compress images. Fewer components = smaller file size but lower quality.
+            </div>
+
+            <div class="controls">
+                <input type="file" id="image-upload" accept="image/*" onchange="loadImage(event)" style="display: none;">
+                <button class="btn" onclick="document.getElementById('image-upload').click()">Upload Image</button>
+                <button class="btn btn-secondary" onclick="loadSampleImage()">Use Sample Image</button>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                    <label style="font-weight: 500; min-width: 200px;">
+                        Principal Components: <span id="components-value">50</span>
+                    </label>
+                    <input type="range" id="components-slider" min="1" max="100" value="50"
+                           style="flex: 1; max-width: 400px;" oninput="updateComponents()" disabled>
+                </div>
+                <button class="btn" id="apply-pca-btn" onclick="applyPCA()" style="background: #4caf50;" disabled>
+                    Apply PCA Compression
+                </button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;">
+                <div>
+                    <h4 style="text-align: center; color: #666;">Original Image</h4>
+                    <canvas id="original-canvas" style="max-width: 100%; border: 2px solid #e0e0e0; border-radius: 8px;"></canvas>
+                    <div id="original-info" class="info-text" style="margin-top: 10px; text-align: center;"></div>
+                </div>
+                <div>
+                    <h4 style="text-align: center; color: #667eea;">PCA Compressed</h4>
+                    <canvas id="compressed-canvas" style="max-width: 100%; border: 2px solid #667eea; border-radius: 8px;"></canvas>
+                    <div id="compressed-info" class="info-text" style="margin-top: 10px; text-align: center;"></div>
+                </div>
+            </div>
+
+            <div class="stats-grid" style="margin-top: 20px;">
+                <div class="stat-card">
+                    <div class="stat-label">Compression Ratio</div>
+                    <div class="stat-value" id="stat-compression">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Variance Retained</div>
+                    <div class="stat-value" id="stat-variance">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Components Used</div>
+                    <div class="stat-value" id="stat-components">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>How PCA Works</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Step 1: Center the Data</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Subtract the mean from each feature so the data is centered at the origin.<br>
+                    <div style="font-size: 18px; margin: 15px 0;">
+                        $$\mathbf{X}_{\text{centered}} = \mathbf{X} - \boldsymbol{\mu}$$
+                    </div>
+                    This ensures PCA finds directions of maximum variance, not just directions toward the mean.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Step 2: Compute Covariance Matrix</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Calculate how features vary together.<br>
+                    <div style="font-size: 18px; margin: 15px 0;">
+                        $$\mathbf{C} = \frac{1}{n} \mathbf{X}_{\text{centered}}^T \mathbf{X}_{\text{centered}}$$
+                    </div>
+                    <strong>where:</strong><br>
+                    • <strong>n</strong> - number of data points<br>
+                    • <strong>C</strong> - covariance matrix (d × d for d features)<br>
+                    • Diagonal elements = variance of each feature<br>
+                    • Off-diagonal = covariance between feature pairs
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Step 3: Eigendecomposition</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Find eigenvectors (directions) and eigenvalues (importance) of the covariance matrix.<br>
+                    <div style="font-size: 18px; margin: 15px 0;">
+                        $$\mathbf{C} \mathbf{v}_i = \lambda_i \mathbf{v}_i$$
+                    </div>
+                    <strong>where:</strong><br>
+                    • <strong>v<sub>i</sub></strong> - eigenvector (principal component direction)<br>
+                    • <strong>λ<sub>i</sub></strong> - eigenvalue (variance along that direction)<br>
+                    • Eigenvectors are orthogonal (perpendicular to each other)<br>
+                    • Eigenvalues tell us how much variance each PC captures
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #faf0ff; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">Step 4: Sort and Select Components</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Sort eigenvectors by eigenvalues (largest to smallest) and keep top k components.<br><br>
+                    <strong>Variance explained by component i:</strong><br>
+                    <div style="font-size: 18px; margin: 15px 0;">
+                        $$\text{variance\_explained}_i = \frac{\lambda_i}{\sum_{j=1}^{d} \lambda_j}$$
+                    </div>
+                    Select enough components to retain 95% or 99% of total variance.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #3498db;">
+                <div class="label" style="color: #3498db;">Step 5: Transform Data</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Project original data onto the principal components.<br>
+                    <div style="font-size: 18px; margin: 15px 0;">
+                        $$\mathbf{Z} = \mathbf{X}_{\text{centered}} \mathbf{W}$$
+                    </div>
+                    <strong>where:</strong><br>
+                    • <strong>W</strong> - matrix of top k eigenvectors (d × k)<br>
+                    • <strong>Z</strong> - transformed data (n × k)<br>
+                    • Original d dimensions → reduced to k dimensions
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+
+            <div class="formula-box">
+                <div class="label">Mean Centering</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\tilde{\mathbf{x}}_i = \mathbf{x}_i - \boldsymbol{\mu}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>x<sub>i</sub></strong> - original data point<br>
+                    • <strong>μ</strong> - mean of all data points<br>
+                    • <strong>x̃<sub>i</sub></strong> - centered data point
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Covariance Matrix</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\mathbf{C} = \frac{1}{n} \sum_{i=1}^{n} \tilde{\mathbf{x}}_i \tilde{\mathbf{x}}_i^T$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>C</strong> - covariance matrix (d × d)<br>
+                    • <strong>x̃<sub>i</sub></strong> - centered data point (column vector)<br>
+                    • <strong>n</strong> - number of samples<br>
+                    • Measures how features vary together
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Principal Components (Eigenvectors)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\mathbf{C} \mathbf{v}_i = \lambda_i \mathbf{v}_i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>v<sub>i</sub></strong> - i-th eigenvector (principal component direction)<br>
+                    • <strong>λ<sub>i</sub></strong> - i-th eigenvalue (variance along v<sub>i</sub>)<br>
+                    • Eigenvectors are unit vectors: ||v<sub>i</sub>|| = 1<br>
+                    • Eigenvectors are orthogonal: v<sub>i</sub> · v<sub>j</sub> = 0 for i ≠ j
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Projection onto Principal Components</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\mathbf{z}_i = \mathbf{W}^T \tilde{\mathbf{x}}_i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>z<sub>i</sub></strong> - transformed data point in reduced space<br>
+                    • <strong>W</strong> - matrix of k principal components (d × k)<br>
+                    • <strong>x̃<sub>i</sub></strong> - centered original data point<br>
+                    • Maps from d dimensions to k dimensions
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Variance Explained</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{explained\_variance}_i = \frac{\lambda_i}{\sum_{j=1}^{d} \lambda_j}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • Proportion of total variance explained by i-th component<br>
+                    • Sum of all explained variances = 1.0 (100%)<br>
+                    • First component explains most variance<br>
+                    • Cumulative variance = Σ(explained_variance<sub>i</sub>) for i=1 to k
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Reconstruction</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\hat{\mathbf{x}}_i = \mathbf{W} \mathbf{z}_i + \boldsymbol{\mu}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>x̂<sub>i</sub></strong> - reconstructed data point<br>
+                    • <strong>W</strong> - principal components matrix<br>
+                    • <strong>z<sub>i</sub></strong> - reduced representation<br>
+                    • <strong>μ</strong> - original mean (added back)<br>
+                    • Reconstruction error = ||x<sub>i</sub> - x̂<sub>i</sub>||²
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Applications of PCA</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px;">
+                <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                    <div class="label" style="color: #2196f3;">1. Dimensionality Reduction</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Reduce 10,000 features to 100<br>
+                        <strong>Example:</strong> Image processing, genomics<br>
+                        <strong>Benefit:</strong> Faster training, less overfitting
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                    <div class="label" style="color: #9c27b0;">2. Data Visualization</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Plot high-dimensional data in 2D/3D<br>
+                        <strong>Example:</strong> Visualizing customer segments<br>
+                        <strong>Benefit:</strong> Explore patterns visually
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">3. Noise Reduction</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Remove noise by keeping top PCs<br>
+                        <strong>Example:</strong> Image denoising, signal processing<br>
+                        <strong>Benefit:</strong> Cleaner data for modeling
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #fff3e0; border-left-color: #ff9800;">
+                    <div class="label" style="color: #ff9800;">4. Feature Engineering</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Create uncorrelated features<br>
+                        <strong>Example:</strong> Preprocessing for linear models<br>
+                        <strong>Benefit:</strong> Remove multicollinearity
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #fce4ec; border-left-color: #e91e63;">
+                    <div class="label" style="color: #e91e63;">5. Compression</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Compress images, videos, audio<br>
+                        <strong>Example:</strong> JPEG uses similar technique (DCT)<br>
+                        <strong>Benefit:</strong> Smaller storage, faster transmission
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e0f2f1; border-left-color: #009688;">
+                    <div class="label" style="color: #009688;">6. Anomaly Detection</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Detect outliers via reconstruction error<br>
+                        <strong>Example:</strong> Fraud detection, quality control<br>
+                        <strong>Benefit:</strong> Unsupervised anomaly detection
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+
+            <div class="info-text">
+                <strong>Principal Components:</strong> New features created by PCA. PC1 captures the most variance, PC2 the second most (perpendicular to PC1), and so on. They're ordered by importance.<br><br>
+
+                <strong>Variance Explained:</strong> Tells you how much information each PC retains. If PC1 explains 80% variance and PC2 explains 15%, you've kept 95% of information with just 2 components!<br><br>
+
+                <strong>Choosing Number of Components:</strong> Common approaches:<br>
+                • Keep components that explain 95% or 99% of total variance<br>
+                • Use scree plot - look for "elbow" where eigenvalues drop sharply<br>
+                • Keep components with eigenvalue > 1 (Kaiser criterion)<br>
+                • Use cross-validation to see what works best for your model<br><br>
+
+                <strong>Standardization:</strong> Always standardize features (mean=0, std=1) before PCA if they have different units or scales. Otherwise, features with larger variance will dominate.<br><br>
+
+                <strong>When NOT to use PCA:</strong><br>
+                • When interpretability matters (PCs are combinations of original features)<br>
+                • When features are already uncorrelated<br>
+                • When linear combinations don't capture important patterns (use t-SNE, UMAP instead)<br>
+                • For classification with few features (you might lose discriminative information)<br><br>
+
+                <strong>PCA vs LDA:</strong> PCA is unsupervised (ignores labels), while LDA is supervised (uses labels to find discriminative directions). Use LDA when you have labels and want to maximize class separation.
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Python Example</h3>
+            <div class="formula-box" style="background: #f5f5f5; border-left-color: #333;">
+                <div class="label">Using scikit-learn</div>
+                <pre style="margin: 10px 0; padding: 15px; background: #282c34; color: #abb2bf; border-radius: 4px; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.5;">
+<span style="color: #c678dd;">from</span> sklearn.decomposition <span style="color: #c678dd;">import</span> PCA
+<span style="color: #c678dd;">from</span> sklearn.preprocessing <span style="color: #c678dd;">import</span> StandardScaler
+<span style="color: #c678dd;">import</span> numpy <span style="color: #c678dd;">as</span> np
+
+<span style="color: #5c6370;"># Sample data (100 samples, 10 features)</span>
+X = np.random.randn(<span style="color: #d19a66;">100</span>, <span style="color: #d19a66;">10</span>)
+
+<span style="color: #5c6370;"># Step 1: Standardize the data</span>
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+<span style="color: #5c6370;"># Step 2: Apply PCA</span>
+pca = PCA(n_components=<span style="color: #d19a66;">3</span>)  <span style="color: #5c6370;"># Keep 3 components</span>
+X_reduced = pca.fit_transform(X_scaled)
+
+<span style="color: #5c6370;"># Check variance explained</span>
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">"Variance explained:"</span>, pca.explained_variance_ratio_)
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">"Total variance:"</span>, pca.explained_variance_ratio_.sum())
+
+<span style="color: #5c6370;"># Principal components (eigenvectors)</span>
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">"Components shape:"</span>, pca.components_.shape)  <span style="color: #5c6370;"># (3, 10)</span>
+
+<span style="color: #5c6370;"># Reconstruct data</span>
+X_reconstructed = pca.inverse_transform(X_reduced)
+
+<span style="color: #5c6370;"># Alternative: Keep 95% of variance</span>
+pca_auto = PCA(n_components=<span style="color: #d19a66;">0.95</span>)  <span style="color: #5c6370;"># Keep 95% variance</span>
+X_auto = pca_auto.fit_transform(X_scaled)
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">f"Automatically selected {pca_auto.n_components_} components"</span>)
+</pre>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/pca.js"></script>
+</body>
+</html>

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matrices & Decompositions - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Matrices & Decompositions</h2>
+            <p>Matrix properties, eigenvalues, eigenvectors, and matrix decompositions (SVD, LU, QR, Eigendecomposition)</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Matrix Calculator</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Enter a 2×2 matrix to calculate eigenvalues, eigenvectors, determinant, trace, and other properties in real-time!
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Matrix Input and Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Matrix A (2×2)</h4>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 20px;">
+                        <div>
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">a₁₁:</label>
+                            <input type="number" id="a11" value="2" step="0.5" style="width: 100%; padding: 8px; font-size: 16px;" oninput="updateMatrix()">
+                        </div>
+                        <div>
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">a₁₂:</label>
+                            <input type="number" id="a12" value="1" step="0.5" style="width: 100%; padding: 8px; font-size: 16px;" oninput="updateMatrix()">
+                        </div>
+                        <div>
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">a₂₁:</label>
+                            <input type="number" id="a21" value="1" step="0.5" style="width: 100%; padding: 8px; font-size: 16px;" oninput="updateMatrix()">
+                        </div>
+                        <div>
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">a₂₂:</label>
+                            <input type="number" id="a22" value="2" step="0.5" style="width: 100%; padding: 8px; font-size: 16px;" oninput="updateMatrix()">
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 20px;">
+                        <button class="btn" onclick="setIdentityMatrix()">Identity Matrix</button>
+                        <button class="btn btn-secondary" onclick="setRotationMatrix()">Rotation Matrix</button>
+                    </div>
+                    
+                    <h4 style="margin: 20px 0 15px; color: #333;">Eigenvector Visualization</h4>
+                    <div id="eigen-plot" style="width: 100%; height: 400px;"></div>
+                </div>
+                
+                <!-- Right Column: Properties and Results -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Matrix Properties</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Determinant</div>
+                                <div class="stat-value" id="determinant" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Trace</div>
+                                <div class="stat-value" id="trace" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Rank</div>
+                                <div class="stat-value" id="rank" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Condition Number</div>
+                                <div class="stat-value" id="condition" style="font-size: 18px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Eigenvalues</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">λ₁</div>
+                                <div class="stat-value" id="lambda1" style="font-size: 20px;">-</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">λ₂</div>
+                                <div class="stat-value" id="lambda2" style="font-size: 20px;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Matrix Type</h4>
+                        <div class="stat-card">
+                            <div id="matrix-types" style="font-size: 14px; line-height: 1.8;">
+                                <!-- Matrix type checks will be inserted here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Matrix Properties</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">What is a Matrix?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    A matrix is a rectangular array of numbers arranged in rows and columns. Fundamental for representing linear transformations and systems of equations!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Rank</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Rank = number of linearly independent rows (or columns). Maximum information content of matrix.
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Properties:</strong><br>
+                    • rank(A) ≤ min(m, n) for m×n matrix<br>
+                    • Full rank: rank(A) = min(m, n)<br>
+                    • Rank deficient: rank(A) < min(m, n)<br>
+                    • rank(A) = rank(Aᵀ)<br>
+                    • rank(AB) ≤ min(rank(A), rank(B))<br><br>
+                    <strong>Interpretation:</strong> Dimensions of output space after transformation
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Determinant</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\det(A) = \det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Geometric meaning:</strong> Scaling factor for volume/area<br><br>
+                    
+                    <strong>Properties:</strong><br>
+                    • det(A) = 0 ⟹ matrix is singular (not invertible)<br>
+                    • det(A) ≠ 0 ⟹ matrix is invertible<br>
+                    • det(AB) = det(A) × det(B)<br>
+                    • det(Aᵀ) = det(A)<br>
+                    • det(A⁻¹) = 1/det(A)<br>
+                    • det(cA) = cⁿ det(A) for n×n matrix<br><br>
+                    
+                    <strong>Sign meaning:</strong><br>
+                    • det > 0: Preserves orientation<br>
+                    • det < 0: Reverses orientation<br>
+                    • |det| = volume scaling factor
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Trace</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\text{tr}(A) = \sum_{i=1}^{n} a_{ii} = a_{11} + a_{22} + \cdots + a_{nn}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Sum of diagonal elements!</strong><br><br>
+                    
+                    <strong>Properties:</strong><br>
+                    • tr(A + B) = tr(A) + tr(B)<br>
+                    • tr(cA) = c × tr(A)<br>
+                    • tr(AB) = tr(BA) (cyclic property)<br>
+                    • tr(A) = sum of eigenvalues<br>
+                    • tr(Aᵀ) = tr(A)<br><br>
+                    
+                    <strong>Connection to eigenvalues:</strong> tr(A) = λ₁ + λ₂ + ... + λₙ
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Special Matrix Types</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">Symmetric Matrix</div>
+                    <div style="font-size: 20px; margin: 10px 0;">
+                        $$A = A^T$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Properties:</strong><br>
+                        • All eigenvalues are real<br>
+                        • Eigenvectors are orthogonal<br>
+                        • Can be diagonalized<br>
+                        • Common in covariance matrices<br><br>
+                        <strong>Example:</strong><br>
+                        $$\begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix}$$
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Orthogonal Matrix</div>
+                    <div style="font-size: 20px; margin: 10px 0;">
+                        $$A^T A = I, \quad A^T = A^{-1}$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Properties:</strong><br>
+                        • Preserves lengths and angles<br>
+                        • det(A) = ±1<br>
+                        • Rows/columns are orthonormal<br>
+                        • All rotation matrices are orthogonal<br><br>
+                        <strong>Example (90° rotation):</strong><br>
+                        $$\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$$
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Positive Definite Matrix</div>
+                    <div style="font-size: 20px; margin: 10px 0;">
+                        $$x^T A x > 0 \text{ for all } x \neq 0$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Equivalent conditions:</strong><br>
+                        • All eigenvalues > 0<br>
+                        • All pivots > 0<br>
+                        • All leading determinants > 0<br>
+                        • Must be symmetric<br><br>
+                        <strong>Used in:</strong> Optimization, covariance matrices
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Idempotent Matrix</div>
+                    <div style="font-size: 20px; margin: 10px 0;">
+                        $$A \cdot A = A$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Properties:</strong><br>
+                        • Eigenvalues are 0 or 1<br>
+                        • Projection matrices are idempotent<br>
+                        • Applying twice = applying once<br><br>
+                        <strong>Example (projection):</strong><br>
+                        $$P = A(A^TA)^{-1}A^T$$
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Singular Matrix</div>
+                    <div style="font-size: 20px; margin: 10px 0;">
+                        $$\det(A) = 0$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Properties:</strong><br>
+                        • Not invertible<br>
+                        • At least one eigenvalue = 0<br>
+                        • Rank deficient<br>
+                        • Has non-trivial null space<br>
+                        • Maps some vectors to zero
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Invertible Matrix</div>
+                    <div style="font-size: 20px; margin: 10px 0;">
+                        $$A \cdot A^{-1} = I$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Conditions:</strong><br>
+                        • det(A) ≠ 0<br>
+                        • Full rank<br>
+                        • All eigenvalues ≠ 0<br>
+                        • Columns are linearly independent<br><br>
+                        <strong>2×2 inverse:</strong><br>
+                        $$A^{-1} = \frac{1}{ad-bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}$$
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Eigenvalues and Eigenvectors</h3>
+            
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">What do Eigenvalues/Eigenvectors Tell Us?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    They show what the matrix DOES! Eigenvectors are special directions that only get scaled (not rotated) by the transformation. Eigenvalues tell how much scaling.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Eigenvalue Equation</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$A\mathbf{x} = \lambda \mathbf{x}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • A - n×n matrix<br>
+                    • x - eigenvector (non-zero vector)<br>
+                    • λ - eigenvalue (scalar)<br><br>
+                    
+                    <strong>Interpretation:</strong> Matrix A stretches vector x by factor λ<br>
+                    Direction of x unchanged (only magnitude scales)
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Finding Eigenvalues</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$\det(A - \lambda I) = 0$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Characteristic equation!</strong><br>
+                    For 2×2 matrix, this gives quadratic equation in λ<br><br>
+                    
+                    <strong>For 2×2:</strong><br>
+                    $$\lambda^2 - \text{tr}(A) \cdot \lambda + \det(A) = 0$$<br><br>
+                    
+                    <strong>Solution:</strong><br>
+                    $$\lambda = \frac{\text{tr}(A) \pm \sqrt{\text{tr}(A)^2 - 4\det(A)}}{2}$$
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Key Properties</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Number of eigenvalues:</strong><br>
+                    n×n matrix has exactly n eigenvalues (counting multiplicity)<br><br>
+                    
+                    <strong>2. Sum of eigenvalues:</strong><br>
+                    λ₁ + λ₂ + ... + λₙ = tr(A)<br><br>
+                    
+                    <strong>3. Product of eigenvalues:</strong><br>
+                    λ₁ × λ₂ × ... × λₙ = det(A)<br><br>
+                    
+                    <strong>4. Eigenvalue = 0:</strong><br>
+                    ⟹ A is singular, has null space, not invertible<br><br>
+                    
+                    <strong>5. For symmetric matrices:</strong><br>
+                    All eigenvalues are real, eigenvectors are orthogonal<br><br>
+                    
+                    <strong>6. Similar matrices:</strong><br>
+                    B = P⁻¹AP ⟹ A and B have same eigenvalues (different eigenvectors)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Special Cases</h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+                <div class="formula-box">
+                    <div class="label">Projection Matrix P</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Eigenvalues:</strong><br>
+                        • λ = 1: For vectors on the plane (Px = x)<br>
+                        • λ = 0: For vectors orthogonal to plane (Px = 0)<br><br>
+                        
+                        <strong>Example:</strong> Project onto x-axis<br>
+                        $$P = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$$<br>
+                        Eigenvalues: 1, 0
+                    </div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="label">Rotation Matrix</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>All rotation matrices are orthogonal!</strong><br><br>
+                        
+                        <strong>Example:</strong> Rotate by θ<br>
+                        $$R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$$<br><br>
+                        
+                        <strong>Properties:</strong><br>
+                        • det(R) = 1<br>
+                        • R⁻¹ = Rᵀ<br>
+                        • Eigenvalues are complex (unless θ = 0° or 180°)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Power Method</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Finding Largest Eigenvalue</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Power method is an iterative algorithm to find the dominant (largest magnitude) eigenvalue and its eigenvector.
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Power Method Algorithm</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1.</strong> Start with random vector x₀<br>
+                    <strong>2.</strong> Iterate: x_{k+1} = Ax_k / ||Ax_k||<br>
+                    <strong>3.</strong> x_k converges to dominant eigenvector<br>
+                    <strong>4.</strong> λ ≈ (Ax_k)ᵀx_k / x_kᵀx_k<br><br>
+                    
+                    <strong>Convergence:</strong> Depends on ratio |λ₂/λ₁|<br>
+                    Faster if dominant eigenvalue is much larger<br><br>
+                    
+                    <strong>Spectral radius:</strong> ρ(A) = max|λᵢ| (largest eigenvalue magnitude)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Matrix Decompositions</h3>
+            
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">Why Decompose Matrices?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Breaking matrices into simpler components makes computations easier, reveals structure, enables efficient algorithms, and aids understanding!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">LU Decomposition</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$A = LU$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • L - lower triangular matrix<br>
+                    • U - upper triangular matrix<br><br>
+                    
+                    <strong>Use cases:</strong><br>
+                    • Solving Ax = b efficiently<br>
+                    • Computing determinant: det(A) = det(L)×det(U)<br>
+                    • Finding inverse<br><br>
+                    
+                    <strong>Advantage:</strong> Solve multiple systems with same A quickly
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">QR Decomposition</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$A = QR$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • Q - orthogonal matrix (QᵀQ = I)<br>
+                    • R - upper triangular matrix<br><br>
+                    
+                    <strong>Use cases:</strong><br>
+                    • Least squares problems<br>
+                    • Finding eigenvalues (QR algorithm)<br>
+                    • Gram-Schmidt orthogonalization<br><br>
+                    
+                    <strong>Advantage:</strong> Numerically stable
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Eigendecomposition</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$A = PDP^{-1}$$
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{If symmetric: } A = QDQ^T$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • P (or Q) - matrix of eigenvectors<br>
+                    • D - diagonal matrix of eigenvalues<br><br>
+                    
+                    <strong>Requirements:</strong><br>
+                    • Only for square matrices<br>
+                    • Needs n linearly independent eigenvectors<br>
+                    • Symmetric matrices always diagonalizable<br><br>
+                    
+                    <strong>Use cases:</strong><br>
+                    • Computing matrix powers: A^k = PD^kP^{-1}<br>
+                    • Differential equations<br>
+                    • Understanding transformations
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">Cholesky Decomposition</div>
+                <div style="font-size: 22px; margin: 15px 0;">
+                    $$A = LL^T$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • L - lower triangular matrix<br><br>
+                    
+                    <strong>Requirements:</strong><br>
+                    • A must be symmetric and positive definite<br><br>
+                    
+                    <strong>Use cases:</strong><br>
+                    • Solving linear systems with positive definite matrices<br>
+                    • Monte Carlo simulation<br>
+                    • Optimization algorithms<br><br>
+                    
+                    <strong>Advantage:</strong> More efficient than LU for positive definite matrices
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Singular Value Decomposition (SVD)</h3>
+            
+            <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                <div class="label" style="color: #2196f3;">Most Important Decomposition!</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    SVD works for ANY matrix (even rectangular!). Fundamental theorem of linear algebra. Essential for ML, data science, image compression, recommender systems!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">SVD Formula</div>
+                <div style="font-size: 24px; margin: 15px 0;">
+                    $$A = U\Sigma V^T$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • A - m×n matrix (any matrix!)<br>
+                    • U - m×m orthogonal matrix (left singular vectors)<br>
+                    • Σ - m×n diagonal matrix (singular values σ₁ ≥ σ₂ ≥ ... ≥ 0)<br>
+                    • V - n×n orthogonal matrix (right singular vectors)<br><br>
+                    
+                    <strong>Geometric interpretation:</strong><br>
+                    1. V^T - rotation in input space<br>
+                    2. Σ - scaling along principal axes<br>
+                    3. U - rotation in output space<br><br>
+                    
+                    <strong>Key insight:</strong> Every linear transformation = rotate, scale, rotate!
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">SVD Properties and Relationships</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Relationship to eigenvalues:</strong><br>
+                    Let B = A^T A (n×n, positive semi-definite)<br>
+                    • Singular values of A = √(Eigenvalues of B)<br>
+                    • σᵢ = √λᵢ where λᵢ are eigenvalues of A^T A<br><br>
+                    
+                    <strong>Rank:</strong><br>
+                    • rank(A) = rank(B) = number of non-zero singular values<br>
+                    • rank(A) = r ⟹ σ₁, ..., σᵣ > 0 and σᵣ₊₁ = ... = 0<br><br>
+                    
+                    <strong>Matrix norms:</strong><br>
+                    • ||A||₂ = σ₁ (largest singular value)<br>
+                    • ||A||_F = √(σ₁² + σ₂² + ... + σᵣ²) (Frobenius norm)<br><br>
+                    
+                    <strong>Condition number:</strong><br>
+                    • κ(A) = σ₁/σᵣ (largest/smallest non-zero singular value)<br>
+                    • Large κ ⟹ ill-conditioned, numerical instability
+                </div>
+            </div>
+            
+            <div class="formula-box">
+                <div class="label">SVD Applications</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Low-Rank Approximation:</strong><br>
+                    Keep only k largest singular values: A ≈ UₖΣₖVₖ^T<br>
+                    Optimal k-rank approximation (minimize error)<br><br>
+                    
+                    <strong>2. Image Compression:</strong><br>
+                    Store only k singular values instead of all pixels<br>
+                    Compression ratio = k(m+n+1) / (mn)<br><br>
+                    
+                    <strong>3. Principal Component Analysis (PCA):</strong><br>
+                    Right singular vectors = principal components<br>
+                    Singular values = √(variance along each component)<br><br>
+                    
+                    <strong>4. Recommender Systems:</strong><br>
+                    Matrix completion, collaborative filtering<br>
+                    Netflix Prize used SVD!<br><br>
+                    
+                    <strong>5. Least Squares:</strong><br>
+                    Solve Ax = b using pseudoinverse: A⁺ = VΣ⁺U^T<br><br>
+                    
+                    <strong>6. Noise Reduction:</strong><br>
+                    Remove small singular values (noise)<br><br>
+                    
+                    <strong>7. Determining Rank:</strong><br>
+                    Count non-zero singular values (with tolerance)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            
+            <div class="info-text">
+                <strong>Eigenvalues sum and product:</strong><br>
+                tr(A) = sum of eigenvalues. det(A) = product of eigenvalues. This connects basic matrix properties to eigenvalue structure!<br><br>
+                
+                <strong>Why symmetric matrices are special:</strong><br>
+                Real eigenvalues, orthogonal eigenvectors, always diagonalizable. Covariance matrices are symmetric - that's why PCA works so well!<br><br>
+                
+                <strong>Positive definite = optimization:</strong><br>
+                x^T A x > 0 means A defines a "bowl" shape. Critical for gradient descent, Newton's method, convex optimization.<br><br>
+                
+                <strong>SVD vs Eigendecomposition:</strong><br>
+                Eigendecomposition: square matrices only. SVD: ANY matrix! SVD always exists, eigendecomposition may not. For symmetric A, both are equivalent.<br><br>
+                
+                <strong>Condition number matters:</strong><br>
+                κ(A) = σ_max/σ_min. Large κ (>1000) means small errors in input cause large errors in output. Be careful with nearly singular matrices!<br><br>
+                
+                <strong>Rotation matrices preserve everything:</strong><br>
+                Orthogonal matrices preserve lengths, angles, volumes (det = ±1). Used everywhere: 3D graphics, robotics, quantum mechanics.
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/linear-algebra/matrices-and-decompositions.js"></script>
+</body>
+</html>

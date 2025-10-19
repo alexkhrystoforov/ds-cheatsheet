@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Law of Large Numbers & Central Limit Theorem - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Law of Large Numbers & Central Limit Theorem</h2>
+            <p>Two fundamental theorems that form the foundation of statistics and probability theory</p>
+        </div>
+
+        <div class="section">
+            <h3>Overview - Why These Theorems Matter</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🎯 The Foundation of Statistics</h4>
+                <p><strong>Law of Large Numbers (LLN):</strong> Sample averages converge to the true mean as sample size increases</p>
+                <p><strong>Central Limit Theorem (CLT):</strong> Sample averages are approximately normally distributed, regardless of the original distribution</p>
+                <p><strong>Why they're fundamental:</strong> These theorems justify using sample data to make inferences about populations</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Real-World Applications</h4>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">📊 Polling & Surveys</h5>
+                        <strong>LLN:</strong> Larger samples give more accurate estimates<br>
+                        <strong>CLT:</strong> Confidence intervals for poll results
+                    </div>
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">🎰 Casino & Insurance</h5>
+                        <strong>LLN:</strong> Guaranteed long-term profit<br>
+                        <strong>CLT:</strong> Predict total payouts distribution
+                    </div>
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">🔬 Scientific Experiments</h5>
+                        <strong>LLN:</strong> Repeated measurements reduce error<br>
+                        <strong>CLT:</strong> Hypothesis testing and p-values
+                    </div>
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">📈 Machine Learning</h5>
+                        <strong>LLN:</strong> Training on more data improves estimates<br>
+                        <strong>CLT:</strong> Error distribution assumptions
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Law of Large Numbers (LLN)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📐 Law of Large Numbers - Intuition</h4>
+                <p><strong>Simple idea:</strong> The average of many random observations gets closer to the expected value</p>
+                <p><strong>Example:</strong> Flip a fair coin 10 times → might get 7 heads (70%). Flip 10,000 times → will get close to 5,000 heads (50%)</p>
+                <p><strong>Key insight:</strong> More data = more reliable estimates</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Weak Law of Large Numbers</h4>
+
+            <div class="formula-box">
+                <div class="label">Weak LLN Statement</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Let } X_1, X_2, \ldots, X_n \text{ be i.i.d. random variables with } E[X_i] = \mu \text{ and } \text{Var}(X_i) = \sigma^2 < \infty$$
+                    $$\text{Define sample mean: } \bar{X}_n = \frac{1}{n} \sum_{i=1}^n X_i$$
+                    $$\text{Then for any } \epsilon > 0:$$
+                    $$\lim_{n \to \infty} P(|\bar{X}_n - \mu| > \epsilon) = 0$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>In plain English:</strong>
+                    $$\text{The probability that the sample mean is far from the true mean goes to zero as } n \to \infty$$
+
+                    <strong>Key Requirements:</strong><br>
+                    1. <strong>i.i.d.:</strong> Independent and identically distributed random variables<br>
+                    2. <strong>Finite mean:</strong> $E[X_i] = \mu$ exists<br>
+                    3. <strong>Finite variance:</strong> $\text{Var}(X_i) = \sigma^2 < \infty$<br><br>
+
+                    <strong>What it guarantees:</strong>
+                    $$\text{Sample mean } \bar{X}_n \text{ converges in probability to } \mu$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Strong Law of Large Numbers</h4>
+
+            <div class="formula-box">
+                <div class="label">Strong LLN Statement</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$P\left(\lim_{n \to \infty} \bar{X}_n = \mu\right) = 1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Difference from Weak LLN:</strong>
+                    $$\text{Weak: } \bar{X}_n \text{ converges in probability to } \mu$$
+                    $$\text{Strong: } \bar{X}_n \text{ converges almost surely to } \mu$$
+
+                    <strong>In plain English:</strong>
+                    $$\text{With probability 1, the sample mean will eventually equal the true mean}$$
+
+                    <strong>Stronger guarantee:</strong> Not only does the probability of large deviations go to zero, but the sample mean actually converges to $\mu$ with probability 1
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Fair Coin Flips</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Setup:</strong> Flip a fair coin repeatedly. Let $X_i = 1$ if heads, $X_i = 0$ if tails</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>True probability:</strong>
+                    $$\mu = E[X_i] = P(\text{heads}) = 0.5$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Sample mean after $n$ flips:</strong>
+                    $$\bar{X}_n = \frac{\text{number of heads}}{n}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>LLN tells us:</strong>
+                    $$\text{As } n \to \infty, \quad \bar{X}_n \to 0.5$$
+
+                    <strong>Numerical examples:</strong><br>
+                    $n = 10$: might get 7 heads, $\bar{X}_{10} = 0.7$ (30% error)<br>
+                    $n = 100$: might get 58 heads, $\bar{X}_{100} = 0.58$ (16% error)<br>
+                    $n = 1000$: might get 512 heads, $\bar{X}_{1000} = 0.512$ (2.4% error)<br>
+                    $n = 10000$: might get 5023 heads, $\bar{X}_{10000} = 0.5023$ (0.46% error)
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Key Insight:</strong>
+                    $$\text{The more flips, the closer the observed proportion gets to } 0.5$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Die Rolls Average</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Setup:</strong> Roll a fair six-sided die repeatedly. Let $X_i$ be the result of roll $i$</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>True expected value:</strong>
+                    $$\mu = E[X_i] = \frac{1 + 2 + 3 + 4 + 5 + 6}{6} = 3.5$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Sample mean after $n$ rolls:</strong>
+                    $$\bar{X}_n = \frac{1}{n} \sum_{i=1}^n X_i$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>LLN prediction:</strong>
+                    $$\text{As } n \to \infty, \quad \bar{X}_n \to 3.5$$
+
+                    <strong>Typical progression:</strong><br>
+                    First 5 rolls: $\{6, 2, 4, 1, 3\}$ → average = $3.2$<br>
+                    First 50 rolls: average might be $3.42$<br>
+                    First 500 rolls: average might be $3.496$<br>
+                    First 5000 rolls: average might be $3.5012$
+                </div>
+
+                <div style="background: #fff3cd; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Important Note:</strong>
+                    $$\text{LLN does NOT say deviations get smaller - it says they become less likely!}$$
+                    $$\text{Standard deviation of } \bar{X}_n \text{ is } \frac{\sigma}{\sqrt{n}}, \text{ which does shrink to 0}$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Central Limit Theorem (CLT)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔔 Central Limit Theorem - The Most Important Theorem in Statistics</h4>
+                <p><strong>Amazing fact:</strong> Sum/average of many random variables is approximately normal, even if the original variables are NOT normal!</p>
+                <p><strong>Example:</strong> Roll 100 dice and add them up. The sum will look like a bell curve, even though each die roll is uniform!</p>
+                <p><strong>Why it matters:</strong> Justifies using normal distribution for inference, even when we don't know the true distribution</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Central Limit Theorem Statement</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Let } X_1, X_2, \ldots, X_n \text{ be i.i.d. with } E[X_i] = \mu \text{ and } \text{Var}(X_i) = \sigma^2 < \infty$$
+                    $$\text{Define: } \bar{X}_n = \frac{1}{n} \sum_{i=1}^n X_i$$
+                    $$\text{Then as } n \to \infty:$$
+                    $$\frac{\bar{X}_n - \mu}{\sigma / \sqrt{n}} \xrightarrow{d} N(0, 1)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Equivalently:</strong>
+                    $$\bar{X}_n \sim N\left(\mu, \frac{\sigma^2}{n}\right) \quad \text{approximately, for large } n$$
+
+                    <strong>Or for sums:</strong>
+                    $$S_n = \sum_{i=1}^n X_i \sim N(n\mu, n\sigma^2) \quad \text{approximately, for large } n$$
+
+                    <strong>Key Points:</strong><br>
+                    1. Original distribution can be ANYTHING (uniform, exponential, binomial, etc.)<br>
+                    2. The sample mean becomes approximately normal<br>
+                    3. Larger $n$ → better approximation<br>
+                    4. Rule of thumb: $n \geq 30$ is often sufficient<br>
+                    5. If original distribution is symmetric, convergence is faster
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Sum of Uniform Random Variables</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Setup:</strong> Let $X_i \sim \text{Uniform}(0, 1)$ (each variable is uniformly distributed on $[0,1]$)</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Properties of each $X_i$:</strong>
+                    $$\mu = E[X_i] = \frac{1}{2}$$
+                    $$\sigma^2 = \text{Var}(X_i) = \frac{1}{12}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Sample mean of $n$ uniform variables:</strong>
+                    $$\bar{X}_n = \frac{1}{n} \sum_{i=1}^n X_i$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>CLT tells us:</strong>
+                    $$\bar{X}_n \sim N\left(\frac{1}{2}, \frac{1}{12n}\right) \quad \text{approximately, for large } n$$
+
+                    <strong>Standardized version:</strong>
+                    $$Z_n = \frac{\bar{X}_n - 1/2}{\sqrt{1/(12n)}} = \sqrt{12n} \left(\bar{X}_n - \frac{1}{2}\right) \sim N(0, 1)$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Numerical example with $n = 30$:</strong>
+                    $$\bar{X}_{30} \sim N\left(0.5, \frac{1}{360}\right) = N(0.5, 0.00278)$$
+                    $$\text{Standard deviation: } \sqrt{0.00278} \approx 0.0527$$
+
+                    <strong>Probability calculations:</strong>
+                    $$P(0.45 < \bar{X}_{30} < 0.55) = P\left(\frac{0.45 - 0.5}{0.0527} < Z < \frac{0.55 - 0.5}{0.0527}\right)$$
+                    $$= P(-0.95 < Z < 0.95) \approx 0.658$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Remarkable:</strong>
+                    $$\text{Each } X_i \text{ is uniform (flat), but } \bar{X}_n \text{ is approximately bell-shaped!}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Binomial Approximation</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Setup:</strong> Flip a fair coin $n$ times. Let $S_n$ = number of heads</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Exact distribution:</strong>
+                    $$S_n \sim \text{Binomial}(n, 0.5)$$
+                    $$E[S_n] = \frac{n}{2}, \quad \text{Var}(S_n) = \frac{n}{4}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>CLT approximation:</strong>
+                    $$S_n \approx N\left(\frac{n}{2}, \frac{n}{4}\right) \quad \text{for large } n$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example: $n = 100$ coin flips</strong>
+                    $$S_{100} \approx N(50, 25)$$
+                    $$\text{Standard deviation: } \sqrt{25} = 5$$
+
+                    <strong>What's the probability of getting between 45 and 55 heads?</strong>
+                    $$P(45 \leq S_{100} \leq 55) \approx P\left(\frac{45 - 50}{5} \leq Z \leq \frac{55 - 50}{5}\right)$$
+                    $$= P(-1 \leq Z \leq 1) \approx 0.683$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Continuity Correction (for better accuracy):</strong>
+                    $$\text{Since binomial is discrete, use: } P(45 \leq S_{100} \leq 55) \approx P(44.5 < S_{100} < 55.5)$$
+                    $$= P\left(\frac{44.5 - 50}{5} < Z < \frac{55.5 - 50}{5}\right) = P(-1.1 < Z < 1.1) \approx 0.729$$
+                </div>
+
+                <div style="background: #d4edda; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Rule of thumb:</strong>
+                    $$\text{Normal approximation is good when } np \geq 10 \text{ and } n(1-p) \geq 10$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Quality Control Application</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Scenario:</strong> Light bulbs have lifetimes with mean $\mu = 1000$ hours and standard deviation $\sigma = 200$ hours. A shipment contains 64 bulbs.</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Question:</strong> What's the probability that the average lifetime of these 64 bulbs is less than 950 hours?
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Solution using CLT:</strong>
+                    $$\text{Let } \bar{X}_{64} \text{ be the sample mean}$$
+                    $$\text{By CLT: } \bar{X}_{64} \sim N\left(1000, \frac{200^2}{64}\right) = N(1000, 625)$$
+                    $$\text{Standard deviation: } \frac{200}{\sqrt{64}} = 25 \text{ hours}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Calculate probability:</strong>
+                    $$P(\bar{X}_{64} < 950) = P\left(\frac{\bar{X}_{64} - 1000}{25} < \frac{950 - 1000}{25}\right)$$
+                    $$= P(Z < -2) \approx 0.0228$$
+                </div>
+
+                <div style="background: #fff3cd; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong>
+                    $$\text{Only about 2.28% chance that average lifetime is below 950 hours}$$
+                    $$\text{If we observe this, it might indicate a quality control problem}$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Comparison: LLN vs CLT</h3>
+
+            <table style="width: 100%; border-collapse: collapse; background: white;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Aspect</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Law of Large Numbers</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Central Limit Theorem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>What it says</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Sample mean converges to true mean</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Sample mean is approximately normal</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Convergence</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\bar{X}_n \to \mu$ (point)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Distribution of $\bar{X}_n$ → Normal</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>What it tells us</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">WHERE the sample mean goes</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">HOW the sample mean is distributed</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Mathematical form</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$P(|\bar{X}_n - \mu| > \epsilon) \to 0$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\frac{\bar{X}_n - \mu}{\sigma/\sqrt{n}} \to N(0,1)$</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Application</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Point estimation</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Confidence intervals, hypothesis tests</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Information given</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Convergence guarantee</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Convergence rate and shape</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Example question</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">"Will the average get close to 50%?"</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">"What's P(average between 45% and 55%)?"</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Relationship</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;" colspan="2">LLN is about the limit; CLT describes the path to that limit</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights & Common Misconceptions</h3>
+            <div class="info-text">
+                <strong>LLN Does NOT Say:</strong>
+                $$\text{"After many heads, you're due for tails" - this is the Gambler's Fallacy!}$$
+                $$\text{LLN says the } \textit{proportion} \text{ approaches 0.5, not that deviations disappear}$$
+
+                <strong>CLT Works for Any Distribution:</strong>
+                $$\text{Original data can be uniform, exponential, binomial, or even weird/skewed}$$
+                $$\text{The } \textit{average} \text{ becomes normal - this is why CLT is so powerful!}$$
+
+                <strong>Sample Size Matters:</strong>
+                $$\text{LLN: Larger } n \text{ means sample mean is closer to true mean}$$
+                $$\text{CLT: Larger } n \text{ means better normal approximation and narrower distribution}$$
+                $$\text{Standard error decreases as } \frac{1}{\sqrt{n}}$$
+
+                <strong>Independence Is Crucial:</strong>
+                $$\text{Both theorems require independent observations}$$
+                $$\text{Dependent data (like time series) needs different tools}$$
+
+                <strong>CLT Explains Why Normal Distribution Is Everywhere:</strong>
+                $$\text{Many real-world variables are sums of many small effects}$$
+                $$\text{Heights, test scores, measurement errors → all approximately normal by CLT}$$
+
+                <strong>Confidence Intervals Come From CLT:</strong>
+                $$\text{95% CI: } \bar{X}_n \pm 1.96 \frac{\sigma}{\sqrt{n}}$$
+                $$\text{This formula uses the fact that } \frac{\bar{X}_n - \mu}{\sigma/\sqrt{n}} \sim N(0,1)$$
+
+                <strong>The Magic Number 30:</strong>
+                $$\text{Rule of thumb: } n \geq 30 \text{ often gives good normal approximation}$$
+                $$\text{But it depends on original distribution - more skewed needs larger } n$$
+
+                <strong>LLN vs CLT Together:</strong>
+                $$\text{LLN: Sample mean } \bar{X}_n \text{ gets close to } \mu$$
+                $$\text{CLT: Tells us HOW close - gives us the distribution around } \mu$$
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+</body>
+</html>

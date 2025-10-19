@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Train/Val/Test Split - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Train/Validation/Test Split</h2>
+            <p>Understanding how to properly split your dataset for model development and evaluation</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the sliders to change the split ratios. The visualization shows how your dataset is divided into training, validation, and test sets.
+            </div>
+
+            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Dataset Size: <span id="dataset-size-label">1000</span> samples
+                    </label>
+                    <input type="range" id="dataset-size" min="100" max="10000" value="1000" step="100"
+                           style="width: 100%;" oninput="updateSplits()">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Train Split: <span id="train-split-label">70</span>%
+                    </label>
+                    <input type="range" id="train-split" min="50" max="80" value="70" step="5"
+                           style="width: 100%;" oninput="updateSplits()">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Validation Split: <span id="val-split-label">15</span>%
+                    </label>
+                    <input type="range" id="val-split" min="10" max="30" value="15" step="5"
+                           style="width: 100%;" oninput="updateSplits()">
+                </div>
+
+                <div>
+                    <label style="display: block; font-weight: bold; margin-bottom: 10px;">
+                        Test Split: <span id="test-split-label">15</span>% (Auto-calculated)
+                    </label>
+                    <div style="background: #fff; padding: 10px; border-radius: 4px; border: 2px solid #ddd;">
+                        <span id="test-split-value">15</span>%
+                    </div>
+                </div>
+            </div>
+
+            <div id="plot-split"></div>
+
+            <div style="margin-top: 20px;">
+                <h4>Split Breakdown</h4>
+                <div class="stats-grid">
+                    <div class="stat-card" style="border-left: 4px solid #4a90e2;">
+                        <div class="stat-label">Training Set</div>
+                        <div class="stat-value" id="stat-train">700</div>
+                        <div style="font-size: 12px; color: #666;">samples</div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #f39c12;">
+                        <div class="stat-label">Validation Set</div>
+                        <div class="stat-value" id="stat-val">150</div>
+                        <div style="font-size: 12px; color: #666;">samples</div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #e74c3c;">
+                        <div class="stat-label">Test Set</div>
+                        <div class="stat-value" id="stat-test">150</div>
+                        <div style="font-size: 12px; color: #666;">samples</div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #9b59b6;">
+                        <div class="stat-label">Total Samples</div>
+                        <div class="stat-value" id="stat-total">1000</div>
+                        <div style="font-size: 12px; color: #666;">samples</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Dataset splitting is essential for building reliable machine learning models. The <strong>training set</strong> is used to fit the model parameters, the <strong>validation set</strong> helps tune hyperparameters and prevent overfitting, and the <strong>test set</strong> provides an unbiased evaluation of the final model. This separation ensures your model generalizes well to new, unseen data rather than just memorizing the training examples.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Complete dataset: \(D = \{(x_1, y_1), (x_2, y_2), ..., (x_n, y_n)\}\)<br>
+                    • Split ratios: typically 70/15/15 or 80/10/10<br>
+                    • Optional: random seed for reproducibility
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Training set \(D_{train}\) - for learning model parameters<br>
+                    • Validation set \(D_{val}\) - for tuning hyperparameters<br>
+                    • Test set \(D_{test}\) - for final model evaluation
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+
+            <div class="formula-box">
+                <div class="label">Dataset Partition</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$D = D_{train} \cup D_{val} \cup D_{test}$$
+                    $$D_{train} \cap D_{val} \cap D_{test} = \emptyset$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(D\) - complete dataset with \(n\) samples<br>
+                    • \(D_{train}, D_{val}, D_{test}\) - disjoint subsets (no overlap)<br>
+                    • \(\cup\) - union of sets (together form complete dataset)<br>
+                    • \(\cap = \emptyset\) - no intersection (no data leakage)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Split Sizes</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$|D_{train}| = \alpha \cdot n$$
+                    $$|D_{val}| = \beta \cdot n$$
+                    $$|D_{test}| = (1 - \alpha - \beta) \cdot n$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(n = |D|\) - total number of samples<br>
+                    • \(\alpha\) - training set ratio (typically 0.6-0.8)<br>
+                    • \(\beta\) - validation set ratio (typically 0.1-0.2)<br>
+                    • \(1 - \alpha - \beta\) - test set ratio<br>
+                    • Constraint: \(\alpha + \beta < 1\)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Random Sampling (Shuffle Split)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{indices} = \text{random\_permutation}(\{0, 1, ..., n-1\})$$
+                    $$D_{train} = D[\text{indices}[0:\lfloor \alpha n \rfloor]]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Process:</strong><br>
+                    • Randomly shuffle dataset indices<br>
+                    • Split into consecutive chunks based on ratios<br>
+                    • Ensures random distribution across splits<br>
+                    • Use fixed seed for reproducibility
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Stratified Split (For Classification)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\frac{|D_{train}^{(c)}|}{|D_{train}|} = \frac{|D^{(c)}|}{|D|} \quad \forall c \in \text{classes}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • \(D^{(c)}\) - samples of class \(c\)<br>
+                    • Maintains class distribution in all splits<br>
+                    • Important for imbalanced datasets<br>
+                    • Prevents bias in evaluation metrics
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Purpose of Each Split</h3>
+
+            <div class="formula-box" style="background: #e3f2fd; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Training Set (60-80%)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Purpose:</strong> Learn model parameters (weights, coefficients)<br>
+                    <strong>Used for:</strong> Fitting the model, running gradient descent, minimizing loss<br>
+                    <strong>Rule:</strong> Largest split - more data = better learning<br>
+                    <strong>Example:</strong> Training neural network weights, fitting regression coefficients
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff8e1; border-left-color: #f39c12;">
+                <div class="label" style="color: #f39c12;">Validation Set (10-20%)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Purpose:</strong> Tune hyperparameters and monitor training<br>
+                    <strong>Used for:</strong> Model selection, early stopping, hyperparameter optimization<br>
+                    <strong>Rule:</strong> Should NOT influence parameter updates during training<br>
+                    <strong>Example:</strong> Choosing learning rate, number of layers, regularization strength
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #ffebee; border-left-color: #e74c3c;">
+                <div class="label" style="color: #e74c3c;">Test Set (10-20%)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Purpose:</strong> Final unbiased evaluation of model performance<br>
+                    <strong>Used for:</strong> Reporting final accuracy, comparing different models<br>
+                    <strong>Rule:</strong> Use ONLY ONCE at the very end - never for tuning!<br>
+                    <strong>Example:</strong> Final model accuracy report, benchmark comparison
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+            <div class="info-text">
+                <strong>Why Split Data?</strong> Using the same data for training and evaluation would give overly optimistic results. The model might memorize training data instead of learning patterns. Separate test data ensures honest performance measurement.<br><br>
+
+                <strong>Data Leakage:</strong> Never let information from validation/test sets influence training! This includes: feature scaling parameters, missing value imputation, feature selection. Always fit preprocessing on training data only.<br><br>
+
+                <strong>Common Ratios:</strong><br>
+                • Large datasets (>100k): 98/1/1 or 99.5/0.25/0.25<br>
+                • Medium datasets (10k-100k): 80/10/10 or 70/15/15<br>
+                • Small datasets (<10k): 60/20/20 or use K-fold cross-validation<br><br>
+
+                <strong>When to Skip Validation Set:</strong> With very small datasets, use K-fold cross-validation instead of a fixed validation set to maximize training data.<br><br>
+
+                <strong>Stratification:</strong> For classification with imbalanced classes, use stratified splitting to maintain class proportions in all splits.
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common Mistakes to Avoid</h3>
+            <div class="info-text" style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px;">
+                ❌ <strong>Mistake 1:</strong> Training on validation/test data<br>
+                ✅ <strong>Solution:</strong> Strictly separate splits before any processing<br><br>
+
+                ❌ <strong>Mistake 2:</strong> Using test set multiple times for tuning<br>
+                ✅ <strong>Solution:</strong> Use validation set for tuning, test set ONLY once<br><br>
+
+                ❌ <strong>Mistake 3:</strong> Fitting preprocessing (scaling, encoding) on full dataset<br>
+                ✅ <strong>Solution:</strong> Fit on training set, transform validation/test sets<br><br>
+
+                ❌ <strong>Mistake 4:</strong> Not shuffling before splitting (ordered data)<br>
+                ✅ <strong>Solution:</strong> Randomly shuffle with fixed seed for reproducibility<br><br>
+
+                ❌ <strong>Mistake 5:</strong> Ignoring temporal order in time series data<br>
+                ✅ <strong>Solution:</strong> Use time-based split (past → train, recent → test)
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/ml/train-val-test-split.js"></script>
+</body>
+</html>

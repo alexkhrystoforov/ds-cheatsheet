@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expectation & Variance - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Expectation & Variance</h2>
+            <p>Expected value, moments, variance, covariance, and their properties</p>
+        </div>
+
+        <div class="section">
+            <h3>Expected Value (Mean)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📊 Expected Value - The "Average" Outcome</h4>
+                <p><strong>Intuition:</strong> Long-run average value if you repeat the experiment infinitely many times</p>
+                <p><strong>Notation:</strong> $E[X]$, $\mu$, or $\mathbb{E}[X]$</p>
+                <p><strong>Also called:</strong> Mean, expectation, first moment</p>
+                <p><strong>Note:</strong> Not necessarily a value the random variable can actually take!</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Definition: Discrete Random Variables</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$E[X] = \sum_{x} x \cdot p_X(x)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Formula:</strong> Sum of (value × probability)<br><br>
+
+                    <strong>Interpretation:</strong> Weighted average of all possible values, weighted by their probabilities<br><br>
+
+                    <strong>Requirements:</strong><br>
+                    • $\sum_x |x| \cdot p_X(x) < \infty$ (series must converge absolutely)<br>
+                    • If this condition fails, expectation doesn't exist
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Definition: Continuous Random Variables</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$E[X] = \int_{-\infty}^{\infty} x \cdot f_X(x) \, dx$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Formula:</strong> Integral of (value × density)<br><br>
+
+                    <strong>Requirements:</strong><br>
+                    • $\int_{-\infty}^{\infty} |x| \cdot f_X(x) \, dx < \infty$ (integral must converge)<br>
+                    • Famous example where it fails: Cauchy distribution (no defined mean!)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Fair Die</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Outcome of rolling a fair six-sided die</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PMF:</strong> $p_X(k) = \frac{1}{6}$ for $k \in \{1,2,3,4,5,6\}$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Expected Value:</strong>
+                    $$E[X] = \sum_{k=1}^{6} k \cdot \frac{1}{6} = \frac{1}{6}(1 + 2 + 3 + 4 + 5 + 6)$$
+                    $$= \frac{1}{6} \cdot 21 = 3.5$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong> On average, you expect to roll 3.5. Note that you can never actually roll 3.5 - it's the long-run average!
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Uniform Distribution [0, 1]</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Uniformly distributed on $[0, 1]$</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PDF:</strong> $f_X(x) = 1$ for $x \in [0,1]$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Expected Value:</strong>
+                    $$E[X] = \int_0^1 x \cdot 1 \, dx = \left[\frac{x^2}{2}\right]_0^1 = \frac{1}{2}$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong> The center of the interval, which makes intuitive sense for a uniform distribution.
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Weighted Coin (70% heads)</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Number of heads (1 = heads, 0 = tails)</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PMF:</strong><br>
+                    $P(X = 1) = 0.7$<br>
+                    $P(X = 0) = 0.3$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Expected Value:</strong>
+                    $$E[X] = 1 \times 0.7 + 0 \times 0.3 = 0.7$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong> On average, 70% of flips will be heads. If you flip 1000 times, expect about 700 heads.
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Expectation of Functions: Law of the Unconscious Statistician (LOTUS)</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">LOTUS - Computing $E[g(X)]$ Without Finding Distribution of $g(X)$</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Problem:</strong> Want to find $E[g(X)]$ where $g$ is some function<br>
+                    <strong>Naive approach:</strong> Find distribution of $Y = g(X)$, then compute $E[Y]$ (hard!)<br>
+                    <strong>LOTUS:</strong> Compute directly using distribution of $X$ (easy!)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">LOTUS Formula</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    <strong>Discrete:</strong>
+                    $$E[g(X)] = \sum_x g(x) \cdot p_X(x)$$
+
+                    <strong>Continuous:</strong>
+                    $$E[g(X)] = \int_{-\infty}^{\infty} g(x) \cdot f_X(x) \, dx$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Key insight:</strong> Use original PMF/PDF, just apply function $g$ inside the sum/integral<br><br>
+
+                    <strong>Common use:</strong> Computing variance (which needs $E[X^2]$)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: $E[X^2]$ for Fair Die</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Using LOTUS with $g(x) = x^2$:</strong>
+                    $$E[X^2] = \sum_{k=1}^{6} k^2 \cdot \frac{1}{6} = \frac{1}{6}(1 + 4 + 9 + 16 + 25 + 36)$$
+                    $$= \frac{91}{6} \approx 15.17$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Note:</strong> $E[X^2] \neq (E[X])^2$ in general!<br>
+                    Here: $E[X^2] = 15.17$ but $(E[X])^2 = 3.5^2 = 12.25$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Properties of Expectation</h3>
+
+            <div class="formula-box">
+                <div class="label">Linearity of Expectation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$E[aX + bY + c] = aE[X] + bE[Y] + c$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong><br>
+                    • $a, b, c$ are constants<br>
+                    • $X, Y$ are random variables<br><br>
+
+                    <strong>KEY INSIGHT:</strong> This holds <em>even if $X$ and $Y$ are dependent!</em><br>
+                    Linearity of expectation is one of the most powerful tools in probability.<br><br>
+
+                    <strong>Special cases:</strong><br>
+                    • $E[aX] = aE[X]$ (scaling)<br>
+                    • $E[X + c] = E[X] + c$ (shift)<br>
+                    • $E[X + Y] = E[X] + E[Y]$ (additivity)
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="color: #2c3e50; margin-top: 0;">Other Important Properties</h4>
+
+                <div style="background: white; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <strong>1. Constant:</strong> $E[c] = c$<br>
+                    <em>Expectation of a constant is the constant itself</em>
+                </div>
+
+                <div style="background: white; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <strong>2. Monotonicity:</strong> If $X \leq Y$ always, then $E[X] \leq E[Y]$<br>
+                    <em>Larger random variable has larger expectation</em>
+                </div>
+
+                <div style="background: white; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <strong>3. Product (if independent):</strong> $E[XY] = E[X] \cdot E[Y]$ if $X \perp Y$<br>
+                    <em>Only true when independent! Does NOT hold in general</em>
+                </div>
+
+                <div style="background: white; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <strong>4. Non-negativity:</strong> If $X \geq 0$ always, then $E[X] \geq 0$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Variance</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📏 Variance - Measuring Spread</h4>
+                <p><strong>Intuition:</strong> How much does $X$ deviate from its mean on average?</p>
+                <p><strong>Notation:</strong> $\text{Var}(X)$, $\sigma^2$, or $V[X]$</p>
+                <p><strong>Units:</strong> Square of original units (e.g., if $X$ is in meters, $\text{Var}(X)$ is in meters²)</p>
+                <p><strong>Related:</strong> Standard deviation $\sigma = \sqrt{\text{Var}(X)}$ has same units as $X$</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Variance Definition</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Var}(X) = E[(X - \mu)^2] = E[(X - E[X])^2]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Interpretation:</strong> Expected squared deviation from the mean<br><br>
+
+                    <strong>Why squared?</strong><br>
+                    • Positive and negative deviations don't cancel out<br>
+                    • Penalizes large deviations more than small ones<br>
+                    • Makes math tractable<br><br>
+
+                    <strong>Properties:</strong><br>
+                    • Always non-negative: $\text{Var}(X) \geq 0$<br>
+                    • Zero only if $X$ is constant: $\text{Var}(c) = 0$<br>
+                    • Large variance = high spread, small variance = tight around mean
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Computational Formula (Easier for Calculations)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Var}(X) = E[X^2] - (E[X])^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Why this is better:</strong> Compute two expectations separately, then subtract<br><br>
+
+                    <strong>Derivation:</strong>
+                    $$\text{Var}(X) = E[(X - \mu)^2] = E[X^2 - 2\mu X + \mu^2]$$
+                    $$= E[X^2] - 2\mu E[X] + \mu^2 = E[X^2] - 2\mu^2 + \mu^2$$
+                    $$= E[X^2] - \mu^2 = E[X^2] - (E[X])^2$$
+                    <br>
+
+                    <strong>Mnemonic:</strong> "Variance = mean of squares minus square of mean"
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Variance of Fair Die</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 1: Compute $E[X]$</strong>
+                    $$E[X] = 3.5 \quad \text{(computed earlier)}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 2: Compute $E[X^2]$</strong>
+                    $$E[X^2] = \frac{1}{6}(1^2 + 2^2 + 3^2 + 4^2 + 5^2 + 6^2) = \frac{91}{6} \approx 15.17$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 3: Apply formula</strong>
+                    $$\text{Var}(X) = E[X^2] - (E[X])^2 = \frac{91}{6} - (3.5)^2$$
+                    $$= 15.17 - 12.25 = 2.92$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Standard Deviation:</strong>
+                    $$\sigma = \sqrt{\text{Var}(X)} = \sqrt{2.92} \approx 1.71$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong> Die rolls typically deviate from the mean (3.5) by about 1.71 on average.
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Variance of Bernoulli($p$)</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> $X = 1$ with probability $p$, $X = 0$ with probability $1-p$</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Expected Value:</strong>
+                    $$E[X] = 1 \times p + 0 \times (1-p) = p$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Second Moment:</strong>
+                    $$E[X^2] = 1^2 \times p + 0^2 \times (1-p) = p$$
+                    (Since $1^2 = 1$, we get same as $E[X]$)
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Variance:</strong>
+                    $$\text{Var}(X) = E[X^2] - (E[X])^2 = p - p^2 = p(1-p)$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Special case:</strong> Fair coin ($p = 0.5$): $\text{Var}(X) = 0.5 \times 0.5 = 0.25$<br>
+                    <strong>Maximum variance:</strong> Occurs at $p = 0.5$ (maximum uncertainty)
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Properties of Variance</h3>
+
+            <div class="formula-box">
+                <div class="label">Key Properties (NOT Linear!)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Var}(aX + b) = a^2 \text{Var}(X)$$
+                    $$\text{Var}(X + Y) = \text{Var}(X) + \text{Var}(Y) + 2\text{Cov}(X, Y)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Important observations:</strong><br><br>
+
+                    <strong>1. Scaling:</strong> $\text{Var}(aX) = a^2\text{Var}(X)$<br>
+                    • Variance scales with the <em>square</em> of the constant<br>
+                    • This is why standard deviation ($\sigma$) scales linearly: $\text{SD}(aX) = |a| \cdot \text{SD}(X)$<br><br>
+
+                    <strong>2. Shift:</strong> $\text{Var}(X + b) = \text{Var}(X)$<br>
+                    • Adding a constant doesn't change spread<br>
+                    • Shifts the distribution but doesn't affect variance<br><br>
+
+                    <strong>3. Sum (independent):</strong> If $X \perp Y$, then $\text{Cov}(X,Y) = 0$, so:
+                    $$\text{Var}(X + Y) = \text{Var}(X) + \text{Var}(Y)$$
+                    • Variances add for independent variables<br>
+                    • Does NOT hold if dependent (need covariance term)<br><br>
+
+                    <strong>4. NOT linear:</strong> $\text{Var}(X + Y) \neq \text{Var}(X) + \text{Var}(Y)$ in general!
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="color: #2c3e50; margin-top: 0;">Example: Scaling Property</h4>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Problem:</strong> $X$ = height in meters, $\text{Var}(X) = 0.04$ m²<br>
+                    Find variance of $Y$ = height in centimeters
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Solution:</strong><br>
+                    $Y = 100X$ (converting meters to cm)<br>
+                    $$\text{Var}(Y) = \text{Var}(100X) = 100^2 \times \text{Var}(X)$$
+                    $$= 10000 \times 0.04 = 400 \text{ cm}^2$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Check units:</strong> Original variance in m², result in cm² ✓<br>
+                    <strong>Standard deviation:</strong> $\sigma_Y = \sqrt{400} = 20$ cm = $\sqrt{0.04} \times 100 = 0.2 \times 100$ ✓
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Moments</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔢 Moments - Characterizing Distributions</h4>
+                <p><strong>Definition:</strong> The $n$-th moment is $E[X^n]$</p>
+                <p><strong>Purpose:</strong> Moments describe various properties of a distribution</p>
+                <p><strong>Complete characterization:</strong> All moments together uniquely determine a distribution (under mild conditions)</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Raw Moments</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\mu_n = E[X^n]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>First few moments:</strong><br>
+                    • $\mu_1 = E[X]$ = mean<br>
+                    • $\mu_2 = E[X^2]$ = second moment (used in variance calculation)<br>
+                    • $\mu_3 = E[X^3]$ = third moment (related to skewness)<br>
+                    • $\mu_4 = E[X^4]$ = fourth moment (related to kurtosis)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Central Moments</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\mu_n^c = E[(X - \mu)^n]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Definition:</strong> Moments about the mean<br><br>
+
+                    <strong>First few central moments:</strong><br>
+                    • $\mu_1^c = E[X - \mu] = 0$ (always zero by definition of mean)<br>
+                    • $\mu_2^c = E[(X - \mu)^2] = \text{Var}(X)$ = variance<br>
+                    • $\mu_3^c = E[(X - \mu)^3]$ (related to skewness)<br>
+                    • $\mu_4^c = E[(X - \mu)^4]$ (related to kurtosis)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Standardized Moments</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Skewness (3rd standardized moment):</strong>
+                    $$\text{Skew}(X) = E\left[\left(\frac{X - \mu}{\sigma}\right)^3\right] = \frac{E[(X-\mu)^3]}{\sigma^3}$$
+                    • Measures asymmetry of distribution<br>
+                    • Skew = 0: symmetric (e.g., normal distribution)<br>
+                    • Skew > 0: right tail longer (positive skew)<br>
+                    • Skew < 0: left tail longer (negative skew)<br><br>
+
+                    <strong>Kurtosis (4th standardized moment):</strong>
+                    $$\text{Kurt}(X) = E\left[\left(\frac{X - \mu}{\sigma}\right)^4\right] = \frac{E[(X-\mu)^4]}{\sigma^4}$$
+                    • Measures "tailedness" (how heavy the tails are)<br>
+                    • Normal distribution has kurtosis = 3<br>
+                    • Excess kurtosis = Kurt - 3 (often reported instead)<br>
+                    • High kurtosis: heavy tails, more outliers<br>
+                    • Low kurtosis: light tails, fewer outliers
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="color: #2c3e50; margin-top: 0;">Visual Interpretation of Moments</h4>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <strong style="color: #3498db;">1st Moment (Mean)</strong><br>
+                        <div style="margin-top: 10px;">
+                            • Location: where is the "center"?<br>
+                            • $E[X] = \mu$<br>
+                            • Shifts the distribution left/right
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <strong style="color: #2ecc71;">2nd Moment (Variance)</strong><br>
+                        <div style="margin-top: 10px;">
+                            • Spread: how wide is the distribution?<br>
+                            • $\text{Var}(X) = E[(X-\mu)^2]$<br>
+                            • Makes distribution wider/narrower
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <strong style="color: #f39c12;">3rd Moment (Skewness)</strong><br>
+                        <div style="margin-top: 10px;">
+                            • Shape: is it symmetric or skewed?<br>
+                            • Positive: long right tail<br>
+                            • Negative: long left tail
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <strong style="color: #e74c3c;">4th Moment (Kurtosis)</strong><br>
+                        <div style="margin-top: 10px;">
+                            • Tails: how heavy are the tails?<br>
+                            • High: more outliers (fat tails)<br>
+                            • Low: fewer outliers (thin tails)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Covariance</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔗 Covariance - Measuring Joint Variability</h4>
+                <p><strong>Question:</strong> Do two random variables vary together?</p>
+                <p><strong>Positive covariance:</strong> $X$ large ⇒ $Y$ tends to be large</p>
+                <p><strong>Negative covariance:</strong> $X$ large ⇒ $Y$ tends to be small</p>
+                <p><strong>Zero covariance:</strong> No linear relationship (but may still be dependent!)</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Covariance Definition</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Cov}(X, Y) = E[(X - \mu_X)(Y - \mu_Y)]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Interpretation:</strong> Expected product of deviations from means<br><br>
+
+                    <strong>Computational formula:</strong>
+                    $$\text{Cov}(X, Y) = E[XY] - E[X]E[Y]$$
+                    (Similar to variance formula, but for two variables)<br><br>
+
+                    <strong>Range:</strong> $-\infty < \text{Cov}(X,Y) < \infty$<br>
+                    • Can be positive, negative, or zero<br>
+                    • Magnitude depends on units of $X$ and $Y$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Properties of Covariance</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Symmetric:</strong> $\text{Cov}(X, Y) = \text{Cov}(Y, X)$<br><br>
+
+                    <strong>2. Covariance with self:</strong> $\text{Cov}(X, X) = \text{Var}(X)$<br><br>
+
+                    <strong>3. Bilinearity:</strong>
+                    $$\text{Cov}(aX + b, cY + d) = ac \cdot \text{Cov}(X, Y)$$
+                    Constants shift don't affect covariance, but scaling does<br><br>
+
+                    <strong>4. Independence ⇒ Zero covariance:</strong><br>
+                    If $X \perp Y$, then $\text{Cov}(X, Y) = 0$<br>
+                    <strong>But:</strong> $\text{Cov}(X, Y) = 0$ does NOT imply independence!<br>
+                    (Zero covariance only means no <em>linear</em> relationship)<br><br>
+
+                    <strong>5. Variance of sum:</strong>
+                    $$\text{Var}(X + Y) = \text{Var}(X) + \text{Var}(Y) + 2\text{Cov}(X, Y)$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Covariance Calculation</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Joint distribution:</strong> $(X, Y)$ with the following probabilities:</p>
+
+                <div style="overflow-x: auto; margin: 20px 0;">
+                    <table style="width: 100%; border-collapse: collapse; background: white;">
+                        <thead style="background: #f5f5f5;">
+                            <tr>
+                                <th style="padding: 12px; border: 1px solid #ddd;">$X \backslash Y$</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">$Y=0$</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">$Y=1$</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding: 12px; border: 1px solid #ddd;"><strong>$X=0$</strong></td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.3</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.2</td>
+                            </tr>
+                            <tr style="background: #fafafa;">
+                                <td style="padding: 12px; border: 1px solid #ddd;"><strong>$X=1$</strong></td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.1</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.4</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 1: Find marginals</strong><br>
+                    $P(X=0) = 0.5$, $P(X=1) = 0.5$<br>
+                    $P(Y=0) = 0.4$, $P(Y=1) = 0.6$<br><br>
+
+                    $E[X] = 0 \times 0.5 + 1 \times 0.5 = 0.5$<br>
+                    $E[Y] = 0 \times 0.4 + 1 \times 0.6 = 0.6$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 2: Compute $E[XY]$</strong><br>
+                    $$E[XY] = \sum_{x,y} xy \cdot P(X=x, Y=y)$$
+                    $$= 0 \cdot 0 \cdot 0.3 + 0 \cdot 1 \cdot 0.2 + 1 \cdot 0 \cdot 0.1 + 1 \cdot 1 \cdot 0.4$$
+                    $$= 0.4$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 3: Apply formula</strong><br>
+                    $$\text{Cov}(X, Y) = E[XY] - E[X]E[Y]$$
+                    $$= 0.4 - (0.5)(0.6) = 0.4 - 0.3 = 0.1$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong> Positive covariance (0.1) means $X$ and $Y$ tend to be large together. Looking at the table, $P(X=1, Y=1) = 0.4$ is the largest probability, confirming this.
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Correlation Coefficient</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📈 Correlation - Normalized Covariance</h4>
+                <p><strong>Problem with covariance:</strong> Units and scale-dependent</p>
+                <p><strong>Solution:</strong> Normalize by standard deviations</p>
+                <p><strong>Range:</strong> Always between -1 and +1</p>
+                <p><strong>Notation:</strong> $\rho_{XY}$ or $\text{Corr}(X, Y)$</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Correlation Definition</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\rho_{XY} = \text{Corr}(X, Y) = \frac{\text{Cov}(X, Y)}{\sigma_X \sigma_Y}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong><br>
+                    • $\sigma_X = \sqrt{\text{Var}(X)}$ = standard deviation of $X$<br>
+                    • $\sigma_Y = \sqrt{\text{Var}(Y)}$ = standard deviation of $Y$<br><br>
+
+                    <strong>Properties:</strong><br>
+                    • Dimensionless (no units)<br>
+                    • Range: $-1 \leq \rho \leq 1$<br>
+                    • $\rho = 1$: perfect positive linear relationship<br>
+                    • $\rho = -1$: perfect negative linear relationship<br>
+                    • $\rho = 0$: no linear relationship<br>
+                    • $|\rho|$ measures strength of linear relationship
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="color: #2c3e50; margin-top: 0;">Interpretation Guide</h4>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 20px;">
+                    <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <strong style="color: #2ecc71;">$\rho \approx 0.7$ to $1.0$</strong><br>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            Strong positive correlation<br>
+                            <em>Example: height and weight</em>
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #95a5a6;">
+                        <strong style="color: #95a5a6;">$\rho \approx 0$</strong><br>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            No linear correlation<br>
+                            <em>Example: coin flips</em>
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <strong style="color: #e74c3c;">$\rho \approx -0.7$ to $-1.0$</strong><br>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            Strong negative correlation<br>
+                            <em>Example: altitude and temperature</em>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <strong>⚠️ Important:</strong> Correlation measures <em>linear</em> relationships only!<br><br>
+                    • $\rho = 0$ doesn't mean independent<br>
+                    • Can have strong nonlinear relationship with $\rho = 0$<br>
+                    • Example: $Y = X^2$ with $X$ symmetric around 0 has $\rho = 0$ even though they're perfectly related!<br>
+                    • "Correlation does not imply causation"
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Summary Comparison</h3>
+
+            <table style="width: 100%; border-collapse: collapse; background: white;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Measure</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Formula</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Range</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Units</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Interpretation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Expectation</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$E[X]$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$(-\infty, \infty)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Same as $X$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Center, average</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Variance</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$E[(X-\mu)^2]$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$[0, \infty)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$(\text{units of } X)^2$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Spread around mean</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Std Dev</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\sqrt{\text{Var}(X)}$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$[0, \infty)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Same as $X$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Typical deviation</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Covariance</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$E[(X-\mu_X)(Y-\mu_Y)]$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$(-\infty, \infty)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">units of $X$ × units of $Y$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Joint variability</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Correlation</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\frac{\text{Cov}(X,Y)}{\sigma_X \sigma_Y}$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$[-1, 1]$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Dimensionless</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Linear relationship</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <div class="info-text">
+                <strong>Expectation is Linear:</strong><br>
+                $E[aX + bY] = aE[X] + bE[Y]$ always holds, even if $X$ and $Y$ are dependent. This is incredibly powerful!<br><br>
+
+                <strong>Variance is NOT Linear:</strong><br>
+                $\text{Var}(X + Y) \neq \text{Var}(X) + \text{Var}(Y)$ unless independent. Must account for covariance.<br><br>
+
+                <strong>Computational Formula is Your Friend:</strong><br>
+                $\text{Var}(X) = E[X^2] - (E[X])^2$ is much easier than $E[(X-\mu)^2]$ for calculations.<br><br>
+
+                <strong>Units Matter:</strong><br>
+                • Expectation: same units as $X$<br>
+                • Variance: squared units<br>
+                • Standard deviation: same units as $X$ (that's why we use it!)<br>
+                • Covariance: mixed units (hard to interpret)<br>
+                • Correlation: no units (easy to interpret)<br><br>
+
+                <strong>Independence vs Zero Covariance:</strong><br>
+                • Independent ⇒ zero covariance (and zero correlation)<br>
+                • Zero covariance ⇏ independent! (May have nonlinear relationship)<br><br>
+
+                <strong>Correlation Measures Linear Relationships Only:</strong><br>
+                $\rho = 0$ doesn't mean "no relationship" - it means "no linear relationship". Can still have strong nonlinear dependence.<br><br>
+
+                <strong>LOTUS Saves Time:</strong><br>
+                To find $E[g(X)]$, use LOTUS - don't find the distribution of $g(X)$ first!<br><br>
+
+                <strong>Moments Characterize Distributions:</strong><br>
+                • 1st moment: location (mean)<br>
+                • 2nd moment: spread (variance)<br>
+                • 3rd moment: asymmetry (skewness)<br>
+                • 4th moment: tail behavior (kurtosis)
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clustering Metrics - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Clustering Metrics</h2>
+            <p>Comprehensive metrics for evaluating clustering quality: Silhouette, Davies-Bouldin, Calinski-Harabasz, and more</p>
+        </div>
+
+        <div class="section">
+            <h3>Two Types of Clustering Evaluation</h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 30px 0;">
+                <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                    <div class="label" style="color: #4a90e2;">Internal Metrics (Unsupervised)</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>No ground truth labels needed</strong><br><br>
+                        Evaluate clustering quality based on:<br>
+                        • Intra-cluster cohesion (compactness)<br>
+                        • Inter-cluster separation (distinctness)<br><br>
+                        <strong>Examples:</strong><br>
+                        • Silhouette Score<br>
+                        • Davies-Bouldin Index<br>
+                        • Calinski-Harabasz Index<br>
+                        • Inertia / Within-Cluster Sum of Squares
+                    </div>
+                </div>
+                
+                <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">External Metrics (Supervised)</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.6;">
+                        <strong>Ground truth labels required</strong><br><br>
+                        Compare clustering results to true labels:<br>
+                        • Agreement with known classes<br>
+                        • Quality of cluster assignments<br><br>
+                        <strong>Examples:</strong><br>
+                        • Adjusted Rand Index (ARI)<br>
+                        • Normalized Mutual Information (NMI)<br>
+                        • V-Measure<br>
+                        • Fowlkes-Mallows Index
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Clustering Visualization</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust the number of clusters and noise level to see how different metrics respond. Watch how internal metrics evaluate clustering quality!
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin: 30px 0;">
+                <!-- Left Column: Visualization -->
+                <div>
+                    <h4 style="margin-bottom: 15px; color: #333;">Clustered Data</h4>
+                    <div id="clustering-plot" style="width: 100%; height: 500px;"></div>
+                </div>
+                
+                <!-- Right Column: Controls and Metrics -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Clustering Parameters</h4>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Number of Clusters (K): <span id="n-clusters-val" style="color: #ff6b35;">3</span></label>
+                            <input type="range" id="n-clusters" min="2" max="6" value="3" style="width: 100%;" oninput="updateClustering()">
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Cluster Separation: <span id="separation-val" style="color: #ff6b35;">3.0</span></label>
+                            <input type="range" id="separation" min="1.5" max="5" step="0.5" value="3.0" style="width: 100%;" oninput="updateClustering()">
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Cluster Spread: <span id="spread-val" style="color: #ff6b35;">0.5</span></label>
+                            <input type="range" id="spread" min="0.3" max="1.5" step="0.1" value="0.5" style="width: 100%;" oninput="updateClustering()">
+                        </div>
+                        
+                        <button class="btn" onclick="regenerateData()" style="width: 100%; margin-top: 10px;">Regenerate Data</button>
+                    </div>
+                    
+                    <div>
+                        <h4 style="margin-bottom: 15px; color: #333;">Internal Metrics</h4>
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                            <div class="stat-card">
+                                <div class="stat-label">Silhouette Score</div>
+                                <div class="stat-value" id="metric-silhouette" style="font-size: 20px;">-</div>
+                                <div style="font-size: 11px; color: #666; margin-top: 4px;">Higher is better [-1, 1]</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Davies-Bouldin Index</div>
+                                <div class="stat-value" id="metric-davies" style="font-size: 20px;">-</div>
+                                <div style="font-size: 11px; color: #666; margin-top: 4px;">Lower is better [0, ∞)</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Calinski-Harabasz</div>
+                                <div class="stat-value" id="metric-calinski" style="font-size: 20px;">-</div>
+                                <div style="font-size: 11px; color: #666; margin-top: 4px;">Higher is better [0, ∞)</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Inertia (WCSS)</div>
+                                <div class="stat-value" id="metric-inertia" style="font-size: 20px;">-</div>
+                                <div style="font-size: 11px; color: #666; margin-top: 4px;">Lower is better [0, ∞)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Internal Metrics (No Labels Required)</h3>
+            
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">1. Silhouette Score</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Measures how similar a point is to its own cluster compared to other clusters. Best metric for overall cluster quality assessment.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$s(i) = \frac{b(i) - a(i)}{\max(a(i), b(i))}$$
+                </div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Silhouette Score} = \frac{1}{n} \sum_{i=1}^{n} s(i)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • a(i) - average distance to points in same cluster (cohesion)<br>
+                    • b(i) - average distance to points in nearest different cluster (separation)<br>
+                    • n - total number of points<br><br>
+                    <strong>Range:</strong> [-1, 1]<br>
+                    • s(i) ≈ 1: Point is well-clustered<br>
+                    • s(i) ≈ 0: Point is on border between clusters<br>
+                    • s(i) < 0: Point might be in wrong cluster<br><br>
+                    <strong>Interpretation:</strong><br>
+                    • Score > 0.7: Strong clustering structure<br>
+                    • Score > 0.5: Reasonable clustering<br>
+                    • Score > 0.25: Weak clustering<br>
+                    • Score < 0.25: No substantial clustering
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">2. Davies-Bouldin Index (DBI)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Ratio of within-cluster to between-cluster distances. Lower values indicate better clustering with more separation.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{DBI} = \frac{1}{k} \sum_{i=1}^{k} \max_{j \neq i} \left( \frac{s_i + s_j}{d_{ij}} \right)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • k - number of clusters<br>
+                    • s_i - average distance of points to centroid of cluster i<br>
+                    • d_ij - distance between centroids of clusters i and j<br><br>
+                    <strong>Range:</strong> [0, ∞) where 0 is perfect<br>
+                    <strong>Advantage:</strong> Easy to compute, intuitive<br>
+                    <strong>When to use:</strong> Comparing different k values, quick evaluation
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">3. Calinski-Harabasz Index (Variance Ratio Criterion)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Ratio of between-cluster to within-cluster variance. Higher values indicate better-defined clusters.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{CH} = \frac{\text{Tr}(B_k)}{\text{Tr}(W_k)} \times \frac{n - k}{k - 1}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • Tr(B_k) - trace of between-cluster dispersion matrix<br>
+                    • Tr(W_k) - trace of within-cluster dispersion matrix<br>
+                    • n - number of points, k - number of clusters<br><br>
+                    <strong>Range:</strong> [0, ∞) where higher is better<br>
+                    <strong>Advantage:</strong> Fast to compute, works well with convex clusters<br>
+                    <strong>When to use:</strong> Large datasets, K-means clustering
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">4. Inertia / Within-Cluster Sum of Squares (WCSS)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Sum of squared distances from each point to its cluster centroid. Used in the "elbow method" for choosing K.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{Inertia} = \sum_{i=1}^{k} \sum_{x \in C_i} ||x - \mu_i||^2$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • C_i - cluster i<br>
+                    • μ_i - centroid of cluster i<br>
+                    • x - data point<br><br>
+                    <strong>Range:</strong> [0, ∞) where lower is better<br>
+                    <strong>Limitation:</strong> Always decreases with more clusters<br>
+                    <strong>When to use:</strong> Elbow method to find optimal K
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>External Metrics (Labels Required)</h3>
+            
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">1. Adjusted Rand Index (ARI)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Measures similarity between two clusterings, adjusted for chance. Most popular external metric.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{ARI} = \frac{\text{RI} - E[\text{RI}]}{\max(\text{RI}) - E[\text{RI}]}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • RI - Rand Index (proportion of agreeing pairs)<br>
+                    • E[RI] - expected RI under random labeling<br><br>
+                    <strong>Range:</strong> [-1, 1]<br>
+                    • 1.0: Perfect match with ground truth<br>
+                    • 0.0: Random clustering<br>
+                    • < 0: Worse than random<br><br>
+                    <strong>Advantage:</strong> Handles different numbers of clusters<br>
+                    <strong>When to use:</strong> Comparing clustering algorithms with known labels
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">2. Normalized Mutual Information (NMI)</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Information-theoretic measure of agreement between clusterings.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{NMI} = \frac{2 \times I(U, V)}{H(U) + H(V)}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • I(U, V) - mutual information between clusterings U and V<br>
+                    • H(U), H(V) - entropy of clusterings U and V<br><br>
+                    <strong>Range:</strong> [0, 1] where 1 is perfect<br>
+                    <strong>Advantage:</strong> Symmetric, handles different cluster counts<br>
+                    <strong>When to use:</strong> Information-theoretic evaluation
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">3. V-Measure</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Harmonic mean of homogeneity and completeness. Intuitive and symmetric.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$V = \frac{2 \times \text{homogeneity} \times \text{completeness}}{\text{homogeneity} + \text{completeness}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Components:</strong><br>
+                    • Homogeneity: Each cluster contains only one class<br>
+                    • Completeness: All members of class in same cluster<br><br>
+                    <strong>Range:</strong> [0, 1] where 1 is perfect<br>
+                    <strong>When to use:</strong> When both purity and coverage matter
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">4. Fowlkes-Mallows Index</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 10px;">
+                    Geometric mean of precision and recall for pairs of points.
+                </div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{FM} = \sqrt{\frac{TP}{TP + FP} \times \frac{TP}{TP + FN}}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • TP - pairs in same cluster in both clusterings<br>
+                    • FP - pairs in same cluster in predicted but not true<br>
+                    • FN - pairs in same cluster in true but not predicted<br><br>
+                    <strong>Range:</strong> [0, 1] where 1 is perfect
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Choosing the Right Metric</h3>
+            
+            <div class="info-text">
+                <strong>For unsupervised evaluation (no labels):</strong><br>
+                • <strong>Silhouette Score</strong> - Best all-around metric, intuitive interpretation<br>
+                • <strong>Davies-Bouldin</strong> - Quick evaluation, comparing K values<br>
+                • <strong>Calinski-Harabasz</strong> - Fast for large datasets<br>
+                • <strong>Inertia</strong> - Elbow method for finding optimal K<br><br>
+                
+                <strong>For supervised evaluation (with labels):</strong><br>
+                • <strong>ARI</strong> - Most popular, handles different K<br>
+                • <strong>NMI</strong> - Information-theoretic, symmetric<br>
+                • <strong>V-Measure</strong> - Balances homogeneity and completeness<br><br>
+                
+                <strong>Choosing K (number of clusters):</strong><br>
+                1. Elbow method with Inertia<br>
+                2. Silhouette score across different K<br>
+                3. Domain knowledge (if available)<br>
+                4. Gap statistic (comparing to random data)
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Common Pitfalls</h3>
+            
+            <div class="info-text">
+                <strong>1. Using only Inertia:</strong> Always decreases with K, not useful alone. Use elbow method or combine with other metrics.<br><br>
+                
+                <strong>2. Ignoring cluster shape:</strong> Most metrics assume spherical clusters. For non-convex clusters, consider DBSCAN with different metrics.<br><br>
+                
+                <strong>3. Not normalizing data:</strong> Distance-based metrics are sensitive to scale. Always normalize/standardize features.<br><br>
+                
+                <strong>4. External metrics on training data:</strong> If using labels for evaluation, don't use those same labels to guide clustering (defeats the purpose).<br><br>
+                
+                <strong>5. Single metric reliance:</strong> Different metrics measure different aspects. Use multiple metrics for comprehensive evaluation.<br><br>
+                
+                <strong>6. Ignoring interpretability:</strong> Sometimes a slightly worse metric with more interpretable clusters is better in practice.
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Example: Finding Optimal K</h3>
+            
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Problem:</strong> Customer segmentation with 1000 customers<br><br>
+                    
+                    <strong>Approach 1: Elbow Method</strong><br>
+                    Run K-means for K = 2 to 10<br>
+                    • K=2: Inertia = 10,000<br>
+                    • K=3: Inertia = 6,500 (large drop)<br>
+                    • K=4: Inertia = 5,200 (moderate drop)<br>
+                    • K=5: Inertia = 4,800 (small drop) ← "elbow"<br>
+                    • K=6: Inertia = 4,500 (small drop)<br>
+                    <strong>Conclusion:</strong> K=4 or K=5 seems optimal<br><br>
+                    
+                    <strong>Approach 2: Silhouette Score</strong><br>
+                    • K=2: Silhouette = 0.65<br>
+                    • K=3: Silhouette = 0.58<br>
+                    • K=4: Silhouette = 0.62 (peak) ← best<br>
+                    • K=5: Silhouette = 0.55<br>
+                    • K=6: Silhouette = 0.48<br>
+                    <strong>Conclusion:</strong> K=4 has best cluster quality<br><br>
+                    
+                    <strong>Final Decision:</strong> Choose K=4 (confirmed by both methods)
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/metrics/clustering-metrics.js"></script>
+</body>
+</html>

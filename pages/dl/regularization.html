@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regularization - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Regularization Techniques</h2>
+            <p>Methods to prevent overfitting and improve model generalization</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: L1 vs L2 Regularization</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Adjust regularization strength (λ) to see how L1 (Lasso) and L2 (Ridge) affect polynomial regression. Higher λ = stronger regularization = simpler models.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="generateData()">Generate New Data</button>
+                <div style="display: flex; gap: 20px; margin-top: 10px; flex-wrap: wrap;">
+                    <div>
+                        <label>Polynomial Degree: <span id="degree-value">5</span></label>
+                        <input type="range" min="3" max="10" value="5" step="1"
+                               oninput="updateDegree(this.value)" style="width: 150px;">
+                    </div>
+                    <div>
+                        <label>L1 Lambda (λ): <span id="l1-lambda-value">0.01</span></label>
+                        <input type="range" min="0" max="1" value="0.01" step="0.01"
+                               oninput="updateL1Lambda(this.value)" style="width: 150px;">
+                    </div>
+                    <div>
+                        <label>L2 Lambda (λ): <span id="l2-lambda-value">0.01</span></label>
+                        <input type="range" min="0" max="1" value="0.01" step="0.01"
+                               oninput="updateL2Lambda(this.value)" style="width: 150px;">
+                    </div>
+                </div>
+            </div>
+            <div id="reg-plot"></div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">No Regularization</div>
+                    <div class="stat-value" id="stat-none">-</div>
+                    <small>Test MSE</small>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">L1 (Lasso)</div>
+                    <div class="stat-value" id="stat-l1">-</div>
+                    <small>Test MSE</small>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">L2 (Ridge)</div>
+                    <div class="stat-value" id="stat-l2">-</div>
+                    <small>Test MSE</small>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Non-zero Weights (L1)</div>
+                    <div class="stat-value" id="stat-l1-sparsity">-</div>
+                    <small>Feature Selection</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Dropout</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> See how dropout randomly deactivates neurons during training to prevent co-adaptation and overfitting.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="demonstrateDropout()">Run Training Epoch</button>
+                <button class="btn btn-secondary" onclick="resetDropout()">Reset</button>
+                <div style="margin-top: 10px;">
+                    <label>Dropout Rate: <span id="dropout-rate-value">0.5</span></label>
+                    <input type="range" min="0" max="0.9" value="0.5" step="0.1"
+                           oninput="updateDropoutRate(this.value)" style="width: 200px;">
+                </div>
+            </div>
+            <div id="dropout-plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo: Early Stopping</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Watch how validation loss guides when to stop training. Training stops when validation loss stops improving.
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="trainWithEarlyStopping()">Train Model</button>
+                <button class="btn btn-secondary" onclick="resetEarlyStopping()">Reset</button>
+                <div style="margin-top: 10px;">
+                    <label>Patience: <span id="patience-value">5</span> epochs</label>
+                    <input type="range" min="1" max="20" value="5" step="1"
+                           oninput="updatePatience(this.value)" style="width: 200px;">
+                </div>
+            </div>
+            <div id="early-stopping-plot"></div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Best Epoch</div>
+                    <div class="stat-value" id="best-epoch">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Stopped At</div>
+                    <div class="stat-value" id="stopped-epoch">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Best Val Loss</div>
+                    <div class="stat-value" id="best-val-loss">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>1. L1 Regularization (Lasso)</h3>
+            <p><strong>Adds absolute value of weights to loss function:</strong></p>
+            <div class="formula-box">
+                $$L_{\text{total}} = L_{\text{original}} + \lambda \sum_{i=1}^{n} |w_i|$$
+            </div>
+            <p><strong>Key characteristics:</strong></p>
+            <ul>
+                <li><strong>Feature Selection:</strong> Drives some weights exactly to zero → sparse models</li>
+                <li><strong>Use when:</strong> You have many features and want automatic feature selection</li>
+                <li><strong>Gradient:</strong> Constant magnitude (sign of weight), regardless of weight size</li>
+                <li><strong>Effect:</strong> Produces sparse solutions with many zero weights</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example - L1</div>
+                <pre><code>from sklearn.linear_model import Lasso
+
+model = Lasso(alpha=0.1)  # alpha = λ
+model.fit(X_train, y_train)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>2. L2 Regularization (Ridge)</h3>
+            <p><strong>Adds squared magnitude of weights to loss function:</strong></p>
+            <div class="formula-box">
+                $$L_{\text{total}} = L_{\text{original}} + \lambda \sum_{i=1}^{n} w_i^2$$
+            </div>
+            <p><strong>Key characteristics:</strong></p>
+            <ul>
+                <li><strong>Weight Shrinkage:</strong> Shrinks all weights toward zero, but never exactly zero</li>
+                <li><strong>Use when:</strong> All features are relevant, just want to prevent large weights</li>
+                <li><strong>Gradient:</strong> Proportional to weight magnitude → larger weights penalized more</li>
+                <li><strong>Effect:</strong> Produces small, non-zero weights → smooth solutions</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example - L2</div>
+                <pre><code>from sklearn.linear_model import Ridge
+
+model = Ridge(alpha=0.1)  # alpha = λ
+model.fit(X_train, y_train)
+
+# Closed-form solution: w = (X^T X + λI)^-1 X^T y</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>3. Dropout</h3>
+            <p><strong>Randomly deactivates neurons during training:</strong></p>
+            <div class="formula-box">
+                <strong>Training:</strong>
+                $$h = \text{mask} \odot f(Wx + b), \quad \text{mask}_i \sim \text{Bernoulli}(1-p)$$
+                <strong>Inference:</strong>
+                $$h = (1-p) \cdot f(Wx + b)$$
+            </div>
+            <p><strong>Key characteristics:</strong></p>
+            <ul>
+                <li><strong>Training:</strong> Each neuron has probability $p$ of being dropped (set to 0)</li>
+                <li><strong>Inference:</strong> Use all neurons, but scale outputs by $(1-p)$ or use inverted dropout</li>
+                <li><strong>Effect:</strong> Prevents co-adaptation of neurons → more robust features</li>
+                <li><strong>Typical values:</strong> $p = 0.5$ for hidden layers, $p = 0.2$ for input layer</li>
+                <li><strong>Interpretation:</strong> Trains ensemble of $2^n$ thinned networks</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example - Dropout</div>
+                <pre><code>import torch.nn as nn
+
+class Network(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1 = nn.Linear(784, 256)
+        self.dropout = nn.Dropout(0.5)
+        self.fc2 = nn.Linear(256, 10)
+
+    def forward(self, x):
+        x = torch.relu(self.fc1(x))
+        x = self.dropout(x)  # Only active during training
+        return self.fc2(x)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>4. Early Stopping</h3>
+            <p><strong>Monitor validation loss and stop when it stops improving:</strong></p>
+            <div class="formula-box">
+                $$\text{Stop if: } L_{\text{val}}(t) > L_{\text{val}}(t - \text{patience}) \text{ for consecutive epochs}$$
+            </div>
+            <p><strong>Key characteristics:</strong></p>
+            <ul>
+                <li><strong>Patience:</strong> Number of epochs to wait for improvement before stopping</li>
+                <li><strong>Delta:</strong> Minimum change in validation loss to qualify as improvement</li>
+                <li><strong>Restore:</strong> Often restore weights from best epoch, not final epoch</li>
+                <li><strong>Effect:</strong> Prevents overfitting by stopping before model starts memorizing training data</li>
+                <li><strong>Advantage:</strong> No hyperparameter tuning needed (unlike λ in L1/L2)</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">Python Example - Early Stopping</div>
+                <pre><code>from pytorch_lightning.callbacks import EarlyStopping
+
+early_stop = EarlyStopping(
+    monitor='val_loss',
+    patience=10,
+    mode='min'
+)
+
+trainer = pl.Trainer(callbacks=[early_stop])</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Comparison: When to Use Each?</h3>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Technique</th>
+                        <th>Best For</th>
+                        <th>Pros</th>
+                        <th>Cons</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>L1 (Lasso)</strong></td>
+                        <td>High-dimensional data, feature selection</td>
+                        <td>• Automatic feature selection<br>• Sparse models<br>• Interpretable</td>
+                        <td>• Slower optimization<br>• May select arbitrary feature from correlated group</td>
+                    </tr>
+                    <tr>
+                        <td><strong>L2 (Ridge)</strong></td>
+                        <td>Multicollinearity, all features relevant</td>
+                        <td>• Closed-form solution<br>• Handles correlated features well<br>• Numerically stable</td>
+                        <td>• No feature selection<br>• All features retained</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Dropout</strong></td>
+                        <td>Deep neural networks</td>
+                        <td>• Prevents co-adaptation<br>• Ensemble effect<br>• Simple to implement</td>
+                        <td>• Only for neural networks<br>• Increases training time<br>• Needs tuning</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Early Stopping</strong></td>
+                        <td>Any iterative training</td>
+                        <td>• No hyperparameter tuning<br>• Easy to implement<br>• Works universally</td>
+                        <td>• Needs validation set<br>• May stop too early<br>• Sensitive to noise</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Combining Regularization Techniques</h3>
+            <p>In practice, multiple regularization techniques are often combined:</p>
+
+            <div class="formula-box">
+                <strong>Elastic Net (L1 + L2):</strong>
+                $$L = L_{\text{original}} + \lambda_1 \sum_{i=1}^{n} |w_i| + \lambda_2 \sum_{i=1}^{n} w_i^2$$
+            </div>
+
+            <div class="code-block">
+                <div class="code-header">Python Example - Combined</div>
+                <pre><code># Elastic Net (L1 + L2)
+from sklearn.linear_model import ElasticNet
+model = ElasticNet(alpha=0.1, l1_ratio=0.5)
+model.fit(X_train, y_train)
+
+# Neural Network: L2 + Dropout + Early Stopping
+optimizer = torch.optim.Adam(
+    model.parameters(),
+    weight_decay=0.01  # L2 regularization
+)</code></pre>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <ul>
+                <li><strong>Bias-Variance Tradeoff:</strong> Regularization increases bias but decreases variance → better generalization</li>
+                <li><strong>λ (Lambda) Selection:</strong> Use cross-validation to find optimal regularization strength</li>
+                <li><strong>Feature Scaling:</strong> L1/L2 are sensitive to feature scales → always normalize features first</li>
+                <li><strong>Dropout Rate:</strong> Typical values: 0.5 for hidden layers, 0.2 for input layer, 0 for output layer</li>
+                <li><strong>Early Stopping:</strong> Cheapest form of regularization, but requires validation set</li>
+                <li><strong>Combination:</strong> Different techniques address different aspects of overfitting → often combined</li>
+            </ul>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/regularization.js"></script>
+</body>
+</html>

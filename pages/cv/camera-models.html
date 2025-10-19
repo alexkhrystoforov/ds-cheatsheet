@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camera Models & Projections - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Camera Models & Projections</h2>
+            <p>Understanding how 3D world coordinates map to 2D image pixels - the foundation of computer vision</p>
+        </div>
+
+        <div class="section">
+            <h3>Pinhole Camera Geometry</h3>
+
+            <div style="background: #f9f9f9; padding: 30px; border-radius: 8px; margin-bottom: 30px;">
+                <h4 style="color: #2c3e50; margin-top: 0; text-align: center;">Coordinate System Transformations</h4>
+
+                <!-- SVG showing three coordinate systems -->
+                <svg viewBox="0 0 900 300" style="width: 100%; max-width: 900px; margin: 0 auto; display: block;">
+                    <rect x="0" y="0" width="900" height="300" fill="#fafafa"/>
+
+                    <!-- World Coordinate System -->
+                    <g transform="translate(120, 150)">
+                        <rect x="-100" y="-130" width="200" height="260" fill="none" stroke="#95a5a6" stroke-width="2" stroke-dasharray="5,5" rx="8"/>
+                        <text x="-80" y="-110" fill="#2c3e50" font-size="16" font-weight="bold">World Frame</text>
+
+                        <!-- Axes -->
+                        <line x1="-60" y1="0" x2="60" y2="0" stroke="#e74c3c" stroke-width="3"/>
+                        <polygon points="60,0 55,5 55,-5" fill="#e74c3c"/>
+                        <text x="65" y="5" fill="#e74c3c" font-size="18" font-weight="bold">Xw</text>
+
+                        <line x1="0" y1="0" x2="0" y2="-60" stroke="#2ecc71" stroke-width="3"/>
+                        <polygon points="0,-60 -5,-55 5,-55" fill="#2ecc71"/>
+                        <text x="10" y="-55" fill="#2ecc71" font-size="18" font-weight="bold">Yw</text>
+
+                        <line x1="0" y1="0" x2="-35" y2="35" stroke="#3498db" stroke-width="3"/>
+                        <text x="-50" y="50" fill="#3498db" font-size="18" font-weight="bold">Zw</text>
+
+                        <text x="-70" y="100" fill="#666" font-size="13" text-anchor="middle">Arbitrary</text>
+                        <text x="-70" y="115" fill="#666" font-size="13" text-anchor="middle">global reference</text>
+                    </g>
+
+                    <!-- Arrow -->
+                    <g transform="translate(270, 150)">
+                        <line x1="0" y1="0" x2="80" y2="0" stroke="#f39c12" stroke-width="3"/>
+                        <polygon points="80,0 70,5 70,-5" fill="#f39c12"/>
+                        <text x="15" y="-10" fill="#f39c12" font-size="14" font-weight="bold">[R | t]</text>
+                        <text x="10" y="20" fill="#f39c12" font-size="11">Extrinsics</text>
+                    </g>
+
+                    <!-- Camera Coordinate System -->
+                    <g transform="translate(450, 150)">
+                        <rect x="-100" y="-130" width="200" height="260" fill="none" stroke="#95a5a6" stroke-width="2" stroke-dasharray="5,5" rx="8"/>
+                        <text x="-85" y="-110" fill="#2c3e50" font-size="16" font-weight="bold">Camera Frame</text>
+
+                        <!-- Camera icon -->
+                        <circle cx="0" cy="0" r="25" fill="#2ecc71" opacity="0.2"/>
+                        <rect x="-20" y="-15" width="40" height="30" fill="#2ecc71" opacity="0.6" rx="5"/>
+                        <circle cx="0" cy="0" r="10" fill="#fff" stroke="#2ecc71" stroke-width="2"/>
+
+                        <!-- Axes -->
+                        <line x1="0" y1="0" x2="60" y2="0" stroke="#e74c3c" stroke-width="3"/>
+                        <text x="65" y="5" fill="#e74c3c" font-size="18" font-weight="bold">Xc</text>
+
+                        <line x1="0" y1="0" x2="0" y2="50" stroke="#2ecc71" stroke-width="3"/>
+                        <text x="10" y="60" fill="#2ecc71" font-size="18" font-weight="bold">Yc</text>
+
+                        <line x1="0" y1="0" x2="0" y2="-60" stroke="#3498db" stroke-width="3"/>
+                        <polygon points="0,-60 -5,-55 5,-55" fill="#3498db"/>
+                        <text x="10" y="-55" fill="#3498db" font-size="18" font-weight="bold">Zc</text>
+
+                        <text x="0" y="100" fill="#666" font-size="13" text-anchor="middle">Origin at optical</text>
+                        <text x="0" y="115" fill="#666" font-size="13" text-anchor="middle">center, Z forward</text>
+                    </g>
+
+                    <!-- Arrow -->
+                    <g transform="translate(600, 150)">
+                        <line x1="0" y1="0" x2="80" y2="0" stroke="#f39c12" stroke-width="3"/>
+                        <polygon points="80,0 70,5 70,-5" fill="#f39c12"/>
+                        <text x="30" y="-10" fill="#f39c12" font-size="14" font-weight="bold">K</text>
+                        <text x="10" y="20" fill="#f39c12" font-size="11">Intrinsics</text>
+                    </g>
+
+                    <!-- Image Coordinate System -->
+                    <g transform="translate(780, 150)">
+                        <rect x="-100" y="-130" width="200" height="260" fill="none" stroke="#95a5a6" stroke-width="2" stroke-dasharray="5,5" rx="8"/>
+                        <text x="-75" y="-110" fill="#2c3e50" font-size="16" font-weight="bold">Image Plane</text>
+
+                        <!-- Image plane rectangle -->
+                        <rect x="-50" y="-40" width="100" height="75" fill="#ecf0f1" stroke="#34495e" stroke-width="2" rx="3"/>
+
+                        <!-- Pixel grid -->
+                        <line x1="-50" y1="-15" x2="50" y2="-15" stroke="#bdc3c7" stroke-width="0.5"/>
+                        <line x1="-50" y1="10" x2="50" y2="10" stroke="#bdc3c7" stroke-width="0.5"/>
+                        <line x1="-25" y1="-40" x2="-25" y2="35" stroke="#bdc3c7" stroke-width="0.5"/>
+                        <line x1="0" y1="-40" x2="0" y2="35" stroke="#bdc3c7" stroke-width="0.5"/>
+                        <line x1="25" y1="-40" x2="25" y2="35" stroke="#bdc3c7" stroke-width="0.5"/>
+
+                        <!-- Origin and axes -->
+                        <circle cx="-50" cy="-40" r="3" fill="#e74c3c"/>
+                        <text x="-75" y="-35" fill="#e74c3c" font-size="12" font-weight="bold">(0,0)</text>
+
+                        <!-- u,v axes -->
+                        <line x1="-50" y1="-40" x2="-20" y2="-40" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="-15" y="-35" fill="#e74c3c" font-size="14" font-weight="bold">u</text>
+
+                        <line x1="-50" y1="-40" x2="-50" y2="-10" stroke="#2ecc71" stroke-width="2"/>
+                        <text x="-65" y="-5" fill="#2ecc71" font-size="14" font-weight="bold">v</text>
+
+                        <!-- Sample projected point -->
+                        <circle cx="10" cy="5" r="4" fill="#9b59b6"/>
+                        <text x="20" y="10" fill="#9b59b6" font-size="13" font-weight="bold">(u,v)</text>
+
+                        <text x="0" y="100" fill="#666" font-size="13" text-anchor="middle">2D pixel</text>
+                        <text x="0" y="115" fill="#666" font-size="13" text-anchor="middle">coordinates</text>
+                    </g>
+                </svg>
+
+                <div style="margin-top: 25px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <strong>The Complete Pipeline:</strong><br>
+                    <strong>World Frame</strong> → <span style="color: #f39c12;">Extrinsics [R|t]</span> → <strong>Camera Frame</strong> → <span style="color: #f39c12;">Intrinsics K</span> → <strong>Image Plane</strong><br><br>
+                    This transforms a 3D point $(X_w, Y_w, Z_w)$ to 2D pixel coordinates $(u, v)$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>What is Camera Projection?</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">The Big Picture</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    <strong>Simple idea:</strong> Camera projection is how we go from a 3D world to a 2D photo. Just like your shadow on the ground is a 2D "projection" of your 3D body, an image is a 2D projection of the 3D scene.
+                    <br><br>
+                    The <strong>pinhole camera model</strong> is the mathematical way to describe this: light rays pass through a single point (optical center) and hit the image sensor. Understanding this is the foundation for 3D reconstruction, AR, robot vision, and self-driving cars.
+                </div>
+            </div>
+
+            <h4 style="margin-top: 25px; color: #2c3e50;">Visual Analogy: The Pinhole Camera</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 25px;">
+                    <!-- 3D Scene -->
+                    <div style="text-align: center;">
+                        <h5 style="color: #4a90e2; margin-bottom: 15px;">3D World</h5>
+                        <div style="background: linear-gradient(to bottom, #87ceeb 0%, #98d8e8 50%, #90ee90 100%); border: 3px solid #4a90e2; border-radius: 8px; padding: 20px; height: 250px; position: relative; overflow: hidden;">
+                            <!-- Sun -->
+                            <div style="position: absolute; top: 20px; right: 30px; font-size: 40px;">☀️</div>
+
+                            <!-- Tree (far) -->
+                            <div style="position: absolute; bottom: 40px; left: 30px;">
+                                <div style="font-size: 50px;">🌲</div>
+                                <div style="font-size: 11px; color: #666; font-weight: bold;">Far (Z=10m)</div>
+                            </div>
+
+                            <!-- House (medium) -->
+                            <div style="position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);">
+                                <div style="font-size: 60px;">🏠</div>
+                                <div style="font-size: 11px; color: #666; font-weight: bold;">Medium (Z=5m)</div>
+                            </div>
+
+                            <!-- Person (close) -->
+                            <div style="position: absolute; bottom: 40px; right: 30px;">
+                                <div style="font-size: 70px;">🚶</div>
+                                <div style="font-size: 11px; color: #666; font-weight: bold;">Close (Z=2m)</div>
+                            </div>
+
+                            <div style="position: absolute; top: 10px; left: 10px; background: white; padding: 8px 12px; border-radius: 4px; font-size: 13px; font-weight: bold; color: #333;">
+                                Real 3D Scene
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2D Image -->
+                    <div style="text-align: center;">
+                        <h5 style="color: #e74c3c; margin-bottom: 15px;">2D Image</h5>
+                        <div style="background: linear-gradient(to bottom, #87ceeb 0%, #98d8e8 50%, #90ee90 100%); border: 3px solid #e74c3c; border-radius: 8px; padding: 20px; height: 250px; position: relative; overflow: hidden;">
+                            <!-- Sun (same size - far away) -->
+                            <div style="position: absolute; top: 20px; right: 30px; font-size: 25px;">☀️</div>
+
+                            <!-- Tree (small - far) -->
+                            <div style="position: absolute; bottom: 60px; left: 40px;">
+                                <div style="font-size: 28px;">🌲</div>
+                            </div>
+
+                            <!-- House (medium) -->
+                            <div style="position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%);">
+                                <div style="font-size: 42px;">🏠</div>
+                            </div>
+
+                            <!-- Person (large - close) -->
+                            <div style="position: absolute; bottom: 40px; right: 35px;">
+                                <div style="font-size: 56px;">🚶</div>
+                            </div>
+
+                            <div style="position: absolute; top: 10px; left: 10px; background: white; padding: 8px 12px; border-radius: 4px; font-size: 13px; font-weight: bold; color: #333;">
+                                Photo (2D Projection)
+                            </div>
+
+                            <!-- Frame corners to show it's a photo -->
+                            <div style="position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; border-top: 3px solid rgba(0,0,0,0.3); border-left: 3px solid rgba(0,0,0,0.3);"></div>
+                            <div style="position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-top: 3px solid rgba(0,0,0,0.3); border-right: 3px solid rgba(0,0,0,0.3);"></div>
+                            <div style="position: absolute; bottom: 5px; left: 5px; width: 20px; height: 20px; border-bottom: 3px solid rgba(0,0,0,0.3); border-left: 3px solid rgba(0,0,0,0.3);"></div>
+                            <div style="position: absolute; bottom: 5px; right: 5px; width: 20px; height: 20px; border-bottom: 3px solid rgba(0,0,0,0.3); border-right: 3px solid rgba(0,0,0,0.3);"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px;">
+                    <h5 style="color: white; margin-bottom: 15px;">🎯 What Happened?</h5>
+                    <div style="font-size: 14px; line-height: 1.8;">
+                        <strong>3D → 2D transformation loses information:</strong>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>Depth is lost!</strong> We can't tell if tree is 10m or 100m away from just the photo</li>
+                            <li><strong>Size becomes relative:</strong> Close person (🚶) looks bigger than far tree (🌲) even if tree is actually much taller</li>
+                            <li><strong>Perspective effect:</strong> Objects farther away appear smaller (that's the "division by Z")</li>
+                            <li><strong>All rays converge:</strong> Light from all objects passes through one point (camera center)</li>
+                        </ul>
+                        <div style="margin-top: 15px; padding: 12px; background: rgba(255,255,255,0.2); border-radius: 4px;">
+                            💡 <strong>The math question:</strong> If we know camera parameters (K, R, t), can we predict where a 3D point (X,Y,Z) will appear in the image (u,v)? YES! That's what the projection equation tells us.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Algorithm Overview</h4>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Given a 3D point in the world and camera parameters, calculate exactly which pixel it will appear at in the image. This lets us: render 3D graphics, understand what the camera sees, reconstruct 3D from images, track objects, and much more.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • 3D point in world coordinates: \(\mathbf{X}_w = [X, Y, Z]^T\)<br>
+                    • Camera intrinsic parameters: \(K\) matrix<br>
+                    • Camera extrinsic parameters: Rotation \(R\), Translation \(\mathbf{t}\)
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • 2D pixel coordinates: \(\mathbf{x} = [u, v]^T\)<br>
+                    • Homogeneous image coordinates: \([u, v, 1]^T\)<br>
+                    • Projection transformation
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Pinhole Camera Model</h3>
+
+            <div class="formula-box">
+                <div class="label">Complete Projection Equation</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$s \begin{bmatrix} u \\ v \\ 1 \end{bmatrix} = K [R | \mathbf{t}] \begin{bmatrix} X \\ Y \\ Z \\ 1 \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Complete pipeline:</strong> World → Camera → Image<br>
+                    • \(s\) - scale factor (depth), usually \(s = Z\)<br>
+                    • \([u, v]^T\) - pixel coordinates in image<br>
+                    • \(K\) - intrinsic matrix (camera internals)<br>
+                    • \([R | \mathbf{t}]\) - extrinsic matrix (camera pose)<br>
+                    • \([X, Y, Z, 1]^T\) - 3D point in homogeneous coordinates
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Intrinsic Matrix (K)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$K = \begin{bmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Intrinsic parameters (internal camera properties):</strong><br>
+                    • \(f_x\) - focal length in x direction (pixels)<br>
+                    • \(f_y\) - focal length in y direction (pixels)<br>
+                    • \(c_x\) - principal point x-coordinate (image center x)<br>
+                    • \(c_y\) - principal point y-coordinate (image center y)<br><br>
+
+                    <strong>Physical meaning:</strong><br>
+                    • Focal length relates to zoom: larger \(f\) = more zoom<br>
+                    • Principal point is where optical axis intersects image plane<br>
+                    • Usually \(c_x \approx \text{width}/2\), \(c_y \approx \text{height}/2\)<br>
+                    • If pixels are square: \(f_x = f_y\)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Extrinsic Matrix [R | t]</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$[R | \mathbf{t}] = \begin{bmatrix} r_{11} & r_{12} & r_{13} & t_x \\ r_{21} & r_{22} & r_{23} & t_y \\ r_{31} & r_{32} & r_{33} & t_z \end{bmatrix}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Extrinsic parameters (camera pose in world):</strong><br>
+                    • \(R \in \mathbb{R}^{3 \times 3}\) - rotation matrix (3×3, orthogonal)<br>
+                    • \(\mathbf{t} \in \mathbb{R}^3\) - translation vector (3×1)<br>
+                    • Together define camera position and orientation<br><br>
+
+                    <strong>Transformation:</strong><br>
+                    \(\mathbf{X}_c = R \mathbf{X}_w + \mathbf{t}\)<br>
+                    Converts world coordinates to camera coordinates<br><br>
+
+                    <strong>Degrees of Freedom:</strong> 6 DoF (3 rotation + 3 translation)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Simplified Projection (Camera Coordinates)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$u = f_x \frac{X_c}{Z_c} + c_x$$
+                    $$v = f_y \frac{Y_c}{Z_c} + c_y$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Perspective projection (camera frame):</strong><br>
+                    • \((X_c, Y_c, Z_c)\) - 3D point in camera coordinates<br>
+                    • Division by \(Z_c\) creates perspective effect<br>
+                    • Closer objects (\(Z_c\) small) → larger in image<br>
+                    • Farther objects (\(Z_c\) large) → smaller in image<br><br>
+
+                    <strong>Key insight:</strong> Depth is lost in projection! Multiple 3D points can project to same 2D pixel.
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Homogeneous Coordinates</h3>
+
+            <div class="formula-box" style="background: #f3e5f5; border-left-color: #9b59b6;">
+                <div class="label" style="color: #9b59b6;">Why Homogeneous Coordinates?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Homogeneous coordinates allow us to represent projective transformations (including perspective) as linear operations (matrix multiplications). This is crucial for computer vision!
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Euclidean ↔ Homogeneous Conversion</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Euclidean to Homogeneous: } [X, Y] \rightarrow [X, Y, 1]$$
+                    $$\text{Homogeneous to Euclidean: } [X, Y, W] \rightarrow \left[\frac{X}{W}, \frac{Y}{W}\right]$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Key properties:</strong><br>
+                    • Add extra dimension with value 1<br>
+                    • Scale invariance: \([X, Y, W]\) ≡ \([kX, kY, kW]\) for any \(k \neq 0\)<br>
+                    • All represent the same Euclidean point<br><br>
+
+                    <strong>Examples:</strong><br>
+                    • \([2, 3, 1]\) ≡ \([4, 6, 2]\) ≡ \([6, 9, 3]\) → all represent point (2, 3)<br>
+                    • \([4, 6, 2]\) → Euclidean: \((4/2, 6/2) = (2, 3)\)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Points at Infinity</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Point at infinity: } [X, Y, 0]$$
+                    $$\text{Direction vector: } (X, Y)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Special case when W = 0:</strong><br>
+                    • Cannot convert back to Euclidean (division by zero)<br>
+                    • Represents a direction, not a point<br>
+                    • Useful for representing parallel lines and vanishing points<br>
+                    • Example: \([1, 0, 0]\) = point at infinity in x-direction
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Why Useful in Vision?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Linear Transformations:</strong><br>
+                    Translation becomes matrix multiplication (not possible with Euclidean)<br><br>
+
+                    <strong>2. Unified Framework:</strong><br>
+                    Rotation, translation, scaling, perspective → all matrix operations<br><br>
+
+                    <strong>3. Handle Infinity:</strong><br>
+                    Vanishing points in perspective images are at infinity<br>
+                    Parallel lines in 3D meet at infinity in 2D projection<br><br>
+
+                    <strong>4. Projective Geometry:</strong><br>
+                    Natural representation for perspective projection<br>
+                    Handles division by depth elegantly
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Visual Explanation: Euclidean vs Homogeneous Coordinates</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px;">
+                    <!-- Euclidean -->
+                    <div>
+                        <h5 style="color: #4a90e2; text-align: center; margin-bottom: 15px;">Euclidean Coordinates (2D)</h5>
+                        <div style="background: white; border: 3px solid #4a90e2; border-radius: 8px; padding: 20px; min-height: 250px; position: relative;">
+                            <div style="text-align: center; margin-bottom: 15px; font-weight: bold; color: #333;">Standard Cartesian Plane</div>
+
+                            <!-- Grid -->
+                            <div style="position: relative; width: 100%; height: 180px; background: linear-gradient(to right, #e0e0e0 1px, transparent 1px), linear-gradient(to bottom, #e0e0e0 1px, transparent 1px); background-size: 30px 30px; border: 2px solid #999; border-radius: 4px;">
+                                <!-- Axes -->
+                                <div style="position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #666;"></div>
+                                <div style="position: absolute; top: 50%; left: 0; right: 0; height: 2px; background: #666;"></div>
+
+                                <!-- Point (3, 2) -->
+                                <div style="position: absolute; left: 65%; top: 35%; width: 12px; height: 12px; background: #e74c3c; border-radius: 50%; border: 2px solid white; transform: translate(-50%, -50%);"></div>
+                                <div style="position: absolute; left: 68%; top: 32%; color: #e74c3c; font-weight: bold; font-size: 13px;">(3, 2)</div>
+
+                                <!-- Axis labels -->
+                                <div style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #666; font-weight: bold;">X</div>
+                                <div style="position: absolute; left: 50%; top: 5px; transform: translateX(-50%); font-size: 12px; color: #666; font-weight: bold;">Y</div>
+                            </div>
+
+                            <div style="margin-top: 15px; padding: 12px; background: #e8f4f8; border-radius: 6px; font-size: 13px; line-height: 1.6;">
+                                <strong>Representation:</strong> (x, y)<br>
+                                <strong>Example:</strong> Point P = (3, 2)<br>
+                                <strong>Dimensions:</strong> 2 values needed<br>
+                                <strong>Unique:</strong> One way to represent each point
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Homogeneous -->
+                    <div>
+                        <h5 style="color: #9b59b6; text-align: center; margin-bottom: 15px;">Homogeneous Coordinates (2D)</h5>
+                        <div style="background: white; border: 3px solid #9b59b6; border-radius: 8px; padding: 20px; min-height: 250px; position: relative;">
+                            <div style="text-align: center; margin-bottom: 15px; font-weight: bold; color: #333;">Projective Space (3D)</div>
+
+                            <!-- 3D visualization concept -->
+                            <div style="position: relative; width: 100%; height: 180px; background: #fafafa; border: 2px solid #999; border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                                <!-- Projection plane w=1 -->
+                                <div style="width: 80%; height: 70%; border: 3px solid #9b59b6; background: rgba(155, 89, 182, 0.1); position: relative; transform: perspective(400px) rotateX(15deg);">
+                                    <div style="position: absolute; top: 5px; right: 5px; font-size: 11px; font-weight: bold; color: #9b59b6;">w = 1</div>
+
+                                    <!-- Point on plane -->
+                                    <div style="position: absolute; left: 60%; top: 30%; width: 10px; height: 10px; background: #e74c3c; border-radius: 50%; border: 2px solid white;"></div>
+                                    <div style="position: absolute; left: 62%; top: 27%; color: #e74c3c; font-weight: bold; font-size: 11px;">(3,2,1)</div>
+
+                                    <!-- Another equivalent point -->
+                                    <div style="position: absolute; left: 60%; top: 30%; width: 6px; height: 6px; background: #27ae60; border-radius: 50%; opacity: 0.7;"></div>
+                                    <div style="position: absolute; left: 45%; top: 45%; color: #27ae60; font-weight: bold; font-size: 10px;">(6,4,2)</div>
+                                </div>
+
+                                <!-- Origin point -->
+                                <div style="position: absolute; bottom: 20px; left: 50%; width: 8px; height: 8px; background: #f39c12; border-radius: 50%; transform: translateX(-50%);"></div>
+                                <div style="position: absolute; bottom: 5px; left: 50%; font-size: 10px; color: #f39c12; transform: translateX(-50%);">origin</div>
+                            </div>
+
+                            <div style="margin-top: 15px; padding: 12px; background: #f4ecf7; border-radius: 6px; font-size: 13px; line-height: 1.6;">
+                                <strong>Representation:</strong> [x, y, w]<br>
+                                <strong>Example:</strong> P = [3, 2, 1] ≡ [6, 4, 2]<br>
+                                <strong>Dimensions:</strong> 3 values (for 2D point!)<br>
+                                <strong>Scale-invariant:</strong> Infinite ways!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simple analogy -->
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+                    <h5 style="color: white; margin-bottom: 15px;">🎯 Simple Analogy: The Flashlight Trick</h5>
+                    <div style="font-size: 14px; line-height: 1.8;">
+                        Imagine you have a flashlight at the origin (0,0,0) shining through space:
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>Euclidean point (3, 2)</strong> is a specific dot on a wall</li>
+                            <li><strong>Homogeneous [3, 2, 1]</strong> is the ray of light from origin through that dot</li>
+                            <li><strong>All points on this ray</strong> [6, 4, 2], [9, 6, 3], [3k, 2k, k] represent the SAME 2D point</li>
+                            <li><strong>To get back to 2D:</strong> see where the ray hits the plane w=1 → (3/1, 2/1) = (3, 2)</li>
+                        </ul>
+                        <div style="margin-top: 15px; padding: 12px; background: rgba(255,255,255,0.2); border-radius: 4px;">
+                            💡 <strong>Key insight:</strong> The "w" coordinate is like a projector screen distance. When w=1, it's at standard distance. When w=2, same point appears at (3/2, 2/2) because screen is farther away!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Conversion examples -->
+                <div style="background: #fff3cd; padding: 20px; border-radius: 8px; border-left: 4px solid #ffc107;">
+                    <h5 style="color: #333; margin-bottom: 15px;">↔️ Conversion Examples</h5>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div>
+                            <strong style="color: #4a90e2;">Euclidean → Homogeneous</strong>
+                            <div style="margin-top: 10px; font-family: monospace; background: white; padding: 10px; border-radius: 4px; font-size: 13px;">
+                                (2, 3) → [2, 3, 1]<br>
+                                (5, -1) → [5, -1, 1]<br>
+                                (0, 0) → [0, 0, 1]
+                            </div>
+                            <div style="margin-top: 8px; font-size: 12px; color: #666;">
+                                Just add a 1 at the end!
+                            </div>
+                        </div>
+                        <div>
+                            <strong style="color: #9b59b6;">Homogeneous → Euclidean</strong>
+                            <div style="margin-top: 10px; font-family: monospace; background: white; padding: 10px; border-radius: 4px; font-size: 13px;">
+                                [4, 6, 2] → (4/2, 6/2) = (2, 3)<br>
+                                [10, -2, 2] → (10/2, -2/2) = (5, -1)<br>
+                                [0, 0, 5] → (0/5, 0/5) = (0, 0)
+                            </div>
+                            <div style="margin-top: 8px; font-size: 12px; color: #666;">
+                                Divide x and y by w!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Why We Need This for Camera Projection</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                    <!-- Without homogeneous -->
+                    <div>
+                        <h5 style="color: #e74c3c; text-align: center; margin-bottom: 15px;">❌ Without Homogeneous (Doesn't Work!)</h5>
+                        <div style="background: white; border: 3px solid #e74c3c; border-radius: 8px; padding: 20px; min-height: 200px;">
+                            <div style="font-size: 14px; line-height: 1.8; color: #333;">
+                                <strong>Problem: Perspective division</strong><br><br>
+                                To project 3D → 2D, we need:<br>
+                                <div style="margin: 10px 0; padding: 10px; background: #ffe8e8; border-radius: 4px; font-family: monospace; font-size: 13px;">
+                                    u = f · (X / Z)<br>
+                                    v = f · (Y / Z)
+                                </div>
+
+                                <strong>Issue:</strong> Division by Z is NOT a linear operation!<br><br>
+
+                                ❌ Can't write as simple matrix multiplication<br>
+                                ❌ Need special case handling<br>
+                                ❌ Messy math with if-statements
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- With homogeneous -->
+                    <div>
+                        <h5 style="color: #27ae60; text-align: center; margin-bottom: 15px;">✅ With Homogeneous (Works!)</h5>
+                        <div style="background: white; border: 3px solid #27ae60; border-radius: 8px; padding: 20px; min-height: 200px;">
+                            <div style="font-size: 14px; line-height: 1.8; color: #333;">
+                                <strong>Solution: Embed division in coordinates</strong><br><br>
+                                Matrix multiplication gives:<br>
+                                <div style="margin: 10px 0; padding: 10px; background: #e8f8e8; border-radius: 4px; font-family: monospace; font-size: 13px;">
+                                    [u·Z, v·Z, Z] = K [X, Y, Z]
+                                </div>
+
+                                Convert to Euclidean:<br>
+                                <div style="margin: 10px 0; padding: 10px; background: #e8f8e8; border-radius: 4px; font-family: monospace; font-size: 13px;">
+                                    (u, v) = (u·Z/Z, v·Z/Z)
+                                </div>
+
+                                ✅ Everything is matrix multiplication!<br>
+                                ✅ Clean, elegant math<br>
+                                ✅ GPU-friendly operations
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 20px; background: #e8f4f8; border-left: 4px solid #4a90e2; border-radius: 4px;">
+                    <strong>🎓 The Big Picture:</strong>
+                    <div style="margin-top: 10px; font-size: 14px; line-height: 1.8;">
+                        Homogeneous coordinates are like a "trick" that lets us do perspective projection (which requires division) using only matrix multiplication. We pay with an extra dimension, but gain:
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>Simplicity:</strong> All transformations (rotation, translation, projection) are just matrix × vector</li>
+                            <li><strong>Composability:</strong> Chain transformations by multiplying matrices</li>
+                            <li><strong>Infinity handling:</strong> Points at infinity have w=0 (represents directions like vanishing points)</li>
+                            <li><strong>Unified framework:</strong> Same math works for 2D, 3D, projections, everything!</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Camera Calibration</h3>
+
+            <div class="formula-box" style="background: #fff8e1; border-left-color: #f39c12;">
+                <div class="label" style="color: #f39c12;">What is Camera Calibration?</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    Finding the intrinsic (\(K\)) and extrinsic (\(R, \mathbf{t}\)) parameters of a camera. Essential for accurate 3D reconstruction and measurement.
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Calibration Process</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Capture images of known pattern:</strong><br>
+                    • Usually checkerboard pattern<br>
+                    • Known 3D coordinates of corners<br>
+                    • Detect 2D pixel positions in image<br><br>
+
+                    <strong>2. Establish correspondences:</strong><br>
+                    • Match 3D world points to 2D image points<br>
+                    • Need multiple views (typically 10-20 images)<br><br>
+
+                    <strong>3. Solve for parameters:</strong><br>
+                    • Use optimization (e.g., Zhang's method)<br>
+                    • Minimize reprojection error<br>
+                    • Output: \(K\), distortion coefficients, \(R\), \(\mathbf{t}\)<br><br>
+
+                    <strong>4. Validate:</strong><br>
+                    • Check reprojection error (should be < 1 pixel)<br>
+                    • Test on new images
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Lens Distortion</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    Real cameras have lens distortion (pinhole is idealized):<br><br>
+
+                    <strong>Radial Distortion:</strong><br>
+                    • Barrel distortion (wide-angle lenses)<br>
+                    • Pincushion distortion (telephoto lenses)<br>
+                    • Modeled with coefficients \(k_1, k_2, k_3\)<br><br>
+
+                    <strong>Tangential Distortion:</strong><br>
+                    • Lens not parallel to image plane<br>
+                    • Modeled with coefficients \(p_1, p_2\)<br><br>
+
+                    <strong>Correction:</strong> Apply inverse distortion model after calibration
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Field of View (FOV) Calculations</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📐 Field of View - The Complete Picture</h4>
+                <p><strong>What:</strong> Angular extent of the observable scene captured by the camera</p>
+                <p><strong>Why it matters:</strong> Determines coverage area at a given distance - critical for camera selection</p>
+                <p><strong>Depends on:</strong> Sensor size, focal length, and working distance</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">FOV Formula (Angle)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{FOV} = 2 \times \arctan\left(\frac{d}{2f}\right)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong><br>
+                    • $d$ = sensor dimension (width for horizontal FOV, height for vertical FOV)<br>
+                    • $f$ = focal length (in same units as sensor dimension)<br>
+                    • Result is in radians (multiply by $180/\pi$ for degrees)<br><br>
+
+                    <strong>Horizontal FOV:</strong> Use sensor width<br>
+                    $$\text{FOV}_h = 2 \times \arctan\left(\frac{w_{\text{sensor}}}{2f}\right)$$
+
+                    <strong>Vertical FOV:</strong> Use sensor height<br>
+                    $$\text{FOV}_v = 2 \times \arctan\left(\frac{h_{\text{sensor}}}{2f}\right)$$
+
+                    <strong>Diagonal FOV:</strong> Use sensor diagonal<br>
+                    $$\text{FOV}_d = 2 \times \arctan\left(\frac{\sqrt{w^2 + h^2}}{2f}\right)$$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">FOV in Pixels (Computer Vision)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$\text{FOV} = 2 \times \arctan\left(\frac{\text{image width}}{2 \times f_x}\right)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>When using calibrated intrinsics:</strong><br>
+                    • Use image dimensions in pixels<br>
+                    • Use focal length in pixels ($f_x, f_y$ from camera matrix $K$)<br>
+                    • No need to know physical sensor size!<br><br>
+
+                    <strong>Example:</strong> Image 640×480, $f_x = 500$ pixels<br>
+                    $$\text{FOV}_h = 2 \times \arctan(640 / (2 \times 500)) = 2 \times \arctan(0.64) = 64.4°$$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Coverage Area at Working Distance</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$W = 2 \times D \times \tan\left(\frac{\text{FOV}}{2}\right)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong><br>
+                    • $W$ = width (or height) of coverage area at distance $D$<br>
+                    • $D$ = working distance (distance from camera to scene)<br>
+                    • FOV = field of view angle (horizontal or vertical)<br><br>
+
+                    <strong>Alternative formula (direct from sensor & focal length):</strong><br>
+                    $$W = \frac{d \times D}{f}$$
+                    where $d$ is sensor dimension, $f$ is focal length, $D$ is working distance<br><br>
+
+                    <strong>Example:</strong> 35mm sensor (36mm wide), 50mm focal length, 5m distance<br>
+                    $$W = \frac{36 \times 5000}{50} = 3600\text{ mm} = 3.6\text{ m width}$$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Inverse: Calculate Focal Length from Required FOV</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$f = \frac{d}{2 \times \tan(\text{FOV}/2)}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Use case:</strong> Select lens focal length to achieve desired coverage<br><br>
+
+                    <strong>Or directly from coverage requirements:</strong><br>
+                    $$f = \frac{d \times D}{W}$$
+                    where $W$ is desired coverage width at working distance $D$<br><br>
+
+                    <strong>Example:</strong> Need to cover 2m width at 3m distance, sensor width 23mm<br>
+                    $$f = \frac{23 \times 3000}{2000} = 34.5\text{ mm focal length}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Common Sensor Sizes (Reference)</h4>
+
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; background: white;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Sensor Type</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Width × Height (mm)</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Diagonal (mm)</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Common Use</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Full Frame (35mm)</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">36 × 24</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">43.3</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Pro cameras, high-end DSLRs</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>APS-C (Crop)</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">23.6 × 15.7</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">28.3</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Consumer DSLRs, mirrorless</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Micro Four Thirds</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">17.3 × 13.0</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">21.6</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Olympus, Panasonic cameras</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>1" Sensor</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">13.2 × 8.8</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">15.9</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Premium compacts, drones</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>1/2.3" Sensor</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">6.17 × 4.55</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">7.66</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Smartphones, action cameras</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-top: 25px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                <strong>💡 Practical Tips:</strong>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li><strong>Wider FOV (lower focal length):</strong> More scene coverage, more distortion, less detail per pixel</li>
+                    <li><strong>Narrower FOV (higher focal length):</strong> Less coverage, less distortion, more detail (telephoto)</li>
+                    <li><strong>Machine vision:</strong> Calculate FOV to ensure entire inspection area is visible</li>
+                    <li><strong>Robotics:</strong> Wide FOV for navigation, narrow FOV for object recognition</li>
+                    <li><strong>Crop factor:</strong> APS-C has 1.5× crop factor (50mm lens ≈ 75mm FOV on full frame)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <div class="info-text">
+                <strong>Focal Length & Field of View:</strong><br>
+                Larger focal length = narrower field of view (telephoto)<br>
+                Smaller focal length = wider field of view (wide-angle)<br>
+                See detailed FOV calculations in section above<br><br>
+
+                <strong>Principal Point:</strong><br>
+                Ideally at image center, but manufacturing imperfections can shift it<br>
+                Important for accurate reconstruction<br><br>
+
+                <strong>Depth Ambiguity:</strong><br>
+                Single camera loses depth information!<br>
+                Any point along a ray projects to same pixel<br>
+                Solutions: stereo vision, structure from motion, depth sensors<br><br>
+
+                <strong>Coordinate Frames:</strong><br>
+                • <strong>World</strong>: arbitrary global reference<br>
+                • <strong>Camera</strong>: origin at optical center, Z-axis along viewing direction<br>
+                • <strong>Image</strong>: 2D pixel coordinates<br><br>
+
+                <strong>Why Matrix Formulation?</strong><br>
+                Efficient computation (GPU-friendly)<br>
+                Easy to compose transformations<br>
+                Standard in computer vision libraries (OpenCV, etc.)
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/cv/camera-models.js"></script>
+</body>
+</html>

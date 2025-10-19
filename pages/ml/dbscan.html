@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBSCAN - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>DBSCAN (Density-Based Spatial Clustering)</h2>
+            <p>Density-based clustering that finds clusters of arbitrary shapes and identifies outliers</p>
+        </div>
+
+        <div class="section">
+            <h3>Interactive Demo</h3>
+            <div class="info-text">
+                <strong>How to use:</strong> Generate different datasets to see how DBSCAN handles various cluster shapes. Adjust epsilon (ε) and minPts to control clustering behavior.<br>
+                • <strong>ε (epsilon)</strong> - maximum distance for points to be neighbors<br>
+                • <strong>minPts</strong> - minimum points needed to form a dense region
+            </div>
+            <div class="controls">
+                <button class="btn" onclick="generateCircles()">Generate Circles</button>
+                <button class="btn btn-secondary" onclick="generateMoons()">Generate Moons</button>
+                <button class="btn btn-secondary" onclick="generateBlobs()">Generate Blobs</button>
+                <button class="btn btn-secondary" onclick="generateNoise()">Generate Noise</button>
+            </div>
+            <div class="controls" style="margin-top: 10px; border-top: 1px solid #e0e0e0; padding-top: 15px;">
+                <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <label style="font-weight: 500;">ε (epsilon):</label>
+                        <input type="range" id="epsilon-slider" min="0.1" max="2.0" step="0.1" value="0.5"
+                               style="width: 150px;" oninput="updateEpsilonDisplay()">
+                        <span id="epsilon-value" style="min-width: 40px;">0.5</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <label style="font-weight: 500;">minPts:</label>
+                        <input type="number" id="minpts-input" value="5" min="2" max="20"
+                               style="width: 60px; padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px;">
+                    </div>
+                </div>
+                <button class="btn" onclick="runDBSCAN()" style="background: #4caf50;">
+                    ⚡ Run DBSCAN
+                </button>
+                <button class="btn" onclick="stepDBSCAN()" style="background: #3498db;">
+                    ⏭ Step (1 point)
+                </button>
+                <button class="btn btn-secondary" onclick="resetAlgorithm()">
+                    🔄 Reset Algorithm
+                </button>
+            </div>
+            <div id="plot"></div>
+        </div>
+
+        <div class="section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Number of Clusters</div>
+                    <div class="stat-value" id="stat-clusters">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Core Points</div>
+                    <div class="stat-value" id="stat-core">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Border Points</div>
+                    <div class="stat-value" id="stat-border">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Noise Points</div>
+                    <div class="stat-value" id="stat-noise">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Overview</h3>
+
+            <div class="formula-box" style="background: #f0f8ff; border-left-color: #4a90e2;">
+                <div class="label" style="color: #4a90e2;">Goal</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.6;">
+                    DBSCAN (Density-Based Spatial Clustering of Applications with Noise) is a density-based clustering algorithm that groups together points that are closely packed together, marking points in low-density regions as outliers. Unlike K-Means, DBSCAN can find clusters of arbitrary shapes and automatically determines the number of clusters. It's particularly effective at identifying noise and handling datasets with varying cluster densities.
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #f0fff4; border-left-color: #4caf50;">
+                <div class="label" style="color: #4caf50;">Input</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • Unlabeled data points: (x, y) coordinates<br>
+                    • <strong>ε (epsilon)</strong> - maximum distance between two points to be neighbors<br>
+                    • <strong>minPts</strong> - minimum number of points to form a dense region (core point)<br>
+                    • Distance metric: typically Euclidean distance
+                </div>
+            </div>
+
+            <div class="formula-box" style="background: #fff5f0; border-left-color: #ff6b35;">
+                <div class="label" style="color: #ff6b35;">Output</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333;">
+                    • <strong>Cluster assignments</strong> - each point assigned to a cluster or marked as noise<br>
+                    • <strong>Number of clusters</strong> - automatically determined by the algorithm<br>
+                    • <strong>Point types</strong> - core points, border points, and noise points<br>
+                    • <strong>Outliers</strong> - points in low-density regions marked as noise
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Concepts</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px;">
+                <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                    <div class="label" style="color: #2196f3;">Core Point</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        A point with at least <strong>minPts</strong> neighbors within distance <strong>ε</strong><br><br>
+                        <strong>Example:</strong> If minPts=5 and ε=0.5, a point with 6 neighbors within radius 0.5 is a core point<br><br>
+                        Core points form the "heart" of clusters
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                    <div class="label" style="color: #9c27b0;">Border Point</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        A point with fewer than <strong>minPts</strong> neighbors, but within <strong>ε</strong> of a core point<br><br>
+                        <strong>Example:</strong> If minPts=5 and a point has only 3 neighbors but is near a core point, it's a border point<br><br>
+                        Border points are on the "edge" of clusters
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #ffebee; border-left-color: #f44336;">
+                    <div class="label" style="color: #f44336;">Noise Point (Outlier)</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        A point that is neither a core point nor a border point<br><br>
+                        <strong>Example:</strong> An isolated point far from any clusters<br><br>
+                        Noise points represent outliers or anomalies in the data
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">Density-Reachable</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        Point <strong>q</strong> is density-reachable from <strong>p</strong> if there's a chain of core points connecting them<br><br>
+                        This allows clusters to have arbitrary shapes, not just circular
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #fff3e0; border-left-color: #ff9800;">
+                    <div class="label" style="color: #ff9800;">Density-Connected</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        Points <strong>p</strong> and <strong>q</strong> are density-connected if both are density-reachable from some point <strong>o</strong><br><br>
+                        Points in the same cluster are density-connected
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #fce4ec; border-left-color: #e91e63;">
+                    <div class="label" style="color: #e91e63;">Epsilon Neighborhood (ε-neighborhood)</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        All points within distance <strong>ε</strong> from a given point<br><br>
+                        <strong>Formula:</strong> N<sub>ε</sub>(p) = {q | dist(p,q) ≤ ε}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Algorithm Steps</h3>
+            <div class="formula-box">
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>1. Initialize:</strong> Mark all points as unvisited<br><br>
+
+                    <strong>2. For each unvisited point p:</strong><br>
+                    &nbsp;&nbsp;&nbsp;• Mark p as visited<br>
+                    &nbsp;&nbsp;&nbsp;• Find all neighbors within distance ε (epsilon-neighborhood)<br>
+                    &nbsp;&nbsp;&nbsp;• If neighbors.count < minPts → mark p as noise (for now)<br>
+                    &nbsp;&nbsp;&nbsp;• Else → p is a core point, create new cluster<br><br>
+
+                    <strong>3. Expand cluster (for core points):</strong><br>
+                    &nbsp;&nbsp;&nbsp;• Add p to the current cluster<br>
+                    &nbsp;&nbsp;&nbsp;• For each neighbor q in p's ε-neighborhood:<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• If q is unvisited:<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• Mark q as visited<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• Find q's neighbors<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• If q has ≥ minPts neighbors → add q's neighbors to expansion queue<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• If q is not in any cluster → add q to current cluster<br><br>
+
+                    <strong>4. Repeat:</strong> Continue until all points are visited<br><br>
+
+                    <strong>5. Final classification:</strong><br>
+                    &nbsp;&nbsp;&nbsp;• Points in clusters with ≥ minPts neighbors = core points<br>
+                    &nbsp;&nbsp;&nbsp;• Points in clusters with < minPts neighbors = border points<br>
+                    &nbsp;&nbsp;&nbsp;• Points not in any cluster = noise
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Mathematical Formulas</h3>
+
+            <div class="formula-box">
+                <div class="label">Epsilon Neighborhood</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$N_\varepsilon(p) = \{q \in D \mid \text{dist}(p, q) \leq \varepsilon\}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>N<sub>ε</sub>(p)</strong> - set of all points within ε distance from p<br>
+                    • <strong>D</strong> - dataset of all points<br>
+                    • <strong>dist(p, q)</strong> - distance between points p and q<br>
+                    • <strong>ε (epsilon)</strong> - maximum neighborhood radius
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Euclidean Distance</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{dist}(p, q) = \sqrt{(x_p - x_q)^2 + (y_p - y_q)^2}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>p</strong> - point with coordinates (x<sub>p</sub>, y<sub>p</sub>)<br>
+                    • <strong>q</strong> - point with coordinates (x<sub>q</sub>, y<sub>q</sub>)<br>
+                    • Most commonly used distance metric for DBSCAN
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Core Point Condition</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$|N_\varepsilon(p)| \geq \text{minPts}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • <strong>|N<sub>ε</sub>(p)|</strong> - number of points in ε-neighborhood of p<br>
+                    • <strong>minPts</strong> - minimum points threshold<br>
+                    • If this condition is true, p is a core point
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Directly Density-Reachable</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$q \text{ is directly density-reachable from } p \iff q \in N_\varepsilon(p) \land |N_\varepsilon(p)| \geq \text{minPts}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • Point q is within ε distance of core point p<br>
+                    • Note: This relation is not symmetric (p might not be reachable from q)
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Density-Reachable</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$q \text{ is density-reachable from } p \iff \exists \text{ chain } p_1, ..., p_n \text{ where}$$
+                    $$p_1 = p, \, p_n = q, \text{ and } p_{i+1} \text{ is directly density-reachable from } p_i$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • There exists a path of core points connecting p to q<br>
+                    • Allows clusters to have arbitrary, non-spherical shapes
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Density-Connected</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$p \text{ and } q \text{ are density-connected } \iff \exists \, o \text{ such that both } p \text{ and } q$$
+                    $$\text{are density-reachable from } o$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • This relation is symmetric<br>
+                    • All points in the same cluster are density-connected
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Cluster Definition</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$C \subseteq D \text{ is a cluster if:}$$
+                    $$\forall p, q: \text{ if } p \in C \text{ and } q \text{ is density-reachable from } p \Rightarrow q \in C$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>where:</strong><br>
+                    • A cluster contains all density-reachable points<br>
+                    • Cluster is maximal - includes all points that can be reached
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Advantages & Disadvantages</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+                <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">✓ Advantages</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        • <strong>Arbitrary shapes:</strong> Can find clusters of any shape, not just spherical<br>
+                        • <strong>No K required:</strong> Automatically determines number of clusters<br>
+                        • <strong>Outlier detection:</strong> Naturally identifies noise and outliers<br>
+                        • <strong>Robust:</strong> Not sensitive to cluster ordering<br>
+                        • <strong>Single scan:</strong> Requires only one pass through data<br>
+                        • <strong>Interpretable:</strong> Parameters (ε, minPts) have clear meanings
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #ffebee; border-left-color: #f44336;">
+                    <div class="label" style="color: #f44336;">✗ Disadvantages</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        • <strong>Parameter sensitivity:</strong> Results heavily depend on ε and minPts choice<br>
+                        • <strong>Varying densities:</strong> Struggles with clusters of different densities<br>
+                        • <strong>High dimensions:</strong> Distance becomes less meaningful in high-D spaces<br>
+                        • <strong>Border points:</strong> Assignment can be ambiguous for border points<br>
+                        • <strong>Computational cost:</strong> Can be slow for very large datasets (O(n²) worst case)<br>
+                        • <strong>Parameter tuning:</strong> Choosing optimal ε requires domain knowledge or experimentation
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Choosing Parameters</h3>
+
+            <div class="formula-box" style="background: #fff9e6; border-left-color: #ffc107;">
+                <div class="label" style="color: #f57c00;">Parameter Selection Guidelines</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 15px; color: #333; line-height: 1.8;">
+                    <strong>minPts (Minimum Points):</strong><br>
+                    • Rule of thumb: minPts ≥ dimensions + 1<br>
+                    • For 2D data: minPts ≥ 3, typically 4-5<br>
+                    • Larger minPts → more robust to noise, but may miss small clusters<br>
+                    • Smaller minPts → more sensitive, may classify noise as clusters<br><br>
+
+                    <strong>ε (Epsilon - Neighborhood Radius):</strong><br>
+                    • Use <strong>k-distance graph</strong> (elbow method):<br>
+                    &nbsp;&nbsp;1. For each point, compute distance to k-th nearest neighbor (k = minPts)<br>
+                    &nbsp;&nbsp;2. Sort these distances in ascending order<br>
+                    &nbsp;&nbsp;3. Plot the sorted distances<br>
+                    &nbsp;&nbsp;4. Look for the "elbow" - sharp increase indicates good ε value<br><br>
+
+                    • Start with small ε and gradually increase<br>
+                    • Domain knowledge: what distance makes sense for your application?<br>
+                    • Visual inspection: try different values and observe results<br><br>
+
+                    <strong>Distance Metric:</strong><br>
+                    • Euclidean distance (most common) for spatial data<br>
+                    • Manhattan distance for grid-based data<br>
+                    • Cosine similarity for text/high-dimensional data<br>
+                    • Custom metrics for domain-specific applications
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>DBSCAN vs K-Means</h3>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 12px; text-align: left; border: 1px solid #e0e0e0;">Aspect</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #e0e0e0;">DBSCAN</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #e0e0e0;">K-Means</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Cluster Shape</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Any arbitrary shape</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Spherical (circular) only</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Number of Clusters</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Automatically determined</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Must specify K in advance</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Outlier Detection</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Yes, identifies noise points</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">No, assigns all points to clusters</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Parameters</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">ε (epsilon), minPts</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">K (number of clusters)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Initialization</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Deterministic (same result every time)</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Random (may vary between runs)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Varying Densities</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Struggles with varying densities</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Works well if densities similar</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Scalability</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">O(n log n) with spatial index, O(n²) worst case</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">O(n·k·i) - generally faster</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;"><strong>Best Use Case</strong></td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Spatial data, anomaly detection, arbitrary shapes</td>
+                        <td style="padding: 12px; border: 1px solid #e0e0e0;">Well-separated spherical clusters, known K</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Applications</h3>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px;">
+                <div class="formula-box" style="background: #e3f2fd; border-left-color: #2196f3;">
+                    <div class="label" style="color: #2196f3;">Anomaly Detection</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Fraud detection, network intrusion<br>
+                        <strong>Why DBSCAN:</strong> Naturally identifies outliers as noise points
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #f3e5f5; border-left-color: #9c27b0;">
+                    <div class="label" style="color: #9c27b0;">Geospatial Analysis</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Finding traffic hotspots, crime areas<br>
+                        <strong>Why DBSCAN:</strong> Handles irregular geographic shapes
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e8f5e9; border-left-color: #4caf50;">
+                    <div class="label" style="color: #4caf50;">Image Segmentation</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Separating objects in images<br>
+                        <strong>Why DBSCAN:</strong> Can segment irregular object shapes
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #fff3e0; border-left-color: #ff9800;">
+                    <div class="label" style="color: #ff9800;">Customer Segmentation</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Market analysis, recommendation systems<br>
+                        <strong>Why DBSCAN:</strong> Discovers natural customer groups
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #fce4ec; border-left-color: #e91e63;">
+                    <div class="label" style="color: #e91e63;">Sensor Networks</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> IoT device clustering, environmental monitoring<br>
+                        <strong>Why DBSCAN:</strong> Handles spatial sensor data well
+                    </div>
+                </div>
+
+                <div class="formula-box" style="background: #e0f2f1; border-left-color: #009688;">
+                    <div class="label" style="color: #009688;">Astronomy</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333;">
+                        <strong>Use case:</strong> Identifying galaxy clusters, star groups<br>
+                        <strong>Why DBSCAN:</strong> Originally designed for astronomy data!
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Python Example</h3>
+            <div class="formula-box" style="background: #f5f5f5; border-left-color: #333;">
+                <div class="label">Using scikit-learn</div>
+                <pre style="margin: 10px 0; padding: 15px; background: #282c34; color: #abb2bf; border-radius: 4px; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.5;">
+<span style="color: #c678dd;">from</span> sklearn.cluster <span style="color: #c678dd;">import</span> DBSCAN
+<span style="color: #c678dd;">import</span> numpy <span style="color: #c678dd;">as</span> np
+<span style="color: #c678dd;">import</span> matplotlib.pyplot <span style="color: #c678dd;">as</span> plt
+
+<span style="color: #5c6370;"># Generate sample data</span>
+<span style="color: #c678dd;">from</span> sklearn.datasets <span style="color: #c678dd;">import</span> make_moons
+X, _ = make_moons(n_samples=<span style="color: #d19a66;">200</span>, noise=<span style="color: #d19a66;">0.05</span>, random_state=<span style="color: #d19a66;">42</span>)
+
+<span style="color: #5c6370;"># Create DBSCAN instance</span>
+dbscan = DBSCAN(eps=<span style="color: #d19a66;">0.2</span>, min_samples=<span style="color: #d19a66;">5</span>)
+
+<span style="color: #5c6370;"># Fit and predict clusters</span>
+labels = dbscan.fit_predict(X)
+
+<span style="color: #5c6370;"># Get cluster statistics</span>
+n_clusters = <span style="color: #61afef;">len</span>(<span style="color: #61afef;">set</span>(labels)) - (<span style="color: #d19a66;">1</span> <span style="color: #c678dd;">if</span> <span style="color: #d19a66;">-1</span> <span style="color: #c678dd;">in</span> labels <span style="color: #c678dd;">else</span> <span style="color: #d19a66;">0</span>)
+n_noise = <span style="color: #61afef;">list</span>(labels).count(<span style="color: #d19a66;">-1</span>)
+
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">f"Number of clusters: {n_clusters}"</span>)
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">f"Number of noise points: {n_noise}"</span>)
+
+<span style="color: #5c6370;"># Core samples (indices of core points)</span>
+core_samples = dbscan.core_sample_indices_
+<span style="color: #61afef;">print</span>(<span style="color: #98c379;">f"Number of core points: {len(core_samples)}"</span>)
+
+<span style="color: #5c6370;"># Visualize clusters</span>
+plt.scatter(X[:, <span style="color: #d19a66;">0</span>], X[:, <span style="color: #d19a66;">1</span>], c=labels, cmap=<span style="color: #98c379;">'viridis'</span>, s=<span style="color: #d19a66;">50</span>)
+plt.title(<span style="color: #98c379;">'DBSCAN Clustering'</span>)
+plt.show()
+
+<span style="color: #5c6370;"># Alternative distance metrics</span>
+dbscan_manhattan = DBSCAN(eps=<span style="color: #d19a66;">0.3</span>, min_samples=<span style="color: #d19a66;">5</span>, metric=<span style="color: #98c379;">'manhattan'</span>)
+labels_manhattan = dbscan_manhattan.fit_predict(X)
+</pre>
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+    <script src="../../js/algorithms/dbscan.js"></script>
+</body>
+</html>

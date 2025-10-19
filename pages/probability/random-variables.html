@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Variables - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Random Variables</h2>
+            <p>Understanding discrete and continuous random variables, PMF, PDF, and CDF</p>
+        </div>
+
+        <div class="section">
+            <h3>What is a Random Variable?</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🎲 Random Variable - Mapping Outcomes to Numbers</h4>
+                <p><strong>Definition:</strong> A function that assigns a numerical value to each outcome in a sample space</p>
+                <p><strong>Notation:</strong> Usually denoted by capital letters: $X$, $Y$, $Z$</p>
+                <p><strong>Purpose:</strong> Allows us to perform mathematical operations on random events</p>
+                <p><strong>Example:</strong> $X$ = number of heads in 3 coin flips (maps outcomes like HHT → 2)</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Formal Definition</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$X: \Omega \rightarrow \mathbb{R}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong><br>
+                    $$\Omega = \text{sample space (set of all possible outcomes)}$$
+                    $$\mathbb{R} = \text{real numbers}$$
+                    $$X(\omega) = \text{numerical value assigned to outcome } \omega$$
+
+                    <strong>Concrete Example - Coin Flip:</strong>
+                    $$\text{Sample space: } \Omega = \{H, T\}$$
+                    $$\text{Random variable: } X(H) = 1, \quad X(T) = 0$$
+                    $$\text{Now we can do math: } P(X = 1) = 0.5, \quad E[X] = 0.5, \text{ etc.}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Intuitive Examples</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">🎲 Rolling a Die</h5>
+                        <strong>Sample Space:</strong>
+                        $$\{1, 2, 3, 4, 5, 6\}$$
+                        <strong>Random Variable $X$:</strong> The number shown<br>
+                        <strong>Values:</strong>
+                        $$X \in \{1, 2, 3, 4, 5, 6\}$$
+                        <strong>Type:</strong> Discrete
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">🌡️ Temperature</h5>
+                        <strong>Sample Space:</strong> All possible outcomes<br>
+                        <strong>Random Variable $X$:</strong> Temperature in °C<br>
+                        <strong>Values:</strong>
+                        $$X \in \mathbb{R} \quad \text{(any real number)}$$
+                        <strong>Type:</strong> Continuous
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">📞 Phone Calls</h5>
+                        <strong>Sample Space:</strong> All possible call patterns<br>
+                        <strong>Random Variable $X$:</strong> Number of calls per hour<br>
+                        <strong>Values:</strong>
+                        $$X \in \{0, 1, 2, 3, ...\}$$
+                        <strong>Type:</strong> Discrete
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">⏱️ Waiting Time</h5>
+                        <strong>Sample Space:</strong> All possible wait times<br>
+                        <strong>Random Variable $X$:</strong> Time until bus arrives (minutes)<br>
+                        <strong>Values:</strong>
+                        $$X \in [0, \infty)$$
+                        <strong>Type:</strong> Continuous
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Discrete Random Variables</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📊 Discrete Random Variables - Countable Values</h4>
+                <p><strong>Definition:</strong> Takes on a countable number of distinct values</p>
+                <p><strong>Examples:</strong> Number of heads in coin flips, count of defects, number of customers</p>
+                <p><strong>Key property:</strong> Can list all possible values (finite or countably infinite)</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Probability Mass Function (PMF)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$p_X(x) = P(X = x)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Definition:</strong>
+                    $$\text{Probability that random variable } X \text{ takes value } x$$
+
+                    <strong>Properties:</strong><br>
+                    1. Non-negative:
+                    $$p_X(x) \geq 0 \text{ for all } x$$
+                    2. Sums to 1:
+                    $$\sum_{\text{all } x} p_X(x) = 1$$
+                    3. Only defined at discrete points
+
+                    <strong>Notation:</strong>
+                    $$\text{Also written as } P(X = x) \text{ or } f_X(x)$$
+                    $$\text{"Mass" because probability is concentrated at discrete points}$$
+
+                    <strong>Interpretation:</strong>
+                    $$\text{PMF gives exact probabilities for discrete values}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Fair Die Roll</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Outcome of rolling a fair six-sided die</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PMF:</strong>
+                    $$p_X(x) = \begin{cases}
+                    \frac{1}{6} & \text{if } x \in \{1, 2, 3, 4, 5, 6\} \\
+                    0 & \text{otherwise}
+                    \end{cases}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Verification:</strong>
+                    $$\sum_{x=1}^{6} p_X(x) = 6 \times \frac{1}{6} = 1 \quad \checkmark$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Calculations:</strong><br>
+                    $$P(X = 3) = \frac{1}{6} \approx 0.167$$
+                    $$P(X \leq 2) = P(X=1) + P(X=2) = \frac{1}{6} + \frac{1}{6} = \frac{1}{3}$$
+                    $$P(X > 4) = P(X=5) + P(X=6) = \frac{2}{6} = \frac{1}{3}$$
+                    $$P(X \text{ is even}) = P(X=2) + P(X=4) + P(X=6) = \frac{1}{2}$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Visual Representation:</strong>
+                    $$\text{PMF would be plotted as vertical bars at } x = 1, 2, 3, 4, 5, 6, \text{ each with height } \frac{1}{6}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Number of Heads in 3 Coin Flips</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Number of heads when flipping a fair coin 3 times</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Possible values:</strong>
+                    $$X \in \{0, 1, 2, 3\}$$
+
+                    <strong>Sample space:</strong>
+                    $$\Omega = \{HHH, HHT, HTH, HTT, THH, THT, TTH, TTT\} \quad \text{(8 outcomes)}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PMF Calculation:</strong>
+                    $$P(X = 0) = P(TTT) = \frac{1}{8}$$
+                    $$P(X = 1) = P(HTT, THT, TTH) = \frac{3}{8}$$
+                    $$P(X = 2) = P(HHT, HTH, THH) = \frac{3}{8}$$
+                    $$P(X = 3) = P(HHH) = \frac{1}{8}$$
+                </div>
+
+                <div style="overflow-x: auto; margin: 20px 0;">
+                    <table style="width: 100%; border-collapse: collapse; background: white;">
+                        <thead style="background: #f5f5f5;">
+                            <tr>
+                                <th style="padding: 12px; border: 1px solid #ddd;">$x$</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">0</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">1</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">2</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">3</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding: 12px; border: 1px solid #ddd;"><strong>$p_X(x)$</strong></td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$\frac{1}{8}$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$\frac{3}{8}$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$\frac{3}{8}$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$\frac{1}{8}$</td>
+                            </tr>
+                            <tr style="background: #fafafa;">
+                                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Decimal</strong></td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.125</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.375</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.375</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">0.125</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="background: #d4edda; padding: 15px; border-radius: 6px;">
+                    <strong>Verification:</strong>
+                    $$\frac{1}{8} + \frac{3}{8} + \frac{3}{8} + \frac{1}{8} = 1 \quad \checkmark$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Continuous Random Variables</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📈 Continuous Random Variables - Uncountable Values</h4>
+                <p><strong>Definition:</strong> Takes on any value in an interval (uncountably infinite values)</p>
+                <p><strong>Examples:</strong> Height, weight, time, temperature, voltage</p>
+                <p><strong>Key property:</strong> Cannot list all values - must use intervals</p>
+                <p><strong>Important:</strong> $P(X = x) = 0$ for any specific value! (Probability is over intervals)</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Probability Density Function (PDF)</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$f_X(x) \geq 0, \quad \int_{-\infty}^{\infty} f_X(x) \, dx = 1$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Definition:</strong>
+                    $$\text{Function whose integral over an interval gives probability}$$
+
+                    <strong>Key Difference from PMF:</strong>
+                    $$\text{PMF gives exact probabilities: } P(X = x)$$
+                    $$\text{PDF does NOT give probabilities directly!}$$
+                    $$f_X(x) \text{ is a probability \textit{density}, not probability}$$
+                    $$f_X(x) \text{ can be } > 1 \text{ (densities are not probabilities!)}$$
+
+                    <strong>Probability Calculation:</strong>
+                    $$P(a \leq X \leq b) = \int_a^b f_X(x) \, dx$$
+                    $$\text{Probability is the \textit{area under the curve}}$$
+
+                    <strong>Properties:</strong><br>
+                    1. Non-negative:
+                    $$f_X(x) \geq 0 \text{ for all } x$$
+                    2. Integrates to 1:
+                    $$\int_{-\infty}^{\infty} f_X(x) \, dx = 1$$
+                    3. Zero at any point:
+                    $$P(X = x) = 0 \text{ for any specific } x \text{ (zero area at a point)}$$
+                    4. Endpoints don't matter:
+                    $$P(a \leq X \leq b) = P(a < X < b)$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Uniform Distribution on [0, 1]</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Uniformly distributed on interval $[0, 1]$</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PDF:</strong>
+                    $$f_X(x) = \begin{cases}
+                    1 & \text{if } 0 \leq x \leq 1 \\
+                    0 & \text{otherwise}
+                    \end{cases}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Verification:</strong>
+                    $$\int_{-\infty}^{\infty} f_X(x) \, dx = \int_0^1 1 \, dx = 1 \quad \checkmark$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Probability Calculations:</strong>
+                    $$P(X = 0.5) = 0 \quad \text{(probability at a single point is zero)}$$
+                    $$P(0.2 \leq X \leq 0.7) = \int_{0.2}^{0.7} 1 \, dx = 0.7 - 0.2 = 0.5$$
+                    $$P(X \leq 0.3) = \int_0^{0.3} 1 \, dx = 0.3$$
+                    $$P(X > 0.8) = \int_{0.8}^1 1 \, dx = 0.2$$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Interpretation:</strong>
+                    $$\text{PDF is constant (height = 1) over } [0,1]$$
+                    $$\text{Probability of any interval is proportional to its length}$$
+                    $$\text{The area under the curve from 0.2 to 0.7 is } 1 \times 0.5 = 0.5$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: Exponential Distribution</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Use case:</strong> Modeling waiting times, time until failure (memoryless process)</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PDF:</strong>
+                    $$f_X(x) = \begin{cases}
+                    \lambda e^{-\lambda x} & \text{if } x \geq 0 \\
+                    0 & \text{if } x < 0
+                    \end{cases}$$
+                    $$\text{where } \lambda > 0 \text{ is the rate parameter}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example with $\lambda = 1$:</strong>
+                    $$P(X \leq 2) = \int_0^2 e^{-x} \, dx = [-e^{-x}]_0^2 = 1 - e^{-2} \approx 0.865$$
+                    $$P(X > 1) = \int_1^{\infty} e^{-x} \, dx = e^{-1} \approx 0.368$$
+                    $$P(0.5 \leq X \leq 1.5) = \int_{0.5}^{1.5} e^{-x} \, dx = e^{-0.5} - e^{-1.5} \approx 0.383$$
+                </div>
+
+                <div style="background: #fff3cd; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Note:</strong>
+                    $$\text{The PDF } f_X(0) = \lambda \text{ can be greater than 1 if } \lambda > 1$$
+                    $$\text{This is okay because PDF is a density, not a probability!}$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Cumulative Distribution Function (CDF)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📊 CDF - The Universal Description</h4>
+                <p><strong>Works for both:</strong> Discrete and continuous random variables</p>
+                <p><strong>Key property:</strong> Always non-decreasing, ranges from 0 to 1</p>
+                <p><strong>Advantage:</strong> Unified way to describe any random variable</p>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">CDF Definition</div>
+                <div style="font-size: 20px; margin: 15px 0;">
+                    $$F_X(x) = P(X \leq x)$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Interpretation:</strong>
+                    $$\text{Probability that } X \text{ is at most } x$$
+
+                    <strong>Properties:</strong><br>
+                    1. Non-decreasing:
+                    $$\text{If } x_1 < x_2, \text{ then } F_X(x_1) \leq F_X(x_2)$$
+                    2. Right-continuous:
+                    $$\lim_{h \to 0^+} F_X(x+h) = F_X(x)$$
+                    3. Limits:
+                    $$\lim_{x \to -\infty} F_X(x) = 0 \quad \text{and} \quad \lim_{x \to \infty} F_X(x) = 1$$
+                    4. Range:
+                    $$0 \leq F_X(x) \leq 1 \text{ for all } x$$
+
+                    <strong>Key Insight:</strong>
+                    $$\text{CDF is defined for ALL random variables (discrete, continuous, or mixed)}$$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Relationship: PMF/PDF ↔ CDF</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>For Discrete Random Variables:</strong><br>
+                    From PMF to CDF:
+                    $$F_X(x) = \sum_{k \leq x} p_X(k)$$
+
+                    From CDF to PMF:
+                    $$p_X(x) = F_X(x) - F_X(x^-)$$
+                    $$\text{where } F_X(x^-) \text{ is the left limit}$$
+
+                    <strong>For Continuous Random Variables:</strong><br>
+                    From PDF to CDF:
+                    $$F_X(x) = \int_{-\infty}^x f_X(t) \, dt$$
+
+                    From CDF to PDF:
+                    $$f_X(x) = \frac{dF_X(x)}{dx}$$
+                    $$\text{(derivative of CDF is PDF)}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: CDF for Fair Die</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Outcome of fair six-sided die</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PMF:</strong>
+                    $$p_X(k) = \frac{1}{6} \quad \text{for } k \in \{1,2,3,4,5,6\}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>CDF:</strong>
+                    $$F_X(x) = \begin{cases}
+                    0 & \text{if } x < 1 \\
+                    \frac{1}{6} & \text{if } 1 \leq x < 2 \\
+                    \frac{2}{6} & \text{if } 2 \leq x < 3 \\
+                    \frac{3}{6} & \text{if } 3 \leq x < 4 \\
+                    \frac{4}{6} & \text{if } 4 \leq x < 5 \\
+                    \frac{5}{6} & \text{if } 5 \leq x < 6 \\
+                    1 & \text{if } x \geq 6
+                    \end{cases}$$
+                </div>
+
+                <div style="overflow-x: auto; margin: 20px 0;">
+                    <table style="width: 100%; border-collapse: collapse; background: white;">
+                        <thead style="background: #f5f5f5;">
+                            <tr>
+                                <th style="padding: 12px; border: 1px solid #ddd;">$x$</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">$F_X(x) = P(X \leq x)$</th>
+                                <th style="padding: 12px; border: 1px solid #ddd;">Interpretation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$x = 2.5$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$\frac{2}{6} = 0.333$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">Prob. of rolling ≤ 2</td>
+                            </tr>
+                            <tr style="background: #fafafa;">
+                                <td style="padding: 12px; border: 1px solid #ddd;">$x = 4$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$\frac{4}{6} = 0.667$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">Prob. of rolling ≤ 4</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$x = 10$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">$1$</td>
+                                <td style="padding: 12px; border: 1px solid #ddd;">Certain (all outcomes ≤ 10)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Visualization:</strong>
+                    $$\text{CDF for discrete variables is a step function with jumps at each possible value}$$
+                    $$\text{Jump size equals PMF at that point}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Example: CDF for Uniform[0,1]</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Random Variable $X$:</strong> Uniform on $[0,1]$</p>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>PDF:</strong>
+                    $$f_X(x) = 1 \quad \text{for } x \in [0,1]$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>CDF:</strong>
+                    $$F_X(x) = \begin{cases}
+                    0 & \text{if } x < 0 \\
+                    x & \text{if } 0 \leq x \leq 1 \\
+                    1 & \text{if } x > 1
+                    \end{cases}$$
+
+                    <strong>Derivation for $0 \leq x \leq 1$:</strong>
+                    $$F_X(x) = \int_{-\infty}^x f_X(t) \, dt = \int_0^x 1 \, dt = x$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Examples:</strong>
+                    $$F_X(0.3) = 0.3 \quad \rightarrow \quad \text{30% chance } X \leq 0.3$$
+                    $$F_X(0.7) = 0.7 \quad \rightarrow \quad \text{70% chance } X \leq 0.7$$
+                    $$F_X(-1) = 0 \quad \rightarrow \quad \text{Impossible for } X \leq -1$$
+                    $$F_X(2) = 1 \quad \rightarrow \quad \text{Certain that } X \leq 2$$
+                </div>
+
+                <div style="background: #d4edda; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Verification (PDF from CDF):</strong><br>
+                    $$f_X(x) = \frac{dF_X(x)}{dx} = \frac{d(x)}{dx} = 1 \quad \text{for } x \in [0,1] \quad \checkmark$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Using CDF for Probability Calculations</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div class="formula-box">
+                    <div class="label">Important Formulas</div>
+                    <div style="font-size: 18px; margin: 15px 0;">
+                        $$P(a < X \leq b) = F_X(b) - F_X(a)$$
+                        $$P(X > a) = 1 - F_X(a)$$
+                        $$P(X < a) = F_X(a^-)$$
+                    </div>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example with Uniform[0,1]:</strong>
+                    $$P(0.2 < X \leq 0.7) = F_X(0.7) - F_X(0.2) = 0.7 - 0.2 = 0.5$$
+                    $$P(X > 0.6) = 1 - F_X(0.6) = 1 - 0.6 = 0.4$$
+                    $$P(X \leq 0.25) = F_X(0.25) = 0.25$$
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Comparison: Discrete vs Continuous</h3>
+
+            <table style="width: 100%; border-collapse: collapse; background: white;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Property</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Discrete</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Continuous</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Values</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Countable set</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Interval (uncountable)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Distribution</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">PMF (Probability Mass)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">PDF (Probability Density)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Exact probability</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$P(X = x) = p_X(x)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$P(X = x) = 0$</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Interval probability</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\sum_{k=a}^b p_X(k)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\int_a^b f_X(x) \, dx$</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Normalization</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\sum_{\text{all } x} p_X(x) = 1$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$\int_{-\infty}^{\infty} f_X(x) \, dx = 1$</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>CDF formula</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$F_X(x) = \sum_{k \leq x} p_X(k)$</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">$F_X(x) = \int_{-\infty}^x f_X(t) \, dt$</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>CDF shape</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Step function (jumps)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Smooth curve</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Examples</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Coin flips, dice, counts</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Height, time, temperature</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights</h3>
+            <div class="info-text">
+                <strong>Random Variables Map Outcomes to Numbers:</strong><br>
+                This allows us to use calculus and algebra to analyze random events mathematically.<br><br>
+
+                <strong>PMF vs PDF - Critical Difference:</strong><br>
+                PMF gives exact probabilities ($P(X=x)$), but PDF gives densities. For continuous variables, $P(X=x) = 0$ always!<br><br>
+
+                <strong>PDF Can Exceed 1:</strong><br>
+                Common misconception - PDF values can be > 1 because they are densities, not probabilities. Only integrals (areas) are probabilities.<br><br>
+
+                <strong>CDF is Universal:</strong><br>
+                Works for both discrete and continuous. Always non-decreasing, goes from 0 to 1. You can always recover PMF/PDF from CDF.<br><br>
+
+                <strong>Discrete: Sum, Continuous: Integrate:</strong><br>
+                This is the fundamental difference in calculations. Discrete uses sums ($\sum$), continuous uses integrals ($\int$).<br><br>
+
+                <strong>Endpoints Don't Matter for Continuous:</strong><br>
+                $P(a < X < b) = P(a \leq X \leq b)$ for continuous variables (since $P(X=a) = 0$). This is NOT true for discrete!<br><br>
+
+                <strong>CDF Always Defined:</strong><br>
+                Even for mixed distributions (part discrete, part continuous), CDF is always well-defined. It's the most general description.<br><br>
+
+                <strong>Visualization:</strong><br>
+                PMF: vertical bars at discrete points<br>
+                PDF: smooth curve, area under curve = probability<br>
+                CDF (discrete): step function<br>
+                CDF (continuous): smooth S-shaped curve
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+</body>
+</html>
