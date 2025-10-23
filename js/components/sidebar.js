@@ -73,6 +73,14 @@ function createSidebar() {
                     class="algorithm ${currentPath.includes('feature-engineering') ? 'active' : ''}">
                         Feature Engineering
                     </a>
+                    <a href="${getBasePath()}pages/ml/random-forest.html"
+                    class="algorithm ${currentPath.includes('random-forest') ? 'active' : ''}">
+                        Random Forest
+                    </a>
+                    <a href="${getBasePath()}pages/ml/gradient-boosting.html"
+                    class="algorithm ${currentPath.includes('gradient-boosting') ? 'active' : ''}">
+                        Gradient Boosting
+                    </a>
                 </div>
 
                 <div class="category ${currentPath.includes('/dl/') ? 'active' : ''}" onclick="toggleAlgorithmList('dl-list')">
@@ -95,10 +103,14 @@ function createSidebar() {
                     class="algorithm ${currentPath.includes('regularization') ? 'active' : ''}">
                         Regularization (L1, L2, Dropout)
                     </a>
+                    <a href="${getBasePath()}pages/dl/optimization-algorithms.html"
+                    class="algorithm ${currentPath.includes('optimization-algorithms') ? 'active' : ''}">
+                        Optimization Algorithms
+                    </a>
                 </div>
 
                 <div class="category ${currentPath.includes('/cv/') ? 'active' : ''}" onclick="toggleAlgorithmList('cv-list')">
-                    👁️ Computer Vision
+                    👁️ Computer Vision (3D)
                 </div>
                 <div class="algorithm-list ${currentPath.includes('/cv/') ? 'show' : ''}" id="cv-list">
                     <a href="${getBasePath()}pages/cv/camera-models.html"
@@ -124,6 +136,60 @@ function createSidebar() {
                     <a href="${getBasePath()}pages/cv/3d-data-representations.html"
                     class="algorithm ${currentPath.includes('3d-data-representations') ? 'active' : ''}">
                         3D Data Representations
+                    </a>
+                </div>
+
+                <div class="category ${currentPath.includes('/cv-classic/') ? 'active' : ''}" onclick="toggleAlgorithmList('cv-classic-list')">
+                    📷 Classic Computer Vision
+                </div>
+                <div class="algorithm-list ${currentPath.includes('/cv-classic/') ? 'show' : ''}" id="cv-classic-list">
+                    <a href="${getBasePath()}pages/cv-classic/image-processing-fundamentals.html"
+                    class="algorithm ${currentPath.includes('image-processing-fundamentals') ? 'active' : ''}">
+                        Image Processing Fundamentals
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/filtering-fundamentals.html"
+                    class="algorithm ${currentPath.includes('filtering-fundamentals') ? 'active' : ''}">
+                        Filtering Fundamentals
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/gaussian-median-filters.html"
+                    class="algorithm ${currentPath.includes('gaussian-median-filters') ? 'active' : ''}">
+                        Gaussian & Median Filters
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/bilateral-filter.html"
+                    class="algorithm ${currentPath.includes('bilateral-filter') ? 'active' : ''}">
+                        Bilateral Filter
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/morphology.html"
+                    class="algorithm ${currentPath.includes('morphology') ? 'active' : ''}">
+                        Morphological Operations
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/edge-detection.html"
+                    class="algorithm ${currentPath.includes('edge-detection') ? 'active' : ''}">
+                        Edge Detection
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/corner-detection.html"
+                    class="algorithm ${currentPath.includes('corner-detection') ? 'active' : ''}">
+                        Corner Detection
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/feature-descriptors.html"
+                    class="algorithm ${currentPath.includes('feature-descriptors') ? 'active' : ''}">
+                        Feature Descriptors
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/feature-matching.html"
+                    class="algorithm ${currentPath.includes('feature-matching') ? 'active' : ''}">
+                        Feature Matching
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/template-matching.html"
+                    class="algorithm ${currentPath.includes('template-matching') ? 'active' : ''}">
+                        Template Matching
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/optical-flow.html"
+                    class="algorithm ${currentPath.includes('optical-flow') ? 'active' : ''}">
+                        Optical Flow
+                    </a>
+                    <a href="${getBasePath()}pages/cv-classic/geometric-transformations.html"
+                    class="algorithm ${currentPath.includes('geometric-transformations') ? 'active' : ''}">
+                        Geometric Transformations
                     </a>
                 </div>
                 
@@ -161,9 +227,43 @@ function createSidebar() {
                     class="algorithm ${currentPath.includes('transformers-attention') ? 'active' : ''}">
                         Transformers & Attention
                     </a>
+                    <a href="${getBasePath()}pages/llm/prompt-engineering.html"
+                    class="algorithm ${currentPath.includes('prompt-engineering') ? 'active' : ''}">
+                        Prompt Engineering
+                    </a>
+                    <a href="${getBasePath()}pages/llm/tokenization-embeddings.html"
+                    class="algorithm ${currentPath.includes('tokenization-embeddings') ? 'active' : ''}">
+                        Tokenization & Embeddings
+                    </a>
+                    <a href="${getBasePath()}pages/llm/fine-tuning-methods.html"
+                    class="algorithm ${currentPath.includes('fine-tuning-methods') ? 'active' : ''}">
+                        Fine-tuning Methods
+                    </a>
+                    <a href="${getBasePath()}pages/llm/evaluation-metrics.html"
+                    class="algorithm ${currentPath.includes('evaluation-metrics') ? 'active' : ''}">
+                        Evaluation & Metrics
+                    </a>
                     <a href="${getBasePath()}pages/llm/llm-function-calling.html"
                     class="algorithm ${currentPath.includes('llm-function-calling') ? 'active' : ''}">
                         Function Calling & RAG
+                    </a>
+                    <a href="${getBasePath()}pages/llm/advanced-rag.html"
+                    class="algorithm ${currentPath.includes('advanced-rag') ? 'active' : ''}">
+                        Advanced RAG Techniques
+                    </a>
+                    <a href="${getBasePath()}pages/llm/inference-optimization.html"
+                    class="algorithm ${currentPath.includes('inference-optimization') ? 'active' : ''}">
+                        LLM Inference Optimization
+                    </a>
+                </div>
+
+                <div class="category ${currentPath.includes('/genai/') ? 'active' : ''}" onclick="toggleAlgorithmList('genai-list')">
+                    🎨 Generative AI
+                </div>
+                <div class="algorithm-list ${currentPath.includes('/genai/') ? 'show' : ''}" id="genai-list">
+                    <a href="${getBasePath()}pages/genai/gaussian-splatting.html"
+                    class="algorithm ${currentPath.includes('gaussian-splatting') ? 'active' : ''}">
+                        Gaussian Splatting
                     </a>
                 </div>
 
@@ -219,6 +319,18 @@ function createSidebar() {
                     class="algorithm ${currentPath.includes('docker') ? 'active' : ''}">
                         Docker & Containerization
                     </a>
+                    <a href="${getBasePath()}pages/deployment/ci-cd-ml.html"
+                    class="algorithm ${currentPath.includes('ci-cd-ml') ? 'active' : ''}">
+                        CI/CD for ML
+                    </a>
+                    <a href="${getBasePath()}pages/deployment/scalability-load-balancing.html"
+                    class="algorithm ${currentPath.includes('scalability-load-balancing') ? 'active' : ''}">
+                        Scalability & Load Balancing
+                    </a>
+                    <a href="${getBasePath()}pages/deployment/model-monitoring.html"
+                    class="algorithm ${currentPath.includes('model-monitoring') ? 'active' : ''}">
+                        Model Monitoring
+                    </a>
                 </div>
 
                 <div class="category ${currentPath.includes('/probability/') ? 'active' : ''}" onclick="toggleAlgorithmList('probability-list')">
@@ -236,6 +348,14 @@ function createSidebar() {
                     <a href="${getBasePath()}pages/probability/lln-clt.html"
                     class="algorithm ${currentPath.includes('lln-clt') ? 'active' : ''}">
                         Law of Large Numbers & CLT
+                    </a>
+                    <a href="${getBasePath()}pages/probability/bayes-theorem.html"
+                    class="algorithm ${currentPath.includes('bayes-theorem') ? 'active' : ''}">
+                        Bayes' Theorem
+                    </a>
+                    <a href="${getBasePath()}pages/probability/joint-conditional-distributions.html"
+                    class="algorithm ${currentPath.includes('joint-conditional-distributions') ? 'active' : ''}">
+                        Joint & Conditional Distributions
                     </a>
                 </div>
             </nav>
