@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Forest - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Random Forest</h2>
+            <p>Ensemble learning with bagging and random feature selection</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is Random Forest?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                Random Forest is an ensemble learning method that constructs multiple decision trees during training and outputs the mode (classification) or mean (regression) of their predictions. It combines bagging (bootstrap aggregating) with random feature selection to create diverse trees that collectively make more accurate and robust predictions than any individual tree. Random Forests are one of the most popular and effective machine learning algorithms, known for their high accuracy, resistance to overfitting, and ability to handle large datasets with many features.
+            </p>
+        </div>
+
+        <!-- Core Concept -->
+        <div class="section">
+            <h3>Core Concept: Ensemble of Decision Trees</h3>
+
+            <div class="formula-box">
+                <div class="label">Random Forest Prediction</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>Classification (mode):</strong>
+                    $$\hat{y} = \text{mode}\{h_1(\mathbf{x}), h_2(\mathbf{x}), \ldots, h_B(\mathbf{x})\}$$
+                </div>
+                <div style="margin-top: 15px;">
+                    <strong>Regression (mean):</strong>
+                    $$\hat{y} = \frac{1}{B} \sum_{b=1}^{B} h_b(\mathbf{x})$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( h_b \) = individual decision tree, \( B \) = number of trees (e.g., 100, 500)
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Two Key Sources of Randomness</h4>
+                <ol style="line-height: 1.8;">
+                    <li><strong>Bootstrap Sampling (Bagging):</strong> Each tree is trained on a random sample of the data (with replacement)</li>
+                    <li><strong>Random Feature Selection:</strong> At each split, only a random subset of features is considered</li>
+                </ol>
+                <p style="margin-top: 15px;"><strong>Result:</strong> Trees are diverse (decorrelated), reducing variance while maintaining low bias.</p>
+            </div>
+        </div>
+
+        <!-- Algorithm Steps -->
+        <div class="section">
+            <h3>Random Forest Algorithm</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Training Procedure</h4>
+                <p><strong>Input:</strong> Dataset \( D = \{(\mathbf{x}_i, y_i)\}_{i=1}^N \), number of trees \( B \), max features \( m \)</p>
+
+                <ol style="line-height: 2.0; margin-top: 15px;">
+                    <li><strong>For b = 1 to B:</strong>
+                        <ul style="margin-top: 10px;">
+                            <li>Draw a bootstrap sample \( D_b \) of size \( N \) from \( D \) (sample with replacement)</li>
+                            <li>Grow a decision tree \( h_b \) on \( D_b \):
+                                <ul style="margin-top: 5px;">
+                                    <li>At each node, randomly select \( m \) features from total \( p \) features</li>
+                                    <li>Choose the best split among these \( m \) features</li>
+                                    <li>Split node and repeat recursively</li>
+                                    <li>Grow tree to maximum depth (no pruning)</li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+                    <li><strong>Return:</strong> Ensemble of trees \( \{h_1, h_2, \ldots, h_B\} \)</li>
+                </ol>
+
+                <p style="margin-top: 20px;"><strong>Prediction:</strong> Aggregate predictions from all trees (majority vote or average)</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Hyperparameters</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>\( B \) (n_estimators):</strong> Number of trees (100-500, more is better but diminishing returns)</li>
+                    <li><strong>\( m \) (max_features):</strong> Number of features to consider at each split
+                        <ul style="margin-top: 5px;">
+                            <li>Classification: \( m = \sqrt{p} \) (default)</li>
+                            <li>Regression: \( m = p/3 \) (default)</li>
+                        </ul>
+                    </li>
+                    <li><strong>max_depth:</strong> Maximum tree depth (None = grow fully, or set limit)</li>
+                    <li><strong>min_samples_split:</strong> Minimum samples required to split (default 2)</li>
+                    <li><strong>min_samples_leaf:</strong> Minimum samples in leaf node (default 1)</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Bootstrap Sampling -->
+        <div class="section">
+            <h3>1. Bootstrap Sampling (Bagging)</h3>
+
+            <p>Each tree is trained on a bootstrap sample: a random sample of \( N \) instances drawn with replacement from the original dataset.</p>
+
+            <div class="formula-box">
+                <div class="label">Bootstrap Sample</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$D_b = \{(\mathbf{x}_{i_1}, y_{i_1}), (\mathbf{x}_{i_2}, y_{i_2}), \ldots, (\mathbf{x}_{i_N}, y_{i_N})\}$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where each \( i_j \) is sampled uniformly from \( \{1, 2, \ldots, N\} \) with replacement
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Out-of-Bag (OOB) Samples</h4>
+                <p>On average, about 63.2% of unique samples appear in each bootstrap sample. The remaining ~36.8% are "out-of-bag" (OOB) samples.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Probability of Being Selected</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$P(\text{not selected in one draw}) = 1 - \frac{1}{N}$$
+                    </div>
+                    <div style="margin-top: 10px;">
+                        $$P(\text{not selected in } N \text{ draws}) = \left(1 - \frac{1}{N}\right)^N \approx e^{-1} \approx 0.368$$
+                    </div>
+                </div>
+
+                <p><strong>OOB Error Estimation:</strong> Use OOB samples as a validation set for each tree → free cross-validation!</p>
+            </div>
+
+            <div class="code-box">import numpy as np
+
+def bootstrap_sample(X, y, random_state=None):
+    """
+    Create a bootstrap sample from dataset.
+
+    Args:
+        X: Features (N x p)
+        y: Labels (N,)
+        random_state: Random seed
+
+    Returns:
+        X_bootstrap, y_bootstrap, oob_indices
+    """
+    np.random.seed(random_state)
+    N = len(X)
+
+    # Sample indices with replacement
+    bootstrap_indices = np.random.choice(N, size=N, replace=True)
+
+    # OOB samples (not selected)
+    all_indices = set(range(N))
+    oob_indices = list(all_indices - set(bootstrap_indices))
+
+    X_bootstrap = X[bootstrap_indices]
+    y_bootstrap = y[bootstrap_indices]
+
+    return X_bootstrap, y_bootstrap, oob_indices
+
+# Example
+X = np.array([[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]])
+y = np.array([0, 0, 1, 1, 1])
+
+X_boot, y_boot, oob = bootstrap_sample(X, y, random_state=42)
+
+print(f"Original size: {len(X)}")
+print(f"Bootstrap size: {len(X_boot)}")
+print(f"Unique samples in bootstrap: {len(np.unique(X_boot, axis=0))}")
+print(f"OOB samples: {len(oob)} ({len(oob)/len(X)*100:.1f}%)")
+</div>
+        </div>
+
+        <!-- Random Feature Selection -->
+        <div class="section">
+            <h3>2. Random Feature Selection</h3>
+
+            <p>At each node split, only a random subset of \( m \) features (out of \( p \) total) is considered for the best split.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Why Random Features?</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Decorrelates trees:</strong> Prevents all trees from using the same strong predictors</li>
+                    <li><strong>Reduces variance:</strong> Diverse trees average out individual errors</li>
+                    <li><strong>Handles irrelevant features:</strong> Less likely to split on noise</li>
+                    <li><strong>Computational efficiency:</strong> Fewer features to evaluate at each split</li>
+                </ul>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 Key Insight:</strong> If one or few features are very strong predictors, all bagged trees would use them at the top splits, making trees correlated. Random feature selection breaks this correlation.
+            </div>
+
+            <div class="code-box">import numpy as np
+
+def get_random_features(n_features_total, n_features_subset, random_state=None):
+    """
+    Randomly select a subset of features.
+
+    Args:
+        n_features_total: Total number of features (p)
+        n_features_subset: Number of features to select (m)
+        random_state: Random seed
+
+    Returns:
+        Array of selected feature indices
+    """
+    np.random.seed(random_state)
+    return np.random.choice(n_features_total, size=n_features_subset, replace=False)
+
+# Example: Choose sqrt(p) features for classification
+p = 100  # Total features
+m = int(np.sqrt(p))  # 10 features
+
+selected_features = get_random_features(p, m, random_state=42)
+print(f"Selected {len(selected_features)} features from {p} total")
+print(f"Feature indices: {selected_features[:10]}...")
+</div>
+        </div>
+
+        <!-- Complete Implementation -->
+        <div class="section">
+            <h3>3. Complete Random Forest Implementation</h3>
+
+            <div class="code-box">import numpy as np
+from collections import Counter
+
+class DecisionTreeNode:
+    """A node in the decision tree."""
+    def __init__(self, feature=None, threshold=None, left=None, right=None, value=None):
+        self.feature = feature      # Feature index to split on
+        self.threshold = threshold  # Threshold value for split
+        self.left = left           # Left child
+        self.right = right         # Right child
+        self.value = value         # Leaf value (for leaf nodes)
+
+class DecisionTree:
+    """Decision tree for Random Forest."""
+    def __init__(self, max_depth=None, min_samples_split=2, n_features=None):
+        self.max_depth = max_depth
+        self.min_samples_split = min_samples_split
+        self.n_features = n_features  # Number of features to consider at each split
+        self.root = None
+
+    def fit(self, X, y):
+        """Build the decision tree."""
+        self.n_classes = len(np.unique(y))
+        self.n_features_total = X.shape[1]
+
+        # If n_features not specified, use all features
+        if self.n_features is None:
+            self.n_features = self.n_features_total
+        else:
+            self.n_features = min(self.n_features, self.n_features_total)
+
+        # Grow tree
+        self.root = self._grow_tree(X, y, depth=0)
+
+    def _grow_tree(self, X, y, depth):
+        """Recursively grow the decision tree."""
+        n_samples, n_features = X.shape
+        n_labels = len(np.unique(y))
+
+        # Stopping criteria
+        if (depth >= self.max_depth if self.max_depth else False) or \
+           n_labels == 1 or \
+           n_samples < self.min_samples_split:
+            # Create leaf node with majority class
+            leaf_value = Counter(y).most_common(1)[0][0]
+            return DecisionTreeNode(value=leaf_value)
+
+        # Random feature selection
+        feature_indices = np.random.choice(n_features, self.n_features, replace=False)
+
+        # Find best split among random features
+        best_feature, best_threshold = self._best_split(X, y, feature_indices)
+
+        if best_feature is None:
+            leaf_value = Counter(y).most_common(1)[0][0]
+            return DecisionTreeNode(value=leaf_value)
+
+        # Split data
+        left_indices = X[:, best_feature] < best_threshold
+        right_indices = ~left_indices
+
+        # Recursively grow left and right subtrees
+        left = self._grow_tree(X[left_indices], y[left_indices], depth + 1)
+        right = self._grow_tree(X[right_indices], y[right_indices], depth + 1)
+
+        return DecisionTreeNode(best_feature, best_threshold, left, right)
+
+    def _best_split(self, X, y, feature_indices):
+        """Find the best split among candidate features."""
+        best_gain = -1
+        best_feature = None
+        best_threshold = None
+
+        for feature in feature_indices:
+            thresholds = np.unique(X[:, feature])
+
+            for threshold in thresholds:
+                # Split data
+                left_mask = X[:, feature] < threshold
+                right_mask = ~left_mask
+
+                if np.sum(left_mask) == 0 or np.sum(right_mask) == 0:
+                    continue
+
+                # Calculate information gain
+                gain = self._information_gain(y, y[left_mask], y[right_mask])
+
+                if gain > best_gain:
+                    best_gain = gain
+                    best_feature = feature
+                    best_threshold = threshold
+
+        return best_feature, best_threshold
+
+    def _information_gain(self, parent, left, right):
+        """Calculate information gain from a split."""
+        p_left = len(left) / len(parent)
+        p_right = len(right) / len(parent)
+
+        gain = self._gini(parent) - (p_left * self._gini(left) + p_right * self._gini(right))
+        return gain
+
+    def _gini(self, y):
+        """Calculate Gini impurity."""
+        if len(y) == 0:
+            return 0
+
+        counts = np.bincount(y)
+        probabilities = counts / len(y)
+        gini = 1 - np.sum(probabilities ** 2)
+        return gini
+
+    def predict(self, X):
+        """Predict class labels."""
+        return np.array([self._traverse_tree(x, self.root) for x in X])
+
+    def _traverse_tree(self, x, node):
+        """Traverse tree to get prediction for single sample."""
+        if node.value is not None:
+            return node.value
+
+        if x[node.feature] < node.threshold:
+            return self._traverse_tree(x, node.left)
+        return self._traverse_tree(x, node.right)
+
+
+class RandomForest:
+    """Random Forest Classifier."""
+    def __init__(self, n_estimators=100, max_depth=None, min_samples_split=2,
+                 max_features='sqrt', bootstrap=True, oob_score=False):
+        self.n_estimators = n_estimators
+        self.max_depth = max_depth
+        self.min_samples_split = min_samples_split
+        self.max_features = max_features
+        self.bootstrap = bootstrap
+        self.oob_score = oob_score
+        self.trees = []
+        self.oob_predictions = None
+
+    def fit(self, X, y):
+        """Train the random forest."""
+        self.trees = []
+        n_samples, n_features = X.shape
+
+        # Determine number of features for each split
+        if self.max_features == 'sqrt':
+            n_features_split = int(np.sqrt(n_features))
+        elif self.max_features == 'log2':
+            n_features_split = int(np.log2(n_features))
+        elif isinstance(self.max_features, int):
+            n_features_split = self.max_features
+        else:
+            n_features_split = n_features
+
+        # OOB tracking
+        if self.oob_score:
+            oob_counts = np.zeros((n_samples, len(np.unique(y))))
+            oob_decision_function = np.zeros((n_samples, len(np.unique(y))))
+
+        # Train each tree
+        for i in range(self.n_estimators):
+            # Bootstrap sampling
+            if self.bootstrap:
+                indices = np.random.choice(n_samples, n_samples, replace=True)
+                oob_indices = list(set(range(n_samples)) - set(indices))
+                X_sample = X[indices]
+                y_sample = y[indices]
+            else:
+                X_sample = X
+                y_sample = y
+                oob_indices = []
+
+            # Train tree
+            tree = DecisionTree(
+                max_depth=self.max_depth,
+                min_samples_split=self.min_samples_split,
+                n_features=n_features_split
+            )
+            tree.fit(X_sample, y_sample)
+            self.trees.append(tree)
+
+            # OOB predictions
+            if self.oob_score and len(oob_indices) > 0:
+                oob_pred = tree.predict(X[oob_indices])
+                for idx, pred in zip(oob_indices, oob_pred):
+                    oob_decision_function[idx, pred] += 1
+
+        # Calculate OOB score
+        if self.oob_score:
+            oob_predictions = np.argmax(oob_decision_function, axis=1)
+            mask = np.sum(oob_decision_function, axis=1) > 0  # Samples that were OOB at least once
+            self.oob_score_ = np.mean(oob_predictions[mask] == y[mask])
+        else:
+            self.oob_score_ = None
+
+    def predict(self, X):
+        """Predict class labels by majority voting."""
+        # Get predictions from all trees
+        tree_predictions = np.array([tree.predict(X) for tree in self.trees])
+
+        # Majority vote
+        predictions = []
+        for i in range(X.shape[0]):
+            votes = tree_predictions[:, i]
+            predictions.append(Counter(votes).most_common(1)[0][0])
+
+        return np.array(predictions)
+
+    def predict_proba(self, X):
+        """Predict class probabilities."""
+        tree_predictions = np.array([tree.predict(X) for tree in self.trees])
+
+        probabilities = []
+        for i in range(X.shape[0]):
+            votes = tree_predictions[:, i]
+            vote_counts = Counter(votes)
+            total_votes = len(votes)
+
+            # Convert to probability distribution
+            probs = np.zeros(len(np.unique(self.trees[0].root.value if hasattr(self.trees[0].root, 'value') else 2)))
+            for cls, count in vote_counts.items():
+                probs[cls] = count / total_votes
+
+            probabilities.append(probs)
+
+        return np.array(probabilities)
+
+
+# Example usage
+if __name__ == "__main__":
+    from sklearn.datasets import make_classification
+    from sklearn.model_selection import train_test_split
+    from sklearn.metrics import accuracy_score
+
+    # Generate dataset
+    X, y = make_classification(n_samples=1000, n_features=20, n_informative=15,
+                               n_redundant=5, random_state=42)
+
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+    # Train Random Forest
+    rf = RandomForest(n_estimators=100, max_depth=10, max_features='sqrt',
+                     bootstrap=True, oob_score=True)
+    rf.fit(X_train, y_train)
+
+    # Predictions
+    y_pred = rf.predict(X_test)
+
+    # Evaluate
+    accuracy = accuracy_score(y_test, y_pred)
+    print(f"Test Accuracy: {accuracy:.4f}")
+    if rf.oob_score_:
+        print(f"OOB Score: {rf.oob_score_:.4f}")
+</div>
+        </div>
+
+        <!-- Scikit-learn Usage -->
+        <div class="section">
+            <h3>4. Using Scikit-learn RandomForestClassifier</h3>
+
+            <div class="code-box">from sklearn.ensemble import RandomForestClassifier
+from sklearn.datasets import load_iris, load_boston
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+import numpy as np
+
+# Load data
+iris = load_iris()
+X, y = iris.data, iris.target
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+# ===== Basic Random Forest Classifier =====
+rf_clf = RandomForestClassifier(
+    n_estimators=100,        # Number of trees
+    max_depth=None,          # Grow trees fully
+    max_features='sqrt',     # sqrt(n_features) per split
+    min_samples_split=2,     # Minimum samples to split
+    min_samples_leaf=1,      # Minimum samples in leaf
+    bootstrap=True,          # Use bootstrap sampling
+    oob_score=True,          # Calculate OOB score
+    n_jobs=-1,               # Use all CPU cores
+    random_state=42
+)
+
+# Train
+rf_clf.fit(X_train, y_train)
+
+# Predict
+y_pred = rf_clf.predict(X_test)
+y_proba = rf_clf.predict_proba(X_test)
+
+# Evaluate
+accuracy = accuracy_score(y_test, y_pred)
+print(f"Test Accuracy: {accuracy:.4f}")
+print(f"OOB Score: {rf_clf.oob_score_:.4f}")
+print("\nClassification Report:")
+print(classification_report(y_test, y_pred, target_names=iris.target_names))
+
+# Confusion Matrix
+print("\nConfusion Matrix:")
+print(confusion_matrix(y_test, y_pred))
+
+# Cross-validation
+cv_scores = cross_val_score(rf_clf, X, y, cv=5)
+print(f"\nCross-validation scores: {cv_scores}")
+print(f"Mean CV score: {cv_scores.mean():.4f} (+/- {cv_scores.std() * 2:.4f})")
+</div>
+        </div>
+
+        <!-- Random Forest Regressor -->
+        <div class="section">
+            <h3>5. Random Forest for Regression</h3>
+
+            <p>For regression tasks, Random Forest averages predictions from individual trees instead of voting.</p>
+
+            <div class="code-box">from sklearn.ensemble import RandomForestRegressor
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+import numpy as np
+
+# Load regression dataset
+housing = fetch_california_housing()
+X, y = housing.data, housing.target
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Random Forest Regressor
+rf_reg = RandomForestRegressor(
+    n_estimators=100,
+    max_depth=20,
+    max_features='sqrt',     # For regression, default is n_features
+    min_samples_split=5,
+    min_samples_leaf=2,
+    bootstrap=True,
+    oob_score=True,
+    n_jobs=-1,
+    random_state=42
+)
+
+# Train
+rf_reg.fit(X_train, y_train)
+
+# Predict
+y_pred = rf_reg.predict(X_test)
+
+# Evaluate
+mse = mean_squared_error(y_test, y_pred)
+rmse = np.sqrt(mse)
+mae = mean_absolute_error(y_test, y_pred)
+r2 = r2_score(y_test, y_pred)
+
+print(f"Test RMSE: {rmse:.4f}")
+print(f"Test MAE: {mae:.4f}")
+print(f"Test R²: {r2:.4f}")
+print(f"OOB Score (R²): {rf_reg.oob_score_:.4f}")
+</div>
+        </div>
+
+        <!-- Feature Importance -->
+        <div class="section">
+            <h3>6. Feature Importance</h3>
+
+            <p>Random Forest can measure feature importance based on how much each feature decreases impurity (Gini importance or mean decrease in impurity).</p>
+
+            <div class="formula-box">
+                <div class="label">Feature Importance (Gini Importance)</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$\text{Importance}(f) = \frac{1}{B} \sum_{b=1}^{B} \sum_{t \in T_b} \Delta i(t, f)$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( \Delta i(t, f) \) = decrease in impurity when feature \( f \) is used at node \( t \)
+                </div>
+            </div>
+
+            <div class="code-box">from sklearn.ensemble import RandomForestClassifier
+from sklearn.datasets import load_iris
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Load data
+iris = load_iris()
+X, y = iris.data, iris.target
+
+# Train Random Forest
+rf = RandomForestClassifier(n_estimators=100, random_state=42)
+rf.fit(X, y)
+
+# Get feature importances
+importances = rf.feature_importances_
+indices = np.argsort(importances)[::-1]
+
+# Print feature ranking
+print("Feature ranking:")
+for i, idx in enumerate(indices):
+    print(f"{i+1}. {iris.feature_names[idx]}: {importances[idx]:.4f}")
+
+# Plot feature importances
+plt.figure(figsize=(10, 6))
+plt.title("Feature Importances")
+plt.bar(range(X.shape[1]), importances[indices], align='center')
+plt.xticks(range(X.shape[1]), [iris.feature_names[i] for i in indices], rotation=45)
+plt.xlabel("Feature")
+plt.ylabel("Importance")
+plt.tight_layout()
+plt.show()
+
+# Alternative: Permutation importance (more reliable)
+from sklearn.inspection import permutation_importance
+
+perm_importance = permutation_importance(rf, X, y, n_repeats=10, random_state=42)
+
+print("\nPermutation Importance:")
+for i, idx in enumerate(indices):
+    print(f"{iris.feature_names[idx]}: {perm_importance.importances_mean[idx]:.4f} "
+          f"(+/- {perm_importance.importances_std[idx]:.4f})")
+</div>
+        </div>
+
+        <!-- Advantages and Disadvantages -->
+        <div class="section">
+            <h3>7. Advantages and Disadvantages</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">✅ Advantages</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>High accuracy:</strong> Often competitive with state-of-the-art methods</li>
+                    <li><strong>Robust to overfitting:</strong> Averaging reduces variance</li>
+                    <li><strong>Handles non-linear relationships:</strong> Tree-based, no linearity assumptions</li>
+                    <li><strong>Works with mixed data types:</strong> Categorical and numerical features</li>
+                    <li><strong>Handles missing values:</strong> Can use surrogate splits</li>
+                    <li><strong>Feature importance:</strong> Built-in feature selection</li>
+                    <li><strong>No feature scaling needed:</strong> Tree splits are scale-invariant</li>
+                    <li><strong>Parallelizable:</strong> Trees train independently</li>
+                    <li><strong>OOB error estimate:</strong> Free validation set</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">❌ Disadvantages</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Memory intensive:</strong> Stores multiple large trees</li>
+                    <li><strong>Slow prediction:</strong> Must traverse all trees (compared to single tree)</li>
+                    <li><strong>Not interpretable:</strong> Ensemble of trees is a "black box"</li>
+                    <li><strong>Biased towards features with more levels:</strong> Categorical features with many categories</li>
+                    <li><strong>Extrapolation:</strong> Cannot predict beyond training data range (regression)</li>
+                    <li><strong>Large datasets:</strong> Training can be slow for very large datasets</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Hyperparameter Tuning -->
+        <div class="section">
+            <h3>8. Hyperparameter Tuning</h3>
+
+            <div class="code-box">from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
+from sklearn.datasets import load_iris
+import numpy as np
+
+# Load data
+iris = load_iris()
+X, y = iris.data, iris.target
+
+# ===== Grid Search =====
+param_grid = {
+    'n_estimators': [50, 100, 200],
+    'max_depth': [None, 10, 20, 30],
+    'max_features': ['sqrt', 'log2', None],
+    'min_samples_split': [2, 5, 10],
+    'min_samples_leaf': [1, 2, 4],
+    'bootstrap': [True, False]
+}
+
+rf = RandomForestClassifier(random_state=42)
+
+grid_search = GridSearchCV(
+    estimator=rf,
+    param_grid=param_grid,
+    cv=5,
+    scoring='accuracy',
+    n_jobs=-1,
+    verbose=1
+)
+
+grid_search.fit(X, y)
+
+print("Best parameters:", grid_search.best_params_)
+print("Best cross-validation score:", grid_search.best_score_)
+
+# ===== Randomized Search (faster for large param space) =====
+param_dist = {
+    'n_estimators': [int(x) for x in np.linspace(50, 500, 10)],
+    'max_depth': [None] + [int(x) for x in np.linspace(10, 100, 10)],
+    'max_features': ['sqrt', 'log2', None],
+    'min_samples_split': [2, 5, 10, 15],
+    'min_samples_leaf': [1, 2, 4, 8],
+    'bootstrap': [True, False]
+}
+
+random_search = RandomizedSearchCV(
+    estimator=rf,
+    param_distributions=param_dist,
+    n_iter=100,  # Number of random combinations to try
+    cv=5,
+    scoring='accuracy',
+    n_jobs=-1,
+    verbose=1,
+    random_state=42
+)
+
+random_search.fit(X, y)
+
+print("\nBest parameters (random search):", random_search.best_params_)
+print("Best cross-validation score:", random_search.best_score_)
+</div>
+        </div>
+
+        <!-- Comparison with Other Methods -->
+        <div class="section">
+            <h3>9. Comparison with Other Ensemble Methods</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th>Base Learner</th>
+                            <th>Training</th>
+                            <th>Diversity Source</th>
+                            <th>Speed</th>
+                            <th>Accuracy</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Random Forest</strong></td>
+                            <td>Deep decision trees</td>
+                            <td>Parallel</td>
+                            <td>Bagging + random features</td>
+                            <td>Fast training</td>
+                            <td>High</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Bagging</strong></td>
+                            <td>Any (usually trees)</td>
+                            <td>Parallel</td>
+                            <td>Bootstrap sampling</td>
+                            <td>Fast</td>
+                            <td>Good</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Gradient Boosting</strong></td>
+                            <td>Shallow trees</td>
+                            <td>Sequential</td>
+                            <td>Residual fitting</td>
+                            <td>Slower training</td>
+                            <td>Very high</td>
+                        </tr>
+                        <tr>
+                            <td><strong>AdaBoost</strong></td>
+                            <td>Weak learners</td>
+                            <td>Sequential</td>
+                            <td>Reweighting samples</td>
+                            <td>Moderate</td>
+                            <td>Good</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Extra Trees</strong></td>
+                            <td>Randomized trees</td>
+                            <td>Parallel</td>
+                            <td>Random splits + bagging</td>
+                            <td>Very fast</td>
+                            <td>High</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Practical Tips -->
+        <div class="section">
+            <h3>10. Practical Tips</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Hyperparameter Guidelines</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>n_estimators:</strong> Start with 100-500. More trees = better but diminishing returns. Monitor OOB error.</li>
+                    <li><strong>max_features:</strong> Use sqrt(p) for classification, p/3 for regression. Lower values = more diversity.</li>
+                    <li><strong>max_depth:</strong> None (fully grown) works well, but limit if overfitting or memory issues.</li>
+                    <li><strong>min_samples_split / min_samples_leaf:</strong> Increase to prevent overfitting on noisy data.</li>
+                    <li><strong>bootstrap:</strong> Always True (that's what makes it Random Forest!)</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">When to Use Random Forest</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Default choice:</strong> Good baseline for most tabular data problems</li>
+                    <li>✅ <strong>High-dimensional data:</strong> Handles many features well</li>
+                    <li>✅ <strong>Non-linear relationships:</strong> Captures complex patterns</li>
+                    <li>✅ <strong>Mixed feature types:</strong> Numerical + categorical</li>
+                    <li>✅ <strong>When interpretability not critical:</strong> Feature importance is available but not full interpretability</li>
+                    <li>❌ <strong>Very large datasets:</strong> Consider XGBoost/LightGBM for speed</li>
+                    <li>❌ <strong>Need extrapolation:</strong> Linear models better for regression beyond training range</li>
+                    <li>❌ <strong>Need interpretability:</strong> Use single decision tree or linear model</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎯 Core Algorithm</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Ensemble:</strong> Combines predictions from many decision trees</li>
+                    <li><strong>Two sources of randomness:</strong> Bootstrap sampling + random feature selection</li>
+                    <li><strong>Prediction:</strong> Majority vote (classification) or average (regression)</li>
+                    <li><strong>OOB error:</strong> Free cross-validation estimate</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">⚙️ Default Settings</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>n_estimators:</strong> 100-500</li>
+                    <li><strong>max_features:</strong> sqrt(p) for classification, p/3 for regression</li>
+                    <li><strong>max_depth:</strong> None (fully grown)</li>
+                    <li><strong>bootstrap:</strong> True</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> Random Forest is one of the best "out-of-the-box" algorithms. Often works well with minimal tuning!
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

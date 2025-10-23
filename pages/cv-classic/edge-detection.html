@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edge Detection - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <div class="main-content">
+        <h1>Edge Detection</h1>
+        <p class="subtitle">Finding boundaries and discontinuities in images: Sobel, Prewitt, Laplacian, Canny, LoG, DoG</p>
+
+        <!-- Introduction -->
+        <div class="gradient-box">
+            <h2>📖 Overview</h2>
+            <p><strong>Edge detection</strong> identifies points in an image where the <strong>intensity changes sharply</strong>. Edges correspond to object boundaries, surface orientation changes, illumination discontinuities, and texture changes.</p>
+
+            <h3>What is an Edge?</h3>
+            <p>An edge is a significant <strong>local change in intensity</strong>, typically associated with:</p>
+            <ul>
+                <li><strong>Discontinuities</strong> in depth (object boundaries)</li>
+                <li><strong>Discontinuities</strong> in surface orientation</li>
+                <li><strong>Changes</strong> in material properties</li>
+                <li><strong>Variations</strong> in illumination</li>
+            </ul>
+
+            <h3>Types of Edges</h3>
+            <div class="code-box">
+# Step edge:     __________|‾‾‾‾‾‾‾‾‾
+#                Sharp transition (e.g., object boundary)
+
+# Ramp edge:     ________/‾‾‾‾‾‾‾‾‾‾
+#                Gradual transition (e.g., shadow)
+
+# Ridge edge:    ________/‾‾\_________
+#                Peak or valley (e.g., roof line)
+
+# Roof edge:     ______/‾‾‾‾\________
+#                Two opposite ramps (e.g., corner)
+            </div>
+
+            <h3>Edge Detection Pipeline</h3>
+            <ol>
+                <li><strong>Smoothing:</strong> Reduce noise (Gaussian blur)</li>
+                <li><strong>Enhancement:</strong> Compute gradients (derivatives)</li>
+                <li><strong>Detection:</strong> Threshold gradient magnitude</li>
+                <li><strong>Localization:</strong> Thin edges to single-pixel width (optional)</li>
+            </ol>
+        </div>
+
+        <!-- Gradient-Based Fundamentals -->
+        <div class="gradient-box">
+            <h2>📐 Gradient-Based Edge Detection</h2>
+
+            <h3>Image Gradient</h3>
+            <p>The <strong>gradient</strong> of an image $I(x,y)$ points in the direction of greatest intensity increase:</p>
+
+            <div class="formula-box">
+                <strong>Gradient Vector:</strong><br>
+                $\nabla I = \begin{bmatrix} \frac{\partial I}{\partial x} \\ \frac{\partial I}{\partial y} \end{bmatrix} = \begin{bmatrix} G_x \\ G_y \end{bmatrix}$<br><br>
+
+                <strong>Gradient Magnitude:</strong><br>
+                $|\nabla I| = \sqrt{G_x^2 + G_y^2} \approx |G_x| + |G_y|$ (approximation)<br><br>
+
+                <strong>Gradient Direction:</strong><br>
+                $\theta = \arctan\left(\frac{G_y}{G_x}\right)$
+            </div>
+
+            <h3>Edge Detection Principle</h3>
+            <p>Edges occur where <strong>gradient magnitude is high</strong> (large intensity change).</p>
+
+            <h3>First-Order vs Second-Order</h3>
+            <ul>
+                <li><strong>First-order derivatives:</strong> Sobel, Prewitt, Roberts (gradient-based)</li>
+                <li><strong>Second-order derivatives:</strong> Laplacian, LoG (zero-crossing based)</li>
+            </ul>
+        </div>
+
+        <!-- Sobel Operator -->
+        <div class="gradient-box">
+            <h2>🔷 Sobel Operator</h2>
+
+            <h3>Definition</h3>
+            <p>The <strong>Sobel operator</strong> computes the gradient using <strong>3×3 kernels</strong> that emphasize the center row/column. It's the most widely used edge detector.</p>
+
+            <h3>Kernels</h3>
+            <div class="formula-box">
+                <strong>Horizontal (x-direction):</strong><br>
+                $G_x = \begin{bmatrix} -1 & 0 & 1 \\ -2 & 0 & 2 \\ -1 & 0 & 1 \end{bmatrix}$<br><br>
+
+                <strong>Vertical (y-direction):</strong><br>
+                $G_y = \begin{bmatrix} -1 & -2 & -1 \\ 0 & 0 & 0 \\ 1 & 2 & 1 \end{bmatrix}$<br><br>
+
+                <strong>Properties:</strong><br>
+                • Center row/column has weight 2 (smoothing effect)<br>
+                • Separable: smoothing + differentiation<br>
+                • $G_x = \begin{bmatrix} 1 \\ 2 \\ 1 \end{bmatrix} \times \begin{bmatrix} -1 & 0 & 1 \end{bmatrix}$
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Load image
+image = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Method 1: OpenCV Sobel
+sobel_x = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)  # dx=1, dy=0
+sobel_y = cv2.Sobel(image, cv2.CV_64F, 0, 1, ksize=3)  # dx=0, dy=1
+
+# Compute magnitude
+magnitude = np.sqrt(sobel_x**2 + sobel_y**2)
+magnitude = np.uint8(np.clip(magnitude, 0, 255))
+
+# Approximation (faster)
+magnitude_approx = cv2.convertScaleAbs(sobel_x) + cv2.convertScaleAbs(sobel_y)
+
+# Method 2: Manual kernel convolution
+kernel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=np.float32)
+kernel_y = np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], dtype=np.float32)
+
+sobel_x_manual = cv2.filter2D(image, cv2.CV_64F, kernel_x)
+sobel_y_manual = cv2.filter2D(image, cv2.CV_64F, kernel_y)
+
+# Gradient direction (angle)
+angle = np.arctan2(sobel_y, sobel_x) * 180 / np.pi
+            </div>
+
+            <h3>Different Kernel Sizes</h3>
+            <div class="code-box">
+# Sobel with different kernel sizes (3, 5, 7, ...)
+sobel_3 = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)
+sobel_5 = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=5)
+sobel_7 = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=7)
+
+# Larger kernels:
+# - More smoothing (noise reduction)
+# - Less localization (thicker edges)
+# - Better for noisy images
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>General edge detection:</strong> Balanced noise/edge trade-off</li>
+                <li><strong>Gradient computation:</strong> Foundation for many algorithms</li>
+                <li><strong>Feature extraction:</strong> Used in HOG, SIFT descriptors</li>
+            </ul>
+        </div>
+
+        <!-- Prewitt Operator -->
+        <div class="gradient-box">
+            <h2>🔶 Prewitt Operator</h2>
+
+            <h3>Definition</h3>
+            <p>The <strong>Prewitt operator</strong> is similar to Sobel but uses <strong>equal weights</strong> for all rows/columns (no center emphasis).</p>
+
+            <h3>Kernels</h3>
+            <div class="formula-box">
+                <strong>Horizontal (x-direction):</strong><br>
+                $G_x = \begin{bmatrix} -1 & 0 & 1 \\ -1 & 0 & 1 \\ -1 & 0 & 1 \end{bmatrix}$<br><br>
+
+                <strong>Vertical (y-direction):</strong><br>
+                $G_y = \begin{bmatrix} -1 & -1 & -1 \\ 0 & 0 & 0 \\ 1 & 1 & 1 \end{bmatrix}$<br><br>
+
+                <strong>Difference from Sobel:</strong> All weights are 1 (uniform smoothing)
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Prewitt kernels
+kernel_x = np.array([[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]], dtype=np.float32)
+kernel_y = np.array([[-1, -1, -1], [0, 0, 0], [1, 1, 1]], dtype=np.float32)
+
+# Apply
+prewitt_x = cv2.filter2D(image, cv2.CV_64F, kernel_x)
+prewitt_y = cv2.filter2D(image, cv2.CV_64F, kernel_y)
+
+# Magnitude
+magnitude = np.sqrt(prewitt_x**2 + prewitt_y**2)
+magnitude = np.uint8(np.clip(magnitude, 0, 255))
+            </div>
+
+            <h3>Sobel vs Prewitt</h3>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Sobel</th>
+                        <th>Prewitt</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Center weight</strong></td>
+                        <td>2× (emphasized)</td>
+                        <td>1× (equal)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Smoothing</strong></td>
+                        <td>Better (Gaussian-like)</td>
+                        <td>Less smoothing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Noise sensitivity</strong></td>
+                        <td>Lower</td>
+                        <td>Higher</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Edge localization</strong></td>
+                        <td>Slightly worse</td>
+                        <td>Slightly better</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Usage</strong></td>
+                        <td>More popular</td>
+                        <td>Less common</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Laplacian -->
+        <div class="gradient-box">
+            <h2>🔺 Laplacian Operator</h2>
+
+            <h3>Definition</h3>
+            <p>The <strong>Laplacian</strong> is a <strong>second-order derivative</strong> operator that detects edges via <strong>zero-crossings</strong>. It's isotropic (rotation-invariant).</p>
+
+            <div class="formula-box">
+                <strong>Laplacian:</strong><br>
+                $\nabla^2 I = \frac{\partial^2 I}{\partial x^2} + \frac{\partial^2 I}{\partial y^2}$<br><br>
+
+                <strong>Discrete Approximation (4-neighbor):</strong><br>
+                $\nabla^2 I \approx I(x+1,y) + I(x-1,y) + I(x,y+1) + I(x,y-1) - 4I(x,y)$
+            </div>
+
+            <h3>Kernels</h3>
+            <div class="formula-box">
+                <strong>4-neighbor (basic):</strong><br>
+                $K_4 = \begin{bmatrix} 0 & 1 & 0 \\ 1 & -4 & 1 \\ 0 & 1 & 0 \end{bmatrix}$<br><br>
+
+                <strong>8-neighbor (includes diagonals):</strong><br>
+                $K_8 = \begin{bmatrix} 1 & 1 & 1 \\ 1 & -8 & 1 \\ 1 & 1 & 1 \end{bmatrix}$<br><br>
+
+                <strong>Negative version (inverted):</strong><br>
+                $K_{-4} = \begin{bmatrix} 0 & -1 & 0 \\ -1 & 4 & -1 \\ 0 & -1 & 0 \end{bmatrix}$
+            </div>
+
+            <h3>Properties</h3>
+            <ul>
+                <li><strong>Isotropic:</strong> Detects edges in all directions equally</li>
+                <li><strong>Zero-crossing:</strong> Edges at sign changes (positive to negative)</li>
+                <li><strong>Noise sensitive:</strong> Second derivative amplifies noise!</li>
+                <li><strong>No direction info:</strong> Only magnitude, no angle</li>
+            </ul>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Method 1: OpenCV Laplacian
+laplacian = cv2.Laplacian(image, cv2.CV_64F, ksize=3)
+laplacian = np.uint8(np.absolute(laplacian))
+
+# Method 2: Manual kernel
+kernel_4 = np.array([[0, 1, 0], [1, -4, 1], [0, 1, 0]], dtype=np.float32)
+laplacian_manual = cv2.filter2D(image, cv2.CV_64F, kernel_4)
+
+# Method 3: Different kernel sizes
+laplacian_5 = cv2.Laplacian(image, cv2.CV_64F, ksize=5)
+
+# Zero-crossing detection
+def zero_crossing(laplacian):
+    """Find edges via zero-crossings"""
+    # Threshold to find sign changes
+    min_val = np.minimum(0, laplacian.min())
+    max_val = np.maximum(0, laplacian.max())
+
+    # Create binary image at crossings
+    crossings = np.zeros(laplacian.shape, dtype=np.uint8)
+    # Horizontal crossings
+    crossings[:-1, :] |= ((laplacian[:-1, :] > 0) & (laplacian[1:, :] < 0))
+    crossings[:-1, :] |= ((laplacian[:-1, :] < 0) & (laplacian[1:, :] > 0))
+    # Vertical crossings
+    crossings[:, :-1] |= ((laplacian[:, :-1] > 0) & (laplacian[:, 1:] < 0))
+    crossings[:, :-1] |= ((laplacian[:, :-1] < 0) & (laplacian[:, 1:] > 0))
+
+    return crossings * 255
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Edge detection:</strong> When direction doesn't matter</li>
+                <li><strong>Sharpening:</strong> Subtract Laplacian from image</li>
+                <li><strong>Blob detection:</strong> Find regions (combined with Gaussian)</li>
+            </ul>
+        </div>
+
+        <!-- Laplacian of Gaussian (LoG) -->
+        <div class="gradient-box">
+            <h2>🎯 Laplacian of Gaussian (LoG)</h2>
+
+            <h3>Motivation</h3>
+            <p>Laplacian is <strong>very noise-sensitive</strong>. Solution: <strong>smooth first with Gaussian</strong>, then apply Laplacian.</p>
+
+            <div class="formula-box">
+                <strong>LoG:</strong><br>
+                $\text{LoG}(x, y) = \nabla^2 (G(x, y) * I(x, y)) = \nabla^2 G(x, y) * I(x, y)$<br><br>
+
+                <strong>2D LoG Function:</strong><br>
+                $\text{LoG}(x, y) = -\frac{1}{\pi\sigma^4}\left[1 - \frac{x^2 + y^2}{2\sigma^2}\right] e^{-\frac{x^2 + y^2}{2\sigma^2}}$<br><br>
+
+                where $\sigma$ controls scale (larger σ → more smoothing)
+            </div>
+
+            <h3>Properties</h3>
+            <ul>
+                <li><strong>Mexican hat:</strong> 2D LoG looks like an inverted sombrero</li>
+                <li><strong>Scale-space:</strong> Detects edges at different scales (σ)</li>
+                <li><strong>Blob detection:</strong> Finds circular regions efficiently</li>
+                <li><strong>Better SNR:</strong> Less noise than pure Laplacian</li>
+            </ul>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+from scipy import ndimage
+
+# Method 1: Gaussian blur + Laplacian
+blurred = cv2.GaussianBlur(image, (5, 5), sigma=1.4)
+log = cv2.Laplacian(blurred, cv2.CV_64F)
+
+# Method 2: Using scipy LoG filter
+log_scipy = ndimage.gaussian_laplace(image, sigma=2.0)
+
+# Method 3: Manual LoG kernel generation
+def create_log_kernel(size, sigma):
+    """Create Laplacian of Gaussian kernel"""
+    ax = np.arange(-size // 2 + 1., size // 2 + 1.)
+    xx, yy = np.meshgrid(ax, ax)
+
+    # LoG formula
+    kernel = -1 / (np.pi * sigma**4) * \
+             (1 - (xx**2 + yy**2) / (2 * sigma**2)) * \
+             np.exp(-(xx**2 + yy**2) / (2 * sigma**2))
+
+    return kernel / kernel.sum()  # Normalize
+
+log_kernel = create_log_kernel(9, sigma=1.4)
+log_manual = cv2.filter2D(image, cv2.CV_64F, log_kernel)
+
+# Edge detection via zero-crossings
+edges = zero_crossing(log)
+            </div>
+
+            <h3>Multi-Scale LoG</h3>
+            <div class="code-box">
+# Detect edges/blobs at multiple scales
+def multiscale_log(image, sigmas=[1.0, 2.0, 4.0]):
+    """Apply LoG at multiple scales"""
+    responses = []
+    for sigma in sigmas:
+        log = ndimage.gaussian_laplace(image, sigma=sigma)
+        # Normalize by sigma^2 for scale invariance
+        log_normalized = sigma**2 * np.absolute(log)
+        responses.append(log_normalized)
+
+    # Take maximum across scales
+    max_response = np.maximum.reduce(responses)
+    return max_response
+
+# Used in blob detection (SIFT, etc.)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Robust edge detection:</strong> Better noise handling than Laplacian</li>
+                <li><strong>Blob detection:</strong> Find circular/elliptical regions</li>
+                <li><strong>Scale-space analysis:</strong> Detect features at multiple scales</li>
+            </ul>
+        </div>
+
+        <!-- Difference of Gaussians (DoG) -->
+        <div class="gradient-box">
+            <h2>🐕 Difference of Gaussians (DoG)</h2>
+
+            <h3>Definition</h3>
+            <p><strong>DoG</strong> approximates LoG by subtracting two Gaussian-blurred images with different σ. It's computationally <strong>faster</strong> than LoG.</p>
+
+            <div class="formula-box">
+                <strong>DoG:</strong><br>
+                $\text{DoG}(x, y) = G(x, y, k\sigma) - G(x, y, \sigma)$<br><br>
+
+                where $k$ is the scale factor (typically $k = 1.6$)<br><br>
+
+                <strong>Approximation:</strong><br>
+                $G(x, y, k\sigma) - G(x, y, \sigma) \approx (k - 1)\sigma^2 \nabla^2 G$<br><br>
+
+                DoG approximates scale-normalized LoG!
+            </div>
+
+            <h3>Properties</h3>
+            <ul>
+                <li><strong>Faster than LoG:</strong> Two Gaussians instead of LoG kernel</li>
+                <li><strong>Used in SIFT:</strong> Keypoint detection in scale-space</li>
+                <li><strong>Band-pass filter:</strong> Removes high and low frequencies</li>
+                <li><strong>Approximates LoG:</strong> Very similar results</li>
+            </ul>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Method 1: Basic DoG
+sigma1 = 1.0
+sigma2 = 1.6 * sigma1  # k = 1.6
+
+gaussian1 = cv2.GaussianBlur(image, (0, 0), sigmaX=sigma1)
+gaussian2 = cv2.GaussianBlur(image, (0, 0), sigmaX=sigma2)
+dog = cv2.subtract(gaussian2, gaussian1)
+
+# Method 2: DoG pyramid (SIFT-style)
+def dog_pyramid(image, num_octaves=4, scales_per_octave=3):
+    """
+    Create DoG pyramid for keypoint detection
+    """
+    k = 2 ** (1.0 / scales_per_octave)
+    dog_pyramid = []
+
+    for octave in range(num_octaves):
+        # Downsample for each octave
+        octave_image = cv2.resize(image, (0, 0),
+                                  fx=1.0/(2**octave),
+                                  fy=1.0/(2**octave))
+
+        # Generate Gaussian scales
+        gaussians = []
+        sigma = 1.6
+        for scale in range(scales_per_octave + 2):
+            blurred = cv2.GaussianBlur(octave_image, (0, 0),
+                                       sigmaX=sigma)
+            gaussians.append(blurred)
+            sigma *= k
+
+        # Compute DoG
+        dogs = []
+        for i in range(len(gaussians) - 1):
+            dog = cv2.subtract(gaussians[i+1], gaussians[i])
+            dogs.append(dog)
+
+        dog_pyramid.append(dogs)
+
+    return dog_pyramid
+
+# Use for edge/blob detection
+pyramid = dog_pyramid(image)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>SIFT keypoints:</strong> Detect scale-invariant interest points</li>
+                <li><strong>Fast LoG approximation:</strong> When speed matters</li>
+                <li><strong>Band-pass filtering:</strong> Extract specific frequency bands</li>
+                <li><strong>Blob detection:</strong> Find regions of interest</li>
+            </ul>
+        </div>
+
+        <!-- Canny Edge Detector -->
+        <div class="gradient-box">
+            <h2>🏆 Canny Edge Detector</h2>
+
+            <h3>Overview</h3>
+            <p>The <strong>Canny edge detector</strong> is the <strong>gold standard</strong> for edge detection. It's a multi-stage algorithm designed to optimize:</p>
+            <ul>
+                <li><strong>Good detection:</strong> Minimize false positives and negatives</li>
+                <li><strong>Good localization:</strong> Edges close to true edges</li>
+                <li><strong>Single response:</strong> One edge per true edge (no multiple responses)</li>
+            </ul>
+
+            <h3>Algorithm Steps</h3>
+            <ol>
+                <li><strong>Noise reduction:</strong> Gaussian blur</li>
+                <li><strong>Gradient computation:</strong> Sobel operators</li>
+                <li><strong>Non-maximum suppression:</strong> Thin edges to 1-pixel width</li>
+                <li><strong>Double thresholding:</strong> Strong and weak edges</li>
+                <li><strong>Edge tracking by hysteresis:</strong> Connect weak edges to strong edges</li>
+            </ol>
+
+            <h3>Step-by-Step Explanation</h3>
+
+            <h4>Step 1: Gaussian Smoothing</h4>
+            <div class="formula-box">
+                $I_{\text{smooth}} = G_\sigma * I$<br><br>
+                Typically $\sigma = 1.4$, kernel size 5×5
+            </div>
+
+            <h4>Step 2: Gradient Calculation</h4>
+            <div class="formula-box">
+                $G_x = S_x * I_{\text{smooth}}$<br>
+                $G_y = S_y * I_{\text{smooth}}$<br><br>
+
+                $\text{Magnitude: } M = \sqrt{G_x^2 + G_y^2}$<br>
+                $\text{Angle: } \theta = \arctan(G_y / G_x)$
+            </div>
+
+            <h4>Step 3: Non-Maximum Suppression (NMS)</h4>
+            <p>For each pixel, check if it's a local maximum along the gradient direction:</p>
+            <div class="code-box">
+# Quantize gradient angle to 0°, 45°, 90°, 135°
+# Compare pixel with neighbors along gradient direction
+# If not maximum, suppress (set to 0)
+
+Example:
+  Gradient direction: 0° (horizontal)
+  Compare with left and right neighbors
+  If M(x,y) < M(x-1,y) or M(x,y) < M(x+1,y):
+      M(x,y) = 0  # Suppress
+
+Result: Thin edges (1-pixel wide)
+            </div>
+
+            <h4>Step 4: Double Thresholding</h4>
+            <div class="formula-box">
+                <strong>Two thresholds:</strong> $T_{\text{high}}$ and $T_{\text{low}}$<br><br>
+
+                • $M \geq T_{\text{high}}$: <strong>Strong edge</strong> (definite edge)<br>
+                • $T_{\text{low}} \leq M < T_{\text{high}}$: <strong>Weak edge</strong> (potential edge)<br>
+                • $M < T_{\text{low}}$: <strong>Suppressed</strong> (not an edge)<br><br>
+
+                Typical ratio: $T_{\text{high}} / T_{\text{low}} = 2:1$ or $3:1$
+            </div>
+
+            <h4>Step 5: Edge Tracking by Hysteresis</h4>
+            <p>Connect weak edges to strong edges:</p>
+            <div class="code-box">
+# Keep weak edges only if connected to strong edges
+# Recursively follow weak edges from strong edges
+
+Algorithm:
+1. Start with all strong edges (keep)
+2. For each strong edge pixel:
+   - Check 8-neighbors
+   - If neighbor is weak edge, promote to strong
+   - Recursively check that neighbor's neighbors
+3. Discard all remaining weak edges (not connected)
+
+Result: Clean, continuous edges
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Basic Canny
+edges = cv2.Canny(image, threshold1=50, threshold2=150)
+
+# Parameters:
+# - threshold1: Lower threshold (T_low)
+# - threshold2: Upper threshold (T_high)
+# - apertureSize: Sobel kernel size (default 3)
+# - L2gradient: Use L2 norm (True) or L1 (False)
+
+# More control
+edges_detailed = cv2.Canny(image,
+                           threshold1=50,
+                           threshold2=150,
+                           apertureSize=3,
+                           L2gradient=True)  # sqrt(Gx² + Gy²)
+
+# Manual implementation (simplified)
+def canny_manual(image, low_threshold=50, high_threshold=150):
+    # 1. Gaussian blur
+    blurred = cv2.GaussianBlur(image, (5, 5), sigma=1.4)
+
+    # 2. Gradients
+    sobel_x = cv2.Sobel(blurred, cv2.CV_64F, 1, 0, ksize=3)
+    sobel_y = cv2.Sobel(blurred, cv2.CV_64F, 0, 1, ksize=3)
+    magnitude = np.hypot(sobel_x, sobel_y)
+    angle = np.arctan2(sobel_y, sobel_x)
+
+    # 3. Non-maximum suppression
+    nms = non_maximum_suppression(magnitude, angle)
+
+    # 4. Double threshold
+    strong_edges, weak_edges = double_threshold(nms,
+                                                 low_threshold,
+                                                 high_threshold)
+
+    # 5. Hysteresis
+    edges = hysteresis(strong_edges, weak_edges)
+
+    return edges
+            </div>
+
+            <h3>Parameter Selection</h3>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Threshold Settings</th>
+                        <th>Effect</th>
+                        <th>Use Case</th>
+                    </tr>
+                    <tr>
+                        <td>Low thresholds (30, 90)</td>
+                        <td>More edges, more noise</td>
+                        <td>Detailed edge maps, weak edges</td>
+                    </tr>
+                    <tr>
+                        <td>Medium (50, 150)</td>
+                        <td>Balanced</td>
+                        <td>General purpose (default)</td>
+                    </tr>
+                    <tr>
+                        <td>High (100, 200)</td>
+                        <td>Fewer edges, cleaner</td>
+                        <td>Strong edges only, less noise</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Automatic Threshold Selection</h3>
+            <div class="code-box">
+def auto_canny(image, sigma=0.33):
+    """
+    Automatic Canny threshold selection
+    Based on median of pixel intensities
+    """
+    # Compute median
+    median = np.median(image)
+
+    # Set thresholds based on median
+    lower = int(max(0, (1.0 - sigma) * median))
+    upper = int(min(255, (1.0 + sigma) * median))
+
+    # Apply Canny
+    edges = cv2.Canny(image, lower, upper)
+    return edges
+
+# Usage
+edges_auto = auto_canny(image)
+            </div>
+
+            <h3>Advantages of Canny</h3>
+            <ul>
+                <li><strong>Optimal:</strong> Mathematically proven optimal under certain criteria</li>
+                <li><strong>Single-pixel edges:</strong> Thin, well-localized edges</li>
+                <li><strong>Noise robust:</strong> Gaussian smoothing + hysteresis reduces noise</li>
+                <li><strong>Continuous edges:</strong> Hysteresis connects broken edges</li>
+                <li><strong>Widely used:</strong> Industry standard for edge detection</li>
+            </ul>
+
+            <h3>Limitations</h3>
+            <ul>
+                <li><strong>Parameter sensitive:</strong> Thresholds must be tuned</li>
+                <li><strong>No semantic info:</strong> All edges treated equally</li>
+                <li><strong>Texture edges:</strong> Can detect texture as edges</li>
+                <li><strong>Computational cost:</strong> More expensive than simple operators</li>
+            </ul>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="gradient-box">
+            <h2>⚖️ Edge Detector Comparison</h2>
+
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Detector</th>
+                        <th>Type</th>
+                        <th>Noise Sensitivity</th>
+                        <th>Edge Quality</th>
+                        <th>Speed</th>
+                        <th>Parameters</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Sobel</strong></td>
+                        <td>1st order</td>
+                        <td>Moderate</td>
+                        <td>Good</td>
+                        <td>⚡⚡⚡ Fast</td>
+                        <td>Kernel size</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prewitt</strong></td>
+                        <td>1st order</td>
+                        <td>Higher</td>
+                        <td>Good</td>
+                        <td>⚡⚡⚡ Fast</td>
+                        <td>Kernel size</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Laplacian</strong></td>
+                        <td>2nd order</td>
+                        <td>Very high</td>
+                        <td>Fair</td>
+                        <td>⚡⚡⚡ Fast</td>
+                        <td>Kernel size</td>
+                    </tr>
+                    <tr>
+                        <td><strong>LoG</strong></td>
+                        <td>2nd order</td>
+                        <td>Low</td>
+                        <td>Very good</td>
+                        <td>⚡⚡ Moderate</td>
+                        <td>σ (scale)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>DoG</strong></td>
+                        <td>2nd order approx</td>
+                        <td>Low</td>
+                        <td>Very good</td>
+                        <td>⚡⚡ Moderate</td>
+                        <td>σ, k (scale)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Canny</strong></td>
+                        <td>Multi-stage</td>
+                        <td>Very low</td>
+                        <td>Excellent</td>
+                        <td>⚡ Slower</td>
+                        <td>2 thresholds, σ</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Decision Guide</h3>
+            <div class="code-box">
+# Quick gradient computation → Sobel
+sobel_edges = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)
+
+# High-quality edge map → Canny
+canny_edges = cv2.Canny(image, 50, 150)
+
+# Blob/circle detection → LoG or DoG
+log = ndimage.gaussian_laplace(image, sigma=2.0)
+
+# Real-time application → Sobel or Prewitt
+# (fastest)
+
+# Isotropic edges (no direction) → Laplacian or LoG
+
+# Feature extraction (SIFT, HOG) → Sobel gradients
+
+# Scale-space analysis → LoG or DoG pyramid
+            </div>
+        </div>
+
+        <!-- Practical Applications -->
+        <div class="gradient-box">
+            <h2>🎯 Practical Applications</h2>
+
+            <h3>1. Object Detection Pre-processing</h3>
+            <div class="code-box">
+# Use edges to find object boundaries
+edges = cv2.Canny(image, 50, 150)
+
+# Find contours
+contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL,
+                               cv2.CHAIN_APPROX_SIMPLE)
+
+# Filter by area, shape, etc.
+for contour in contours:
+    area = cv2.contourArea(contour)
+    if area > 100:  # Minimum area threshold
+        # Process contour
+        pass
+            </div>
+
+            <h3>2. Lane Detection (Autonomous Driving)</h3>
+            <div class="code-box">
+# Detect road lanes
+def detect_lanes(image):
+    # 1. Convert to grayscale
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+    # 2. Gaussian blur
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+
+    # 3. Canny edge detection
+    edges = cv2.Canny(blurred, 50, 150)
+
+    # 4. ROI mask (focus on road region)
+    mask = np.zeros_like(edges)
+    height, width = edges.shape
+    polygon = np.array([[
+        (0, height),
+        (width // 2, height // 2),
+        (width, height)
+    ]], np.int32)
+    cv2.fillPoly(mask, polygon, 255)
+    masked_edges = cv2.bitwise_and(edges, mask)
+
+    # 5. Hough transform to find lines
+    lines = cv2.HoughLinesP(masked_edges, 1, np.pi/180,
+                            threshold=50, minLineLength=100,
+                            maxLineGap=50)
+
+    return lines
+            </div>
+
+            <h3>3. Document Scanning</h3>
+            <div class="code-box">
+# Find document edges for perspective correction
+def find_document_edges(image):
+    # 1. Edge detection
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    edges = cv2.Canny(blurred, 75, 200)
+
+    # 2. Dilate to connect edges
+    kernel = np.ones((5, 5), dtype=np.uint8)
+    dilated = cv2.dilate(edges, kernel, iterations=1)
+
+    # 3. Find contours
+    contours, _ = cv2.findContours(dilated, cv2.RETR_EXTERNAL,
+                                   cv2.CHAIN_APPROX_SIMPLE)
+
+    # 4. Find largest quadrilateral
+    for contour in sorted(contours, key=cv2.contourArea, reverse=True):
+        peri = cv2.arcLength(contour, True)
+        approx = cv2.approxPolyDP(contour, 0.02 * peri, True)
+        if len(approx) == 4:
+            return approx  # Document corners
+
+    return None
+            </div>
+
+            <h3>4. Image Sharpening</h3>
+            <div class="code-box">
+# Sharpen using Laplacian
+def sharpen_laplacian(image):
+    # Compute Laplacian
+    laplacian = cv2.Laplacian(image, cv2.CV_64F)
+
+    # Subtract from original (unsharp mask)
+    sharpened = image - laplacian
+
+    return np.clip(sharpened, 0, 255).astype(np.uint8)
+
+# Or use kernel directly
+kernel_sharpen = np.array([[0, -1, 0],
+                           [-1, 5, -1],
+                           [0, -1, 0]])
+sharpened = cv2.filter2D(image, -1, kernel_sharpen)
+            </div>
+
+            <h3>5. Feature Extraction (HOG)</h3>
+            <div class="code-box">
+# Histogram of Oriented Gradients uses Sobel gradients
+def simple_hog(image, cell_size=8):
+    # Compute gradients
+    gx = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)
+    gy = cv2.Sobel(image, cv2.CV_64F, 0, 1, ksize=3)
+
+    # Magnitude and angle
+    magnitude = np.sqrt(gx**2 + gy**2)
+    angle = np.arctan2(gy, gx) * 180 / np.pi
+    angle[angle < 0] += 180  # 0-180 degrees
+
+    # Bin into orientation histogram
+    # (simplified, actual HOG is more complex)
+    bins = 9
+    hist, _ = np.histogram(angle, bins=bins, range=(0, 180),
+                          weights=magnitude)
+
+    return hist
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="gradient-box">
+            <h2>📋 Summary</h2>
+
+            <h3>Six Main Edge Detectors</h3>
+            <ol>
+                <li><strong>Sobel:</strong> 1st order, gradient-based, most popular</li>
+                <li><strong>Prewitt:</strong> 1st order, similar to Sobel, equal weights</li>
+                <li><strong>Laplacian:</strong> 2nd order, isotropic, noise-sensitive</li>
+                <li><strong>LoG:</strong> Laplacian of Gaussian, noise-robust, blob detection</li>
+                <li><strong>DoG:</strong> Difference of Gaussians, fast LoG approximation</li>
+                <li><strong>Canny:</strong> Multi-stage, optimal, industry standard</li>
+            </ol>
+
+            <h3>Quick Reference</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+from scipy import ndimage
+
+# Sobel (gradient magnitude)
+sobel_x = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)
+sobel_y = cv2.Sobel(image, cv2.CV_64F, 0, 1, ksize=3)
+magnitude = np.sqrt(sobel_x**2 + sobel_y**2)
+
+# Prewitt (manual)
+kernel_x = np.array([[-1,0,1],[-1,0,1],[-1,0,1]], dtype=np.float32)
+prewitt = cv2.filter2D(image, cv2.CV_64F, kernel_x)
+
+# Laplacian
+laplacian = cv2.Laplacian(image, cv2.CV_64F, ksize=3)
+
+# LoG (Gaussian + Laplacian)
+blurred = cv2.GaussianBlur(image, (5, 5), 1.4)
+log = cv2.Laplacian(blurred, cv2.CV_64F)
+
+# DoG (two Gaussians)
+g1 = cv2.GaussianBlur(image, (0, 0), sigma=1.0)
+g2 = cv2.GaussianBlur(image, (0, 0), sigma=1.6)
+dog = cv2.subtract(g2, g1)
+
+# Canny (best quality)
+edges = cv2.Canny(image, threshold1=50, threshold2=150)
+            </div>
+
+            <h3>When to Use Which</h3>
+            <div class="code-box">
+# Need direction info? → Sobel/Prewitt
+# Need best quality? → Canny
+# Need speed? → Sobel
+# Need rotation invariance? → Laplacian/LoG
+# Need blob detection? → LoG/DoG
+# Need scale-space? → DoG pyramid
+# Have noisy images? → LoG or Canny
+# Need thin edges? → Canny
+            </div>
+        </div>
+    </div>
+</body>
+</html>

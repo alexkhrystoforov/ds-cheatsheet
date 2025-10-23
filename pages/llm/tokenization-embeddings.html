@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tokenization & Embeddings - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Tokenization & Embeddings</h2>
+            <p>From text to tokens: BPE, WordPiece, SentencePiece, token limits, and context windows</p>
+        </div>
+
+        <div class="section">
+            <h3>Overview - Text Processing Pipeline</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔤 Tokenization: Breaking Text into Pieces</h4>
+                <p><strong>What:</strong> Converting text into numerical tokens that models can process</p>
+                <p><strong>Why it matters:</strong> LLMs don't read text - they read numbers!</p>
+                <p><strong>Key challenge:</strong> Balance between vocabulary size and representation efficiency</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Text Processing Pipeline</h4>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 15px;">
+                    <strong>Step 1: Raw Text</strong><br>
+                    "Hello, world! 🌍"<br><br>
+
+                    <strong>Step 2: Tokenization</strong><br>
+                    ["Hello", ",", " world", "!", " 🌍"] → [15496, 11, 995, 0, 12520]<br><br>
+
+                    <strong>Step 3: Embedding Lookup</strong><br>
+                    Each token ID → Dense vector (e.g., 768-dimensional)<br>
+                    15496 → [0.23, -0.45, 0.12, ..., 0.67]<br><br>
+
+                    <strong>Step 4: Model Processing</strong><br>
+                    Transformer processes these embeddings<br><br>
+
+                    <strong>Step 5: Detokenization</strong><br>
+                    [8421, 11, 703, 389, 345, 30] → "Hi, how are you?"
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>1. Tokenization Algorithms</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Evolution of Tokenization</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">❌ Word-Level</h5>
+                        <strong>Method:</strong> Split on spaces/punctuation<br><br>
+                        <strong>Problem:</strong> Huge vocabulary (millions of words), can't handle unknown words<br><br>
+                        <strong>Example:</strong> "running" and "runs" are different tokens
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">⚠️ Character-Level</h5>
+                        <strong>Method:</strong> Each character is a token<br><br>
+                        <strong>Problem:</strong> Very long sequences, loses word meaning<br><br>
+                        <strong>Example:</strong> "hello" → ['h', 'e', 'l', 'l', 'o']
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">✅ Subword (BPE/WordPiece)</h5>
+                        <strong>Method:</strong> Break into meaningful chunks<br><br>
+                        <strong>Advantage:</strong> Best of both worlds!<br><br>
+                        <strong>Example:</strong> "running" → ["run", "##ning"]
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>2. Byte Pair Encoding (BPE)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔧 BPE - Most Popular Algorithm</h4>
+                <p><strong>Used by:</strong> GPT-2, GPT-3, GPT-4, BART, RoBERTa</p>
+                <p><strong>Idea:</strong> Iteratively merge most frequent pairs of characters/subwords</p>
+                <p><strong>Vocab size:</strong> Typically 30K-50K tokens</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">BPE Training Algorithm</h4>
+
+            <div class="formula-box">
+                <div class="label">BPE Training Steps</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Initialize:</strong> Start with character vocabulary + special tokens<br>
+                    Vocabulary: ['a', 'b', 'c', ..., 'z', '&lt;unk&gt;', '&lt;s&gt;', '&lt;/s&gt;']<br><br>
+
+                    <strong>2. Prepare corpus:</strong> Split words into characters<br>
+                    "low" → ['l', 'o', 'w']<br>
+                    "lower" → ['l', 'o', 'w', 'e', 'r']<br><br>
+
+                    <strong>3. Count pairs:</strong> Find most frequent adjacent pairs<br>
+                    ('l', 'o'): 15 times<br>
+                    ('o', 'w'): 12 times<br>
+                    ('w', 'e'): 8 times<br><br>
+
+                    <strong>4. Merge:</strong> Replace most frequent pair with new token<br>
+                    ('l', 'o') → 'lo'<br>
+                    Add 'lo' to vocabulary<br><br>
+
+                    <strong>5. Repeat:</strong> Continue until desired vocabulary size<br>
+                    Next iteration: ('lo', 'w') → 'low'<br><br>
+
+                    <strong>Result:</strong> Vocabulary of frequently occurring subwords
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">BPE Example</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example: Tokenizing "unbelievable"</strong><br><br>
+
+                    <strong>Learned merges (simplified):</strong><br>
+                    'u', 'n' → 'un'<br>
+                    'b', 'e' → 'be'<br>
+                    'l', 'i' → 'li'<br>
+                    'be', 'li' → 'beli'<br>
+                    'e', 'v' → 'ev'<br>
+                    'a', 'b' → 'ab'<br>
+                    'ab', 'le' → 'able'<br><br>
+
+                    <strong>Tokenization process:</strong><br>
+                    Start: ['u', 'n', 'b', 'e', 'l', 'i', 'e', 'v', 'a', 'b', 'l', 'e']<br>
+                    Apply merges: ['un', 'beli', 'ev', 'able']<br><br>
+
+                    <strong>Final tokens:</strong> ["un", "beli", "ev", "able"]<br><br>
+
+                    This allows the model to understand:<br>
+                    • "un-" (negation prefix)<br>
+                    • "beli" (from "believe")<br>
+                    • "ev" (connecting piece)<br>
+                    • "-able" (suffix indicating capability)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">BPE Advantages & Disadvantages</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Advantages</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Disadvantages</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ No unknown tokens (can represent any text)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">❌ Same word can tokenize differently based on context</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Captures morphology (prefixes, suffixes)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">❌ Training is corpus-dependent</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Efficient compression (shorter sequences)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">❌ Not guaranteed to be linguistically meaningful</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Language-agnostic (works for any language)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">❌ Can split common words awkwardly</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>3. WordPiece</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📝 WordPiece - BERT's Tokenizer</h4>
+                <p><strong>Used by:</strong> BERT, DistilBERT, ELECTRA</p>
+                <p><strong>Difference from BPE:</strong> Uses likelihood instead of frequency to choose merges</p>
+                <p><strong>Special prefix:</strong> ## for continuation tokens</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">WordPiece Algorithm</h4>
+
+            <div class="formula-box">
+                <div class="label">WordPiece Merge Selection</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$\text{score}(x, y) = \frac{\text{count}(x, y)}{\text{count}(x) \times \text{count}(y)}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Intuition:</strong> Maximize likelihood of training data<br>
+                    <strong>Effect:</strong> Merges pairs that appear together more often than expected by chance<br>
+                    <strong>vs BPE:</strong> BPE just uses count(x, y) frequency
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">WordPiece Example</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Tokenizing "playing"</strong><br><br>
+
+                    <strong>Step 1:</strong> Check if whole word is in vocabulary<br>
+                    "playing" not in vocab ❌<br><br>
+
+                    <strong>Step 2:</strong> Find longest prefix in vocabulary<br>
+                    "play" in vocab ✅<br><br>
+
+                    <strong>Step 3:</strong> Mark remainder with ##<br>
+                    "##ing" in vocab ✅<br><br>
+
+                    <strong>Result:</strong> ["play", "##ing"]<br><br>
+
+                    <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                        <strong>## Prefix Meaning:</strong><br>
+                        • Tokens without ##: Start of word<br>
+                        • Tokens with ##: Continuation of previous token<br>
+                        • Helps model understand word boundaries
+                    </div>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>More examples:</strong><br><br>
+
+                    "unhappiness"<br>
+                    → ["un", "##hap", "##pi", "##ness"]<br><br>
+
+                    "I love transformers!"<br>
+                    → ["I", "love", "transform", "##ers", "!"]<br><br>
+
+                    "COVID-19"<br>
+                    → ["CO", "##VI", "##D", "-", "19"]
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">BPE vs WordPiece Comparison</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Aspect</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">BPE</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">WordPiece</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Merge criterion</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Frequency count</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Likelihood (mutual information)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Continuation marker</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">None (GPT) or Ġ (space)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">## prefix</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Tokenization</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Greedy from left to right</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Longest prefix matching</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Used by</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">GPT series, BART, RoBERTa</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">BERT, DistilBERT, ELECTRA</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>4. SentencePiece</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🌐 SentencePiece - Language-Agnostic Tokenization</h4>
+                <p><strong>Used by:</strong> T5, ALBERT, XLM-RoBERTa, LLaMA, Mistral</p>
+                <p><strong>Key feature:</strong> Treats text as raw bytes - no pre-tokenization needed!</p>
+                <p><strong>Advantage:</strong> Works perfectly for languages without spaces (Chinese, Japanese)</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">SentencePiece Key Differences</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">Traditional Tokenizers</h5>
+                        <strong>Pre-tokenization required:</strong><br>
+                        1. Split on whitespace<br>
+                        2. Apply BPE/WordPiece<br><br>
+                        <strong>Problem:</strong> Assumes spaces separate words (not true for Chinese, Japanese, Thai, etc.)
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">SentencePiece</h5>
+                        <strong>No pre-tokenization:</strong><br>
+                        Treats input as raw byte sequence<br><br>
+                        <strong>Benefit:</strong> Completely language-agnostic, works for ALL languages equally well
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">SentencePiece Features</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>1. Space as normal character</strong><br><br>
+                    Spaces are encoded as ▁ (U+2581 "Lower One Eighth Block")<br><br>
+
+                    <strong>Example:</strong><br>
+                    "Hello world" → ["▁Hello", "▁world"]<br><br>
+
+                    This allows perfect reversibility - you can always reconstruct the original text!
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>2. Supports both BPE and Unigram algorithms</strong><br><br>
+
+                    <strong>BPE mode:</strong> Similar to standard BPE<br>
+                    <strong>Unigram mode:</strong> Uses probabilistic language model<br><br>
+
+                    Unigram is often the default (used by T5, ALBERT)
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>3. Direct training from raw text</strong><br><br>
+
+                    No need for pre-processing, language detection, or word segmentation<br><br>
+
+                    Input: Raw text in any language<br>
+                    Output: Trained tokenizer model (.model file)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">SentencePiece Example</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>English text:</strong><br>
+                    "I love machine learning"<br>
+                    → ["▁I", "▁love", "▁machine", "▁learning"]<br><br>
+
+                    <strong>Japanese text (no spaces):</strong><br>
+                    "機械学習が大好きです"<br>
+                    → ["▁機", "械", "学習", "が", "大好き", "です"]<br><br>
+
+                    <strong>Code:</strong><br>
+                    "def hello():"<br>
+                    → ["▁def", "▁hello", "(", "):"]<br><br>
+
+                    <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                        <strong>Notice:</strong> The ▁ marker appears at the start of words, making it easy to reconstruct the original text with proper spacing!
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>5. Embeddings - From Tokens to Vectors</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔢 Token Embeddings</h4>
+                <p><strong>What:</strong> Map discrete token IDs to continuous vector representations</p>
+                <p><strong>Dimension:</strong> Typically 768 (BERT), 1024-2048 (GPT), 4096+ (Large models)</p>
+                <p><strong>Learned:</strong> Embeddings are learned during training, not hand-crafted</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Embedding Lookup</h4>
+
+            <div class="formula-box">
+                <div class="label">Embedding Matrix</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$E \in \mathbb{R}^{V \times d}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong>
+                    $$V = \text{vocabulary size (e.g., 50,000 tokens)}$$
+                    $$d = \text{embedding dimension (e.g., 768)}$$
+
+                    <strong>Lookup operation:</strong>
+                    $$\text{token\_id} = 1234 \rightarrow E[1234] = [0.23, -0.45, 0.12, ..., 0.67]$$
+
+                    <strong>For a sequence:</strong>
+                    $$\text{tokens} = [15, 234, 67] \rightarrow \text{embeddings} = [E[15], E[234], E[67]]$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Types of Embeddings</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">Token Embeddings</h5>
+                        <strong>Purpose:</strong> Represent token identity<br><br>
+                        <strong>Dimension:</strong> d (e.g., 768)<br><br>
+                        <strong>Example:</strong><br>
+                        "cat" → [0.2, -0.5, 0.1, ...]<br>
+                        "dog" → [0.3, -0.4, 0.2, ...]
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">Positional Embeddings</h5>
+                        <strong>Purpose:</strong> Encode token position<br><br>
+                        <strong>Why needed:</strong> Transformers have no inherent notion of order<br><br>
+                        <strong>Types:</strong><br>
+                        • Learned (BERT, GPT)<br>
+                        • Sinusoidal (original Transformer)
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">Segment Embeddings</h5>
+                        <strong>Purpose:</strong> Distinguish different segments<br><br>
+                        <strong>Used in:</strong> BERT (sentence A vs B)<br><br>
+                        <strong>Example:</strong><br>
+                        [A, A, A, B, B] for two sentences
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">Final Input Embedding</h5>
+                        <strong>Combination:</strong><br><br>
+                        Input = Token Emb + Position Emb + Segment Emb<br><br>
+                        <strong>This combined vector is fed to the transformer</strong>
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Embedding Properties</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Semantic Similarity</strong><br><br>
+
+                    Similar tokens have similar embeddings:<br>
+                    cosine_similarity("king", "queen") ≈ 0.85<br>
+                    cosine_similarity("king", "car") ≈ 0.12<br><br>
+
+                    $$\text{similarity}(x, y) = \frac{x \cdot y}{\|x\| \|y\|}$$
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Arithmetic Properties</strong><br><br>
+
+                    Famous example (though exaggerated):<br>
+                    king - man + woman ≈ queen<br><br>
+
+                    More realistic: Embeddings capture semantic relationships
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Memory Requirements</strong><br><br>
+
+                    Vocabulary: 50,000 tokens<br>
+                    Embedding dim: 768<br>
+                    Precision: FP32 (4 bytes)<br><br>
+
+                    Memory = 50,000 × 768 × 4 bytes = 153.6 MB<br><br>
+
+                    For large models (vocab: 100K, dim: 4096):<br>
+                    Memory = 100,000 × 4096 × 4 bytes = 1.6 GB just for embeddings!
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>6. Token Limits & Context Windows</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📏 Context Window - The Model's "Memory"</h4>
+                <p><strong>Definition:</strong> Maximum number of tokens the model can process at once</p>
+                <p><strong>Includes:</strong> Prompt + Generated output combined</p>
+                <p><strong>Limitation:</strong> Exceeding context window = truncation or error</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Popular Model Context Windows</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Model</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Context Window</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Approx. Pages</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>GPT-3</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">2,048 - 4,096 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~3-6 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Older model</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>GPT-3.5-Turbo</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">4,096 - 16,385 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~6-25 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">-16k variant</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>GPT-4</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">8,192 - 32,768 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~12-50 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">-32k variant</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>GPT-4 Turbo</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">128,000 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~200 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Massive context</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Claude 1/2</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">100,000 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~150 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Long context specialist</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Claude 3</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">200,000 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~300 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Industry-leading</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>LLaMA 2</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">4,096 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~6 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Open source</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Mistral 7B</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">8,192 - 32,768 tokens</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~12-50 pages</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Extended variants</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="background: #fff3cd; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                <strong>⚠️ Rule of thumb:</strong> 1 token ≈ 0.75 words (English)<br>
+                So 1,000 tokens ≈ 750 words ≈ 1.5 pages of text
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Why Context Windows Matter</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>1. Prompt Engineering Constraints</strong><br><br>
+
+                    With 4K context and 2K prompt:<br>
+                    • Only 2K tokens left for generation<br>
+                    • Must be strategic with few-shot examples<br>
+                    • Can't include entire documentation<br><br>
+
+                    With 128K context:<br>
+                    • Can include entire codebase<br>
+                    • Many few-shot examples<br>
+                    • Full conversation history
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>2. Computational Cost</strong><br><br>
+
+                    Transformer attention complexity:
+                    $$O(n^2 \cdot d)$$
+
+                    Where n = sequence length, d = hidden dimension<br><br>
+
+                    <strong>Doubling context length = 4× computational cost!</strong><br><br>
+
+                    This is why longer context models are much more expensive
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>3. Memory Requirements</strong><br><br>
+
+                    KV-cache memory (see LLM Inference Optimization page):<br><br>
+
+                    For GPT-3 (96 layers, 96 heads, 128 dim/head):<br>
+                    Memory = 2 × 96 × 96 × 128 × n × batch_size × 2 bytes<br><br>
+
+                    For n=4K, batch=1: ~150 MB<br>
+                    For n=128K, batch=1: ~4.8 GB<br><br>
+
+                    <strong>32× longer context = 32× more memory!</strong>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Handling Long Documents</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">Chunking</h5>
+                        <strong>Method:</strong> Split document into chunks that fit context window<br><br>
+                        <strong>Process:</strong> Each chunk independently<br><br>
+                        <strong>Problem:</strong> Loses cross-chunk context
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">Sliding Window</h5>
+                        <strong>Method:</strong> Overlapping chunks<br><br>
+                        <strong>Overlap:</strong> 10-20% overlap between chunks<br><br>
+                        <strong>Benefit:</strong> Maintains some context across boundaries
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">Hierarchical Processing</h5>
+                        <strong>Method:</strong> Summarize chunks, then combine summaries<br><br>
+                        <strong>Recursive:</strong> Can handle arbitrarily long documents<br><br>
+                        <strong>Drawback:</strong> Information loss in summaries
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">RAG (Retrieval-Augmented)</h5>
+                        <strong>Method:</strong> Retrieve only relevant chunks<br><br>
+                        <strong>Smart:</strong> Only process what's needed<br><br>
+                        <strong>Best for:</strong> Q&A over large documents
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>7. Practical Considerations</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Token Counting Tools</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Python: tiktoken (OpenAI's official library)</strong><br><br>
+
+                    <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">
+import tiktoken
+
+# For GPT-3.5 and GPT-4
+encoding = tiktoken.encoding_for_model("gpt-4")
+
+text = "Hello, how are you?"
+tokens = encoding.encode(text)
+print(f"Token count: {len(tokens)}")  # 6 tokens
+print(f"Tokens: {tokens}")  # [9906, 11, 1268, 527, 499, 30]</pre>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Hugging Face Transformers</strong><br><br>
+
+                    <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">
+from transformers import AutoTokenizer
+
+tokenizer = AutoTokenizer.from_pretrained("bert-base-uncased")
+
+text = "Hello, how are you?"
+tokens = tokenizer.encode(text)
+print(f"Token count: {len(tokens)}")
+print(f"Tokens: {tokenizer.convert_ids_to_tokens(tokens)}")</pre>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Token Efficiency Tips</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <strong>✅ Be concise but clear:</strong><br>
+                Bad: "I would like to know what the weather is going to be like tomorrow"<br>
+                Good: "What's tomorrow's weather forecast?"<br>
+                Saves ~50% tokens!<br><br>
+
+                <strong>✅ Use shorter variable names in code:</strong><br>
+                Each character in long variable names counts as tokens<br><br>
+
+                <strong>✅ Avoid unnecessary repetition:</strong><br>
+                Use references instead of repeating information<br><br>
+
+                <strong>✅ Consider token cost for different languages:</strong><br>
+                • English: ~1 token per 0.75 words<br>
+                • Chinese/Japanese: ~1 token per character (much less efficient!)<br>
+                • Code: Variable, depends on tokenizer<br><br>
+
+                <strong>❌ Don't sacrifice clarity for tokens:</strong><br>
+                Clear prompt → Better output → Fewer retries → Lower total cost
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Special Tokens</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <table style="width: 100%; border-collapse: collapse; background: white;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Token</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Purpose</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Models</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><code>&lt;s&gt;</code> / <code>[CLS]</code></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Start of sequence</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">GPT, BERT</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><code>&lt;/s&gt;</code> / <code>[SEP]</code></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">End of sequence / separator</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">GPT, BERT</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><code>&lt;unk&gt;</code> / <code>[UNK]</code></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Unknown token</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">All models</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><code>&lt;pad&gt;</code> / <code>[PAD]</code></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Padding (for batching)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">All models</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><code>[MASK]</code></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Masked token (for MLM)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">BERT</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights & Best Practices</h3>
+            <div class="info-text">
+                <strong>Tokenization Algorithm Choice:</strong>
+                $$\text{BPE: General purpose, most popular}$$
+                $$\text{WordPiece: Good for English, used by BERT}$$
+                $$\text{SentencePiece: Best for multilingual, no pre-tokenization}$$
+
+                <strong>Vocabulary Size Trade-offs:</strong>
+                $$\text{Small vocab (10K): Longer sequences, less memory}$$
+                $$\text{Large vocab (100K): Shorter sequences, more memory}$$
+                $$\text{Sweet spot: 30K-50K for most applications}$$
+
+                <strong>Context Window Considerations:</strong>
+                $$\text{Longer context ≠ Always better}$$
+                $$\text{Cost scales quadratically with length}$$
+                $$\text{Use RAG for documents beyond context window}$$
+
+                <strong>Token Counting is Critical:</strong>
+                $$\text{Always count tokens before sending to API}$$
+                $$\text{Different models have different tokenizers}$$
+                $$\text{Budget for prompt + output + safety margin}$$
+
+                <strong>Language-Specific Considerations:</strong>
+                $$\text{English: ~1 token per 0.75 words}$$
+                $$\text{Chinese/Japanese: ~1 token per character (less efficient)}$$
+                $$\text{Use multilingual tokenizers (SentencePiece) for non-English}$$
+
+                <strong>Debugging Tokenization:</strong>
+                $$\text{Visualize tokenization: tiktoken.encoding.decode\_tokens\_bytes()}$$
+                $$\text{Check for unexpected splits in important words}$$
+                $$\text{Add important domain terms to vocabulary if possible}$$
+
+                <strong>Common Pitfalls:</strong>
+                $$\text{❌ Assuming 1 token = 1 word}$$
+                $$\text{❌ Forgetting special tokens count toward limit}$$
+                $$\text{❌ Using wrong tokenizer for a model}$$
+                $$\text{✅ Always validate with the actual tokenizer}$$
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+</body>
+</html>

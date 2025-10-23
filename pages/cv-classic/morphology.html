@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morphological Operations - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <div class="main-content">
+        <h1>Morphological Operations</h1>
+        <p class="subtitle">Shape-based image processing: erosion, dilation, opening, closing, and gradients</p>
+
+        <!-- Introduction -->
+        <div class="gradient-box">
+            <h2>📖 Overview</h2>
+            <p><strong>Morphological operations</strong> are techniques for processing binary and grayscale images based on <strong>shape</strong>. They use a <strong>structuring element</strong> (kernel) to probe and modify image structures.</p>
+
+            <h3>Key Concepts</h3>
+            <ul>
+                <li><strong>Structuring Element (SE):</strong> Small shape/pattern used to probe the image</li>
+                <li><strong>Binary morphology:</strong> Operations on black/white (0/1) images</li>
+                <li><strong>Grayscale morphology:</strong> Extension to grayscale images</li>
+                <li><strong>Set theory basis:</strong> Based on Minkowski addition/subtraction</li>
+            </ul>
+
+            <h3>Applications</h3>
+            <ul>
+                <li>Noise removal (small artifacts)</li>
+                <li>Filling holes and gaps</li>
+                <li>Extracting boundaries</li>
+                <li>Skeletonization</li>
+                <li>Pre-processing for OCR, document analysis</li>
+                <li>Object separation/connection</li>
+            </ul>
+        </div>
+
+        <!-- Structuring Element -->
+        <div class="gradient-box">
+            <h2>🔷 Structuring Element</h2>
+
+            <h3>Definition</h3>
+            <p>A <strong>structuring element</strong> (SE) is a small binary matrix that defines the neighborhood for morphological operations. It acts like a "probe" or "brush" that slides over the image.</p>
+
+            <h3>Common Shapes</h3>
+            <div class="code-box">
+# Rectangular kernel (3×3)
+Rectangle = [[1, 1, 1],
+             [1, 1, 1],
+             [1, 1, 1]]
+
+# Cross kernel (3×3)
+Cross = [[0, 1, 0],
+         [1, 1, 1],
+         [0, 1, 0]]
+
+# Ellipse/Circle (5×5)
+Ellipse = [[0, 0, 1, 0, 0],
+           [0, 1, 1, 1, 0],
+           [1, 1, 1, 1, 1],
+           [0, 1, 1, 1, 0],
+           [0, 0, 1, 0, 0]]
+
+# Diamond (5×5)
+Diamond = [[0, 0, 1, 0, 0],
+           [0, 1, 1, 1, 0],
+           [1, 1, 1, 1, 1],
+           [0, 1, 1, 1, 0],
+           [0, 0, 1, 0, 0]]
+
+# Line (horizontal, 5×1)
+Line_H = [[1, 1, 1, 1, 1]]
+            </div>
+
+            <h3>Creating in OpenCV/NumPy</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Method 1: Using cv2.getStructuringElement
+kernel_rect = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+kernel_ellipse = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+kernel_cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (5, 5))
+
+# Method 2: Manual creation
+kernel_custom = np.array([[0, 1, 0],
+                          [1, 1, 1],
+                          [0, 1, 0]], dtype=np.uint8)
+
+# Method 3: Ones matrix (rectangular)
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Size affects operation strength:
+# - Small kernel (3×3): fine details
+# - Medium kernel (5×5, 7×7): general purpose
+# - Large kernel (11×11+): large structures
+            </div>
+        </div>
+
+        <!-- Erosion -->
+        <div class="gradient-box">
+            <h2>⬇️ Erosion</h2>
+
+            <h3>Definition</h3>
+            <p><strong>Erosion</strong> shrinks bright regions and enlarges dark regions. It erodes away the boundaries of foreground objects.</p>
+
+            <div class="formula-box">
+                <strong>Binary Erosion:</strong><br>
+                $(A \ominus B)(x, y) = \min\{A(x+i, y+j) \mid (i,j) \in B\}$<br><br>
+
+                Output is 1 (white) only if <em>all</em> pixels under SE are 1<br><br>
+
+                <strong>Set Theory:</strong><br>
+                $A \ominus B = \{z \mid B_z \subseteq A\}$<br>
+                (SE centered at z must fit entirely inside A)
+            </div>
+
+            <h3>Effect</h3>
+            <ul>
+                <li><strong>Shrinks</strong> foreground (white) objects</li>
+                <li><strong>Enlarges</strong> holes and gaps</li>
+                <li><strong>Removes</strong> small white noise/protrusions</li>
+                <li><strong>Disconnects</strong> weakly connected objects</li>
+            </ul>
+
+            <h3>Example (3×3 kernel)</h3>
+            <div class="code-box">
+# Input (1 = white, 0 = black):
+[0, 0, 0, 0, 0]
+[0, 1, 1, 1, 0]
+[0, 1, 1, 1, 0]  ← Original square object
+[0, 1, 1, 1, 0]
+[0, 0, 0, 0, 0]
+
+# After erosion (3×3 rectangular kernel):
+[0, 0, 0, 0, 0]
+[0, 0, 0, 0, 0]
+[0, 0, 1, 0, 0]  ← Shrunken!
+[0, 0, 0, 0, 0]
+[0, 0, 0, 0, 0]
+
+# Boundary pixels removed because kernel doesn't fit entirely
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Binary image (0 and 255)
+binary_image = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)[1]
+
+# Create kernel
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Erosion
+eroded = cv2.erode(binary_image, kernel, iterations=1)
+
+# Multiple iterations for stronger effect
+eroded_strong = cv2.erode(binary_image, kernel, iterations=3)
+
+# Grayscale erosion (takes minimum)
+gray_eroded = cv2.erode(gray_image, kernel)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Remove noise:</strong> Eliminate small white dots</li>
+                <li><strong>Separate objects:</strong> Break thin connections</li>
+                <li><strong>Shrink objects:</strong> Make boundaries smaller</li>
+                <li><strong>Find interior:</strong> Remove outer layers</li>
+            </ul>
+        </div>
+
+        <!-- Dilation -->
+        <div class="gradient-box">
+            <h2>⬆️ Dilation</h2>
+
+            <h3>Definition</h3>
+            <p><strong>Dilation</strong> expands bright regions and shrinks dark regions. It grows the boundaries of foreground objects.</p>
+
+            <div class="formula-box">
+                <strong>Binary Dilation:</strong><br>
+                $(A \oplus B)(x, y) = \max\{A(x+i, y+j) \mid (i,j) \in B\}$<br><br>
+
+                Output is 1 (white) if <em>any</em> pixel under SE is 1<br><br>
+
+                <strong>Set Theory:</strong><br>
+                $A \oplus B = \{z \mid B_z \cap A \neq \emptyset\}$<br>
+                (SE centered at z overlaps with A)
+            </div>
+
+            <h3>Effect</h3>
+            <ul>
+                <li><strong>Expands</strong> foreground (white) objects</li>
+                <li><strong>Fills</strong> small holes and gaps</li>
+                <li><strong>Connects</strong> nearby objects</li>
+                <li><strong>Removes</strong> small black noise</li>
+            </ul>
+
+            <h3>Example (3×3 kernel)</h3>
+            <div class="code-box">
+# Input:
+[0, 0, 0, 0, 0]
+[0, 0, 0, 0, 0]
+[0, 0, 1, 0, 0]  ← Single pixel
+[0, 0, 0, 0, 0]
+[0, 0, 0, 0, 0]
+
+# After dilation (3×3 rectangular kernel):
+[0, 0, 0, 0, 0]
+[0, 1, 1, 1, 0]
+[0, 1, 1, 1, 0]  ← Expanded to 3×3!
+[0, 1, 1, 1, 0]
+[0, 0, 0, 0, 0]
+
+# Each pixel under kernel becomes white
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Create kernel
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Dilation
+dilated = cv2.dilate(binary_image, kernel, iterations=1)
+
+# Multiple iterations
+dilated_strong = cv2.dilate(binary_image, kernel, iterations=3)
+
+# Different kernel shapes
+kernel_ellipse = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+dilated_circular = cv2.dilate(binary_image, kernel_ellipse)
+
+# Grayscale dilation (takes maximum)
+gray_dilated = cv2.dilate(gray_image, kernel)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Fill gaps:</strong> Connect broken lines/characters</li>
+                <li><strong>Grow objects:</strong> Make boundaries larger</li>
+                <li><strong>Bridge gaps:</strong> Connect nearby objects</li>
+                <li><strong>Remove black noise:</strong> Fill small black dots in white regions</li>
+            </ul>
+        </div>
+
+        <!-- Opening -->
+        <div class="gradient-box">
+            <h2>🔓 Opening</h2>
+
+            <h3>Definition</h3>
+            <p><strong>Opening</strong> is <strong>erosion followed by dilation</strong>. It removes small objects and noise while preserving the shape and size of larger objects.</p>
+
+            <div class="formula-box">
+                <strong>Opening:</strong><br>
+                $A \circ B = (A \ominus B) \oplus B$<br><br>
+
+                <strong>Sequence:</strong><br>
+                1. Erode (remove small objects)<br>
+                2. Dilate (restore size of remaining objects)
+            </div>
+
+            <h3>Effect</h3>
+            <ul>
+                <li><strong>Removes</strong> small white objects/noise</li>
+                <li><strong>Smooths</strong> object contours</li>
+                <li><strong>Breaks</strong> thin connections (isthmuses)</li>
+                <li><strong>Removes</strong> thin protrusions</li>
+                <li><strong>Preserves</strong> size of larger objects</li>
+            </ul>
+
+            <h3>Visual Example</h3>
+            <div class="code-box">
+# Input (noisy object with thin protrusion):
+[0, 0, 1, 0, 0]       [0, 0, 0, 0, 0]       [0, 0, 0, 0, 0]
+[0, 1, 1, 1, 0]  →→→  [0, 0, 0, 0, 0]  →→→  [0, 1, 1, 1, 0]
+[1, 1, 1, 1, 1]  Ero  [0, 0, 1, 0, 0]  Dil  [0, 1, 1, 1, 0]
+[0, 1, 1, 1, 0]       [0, 0, 0, 0, 0]       [0, 1, 1, 1, 0]
+[0, 0, 0, 0, 0]       [0, 0, 0, 0, 0]       [0, 0, 0, 0, 0]
+
+# Result: Protrusion removed, main object preserved
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Method 1: Using cv2.morphologyEx
+opened = cv2.morphologyEx(binary_image, cv2.MORPH_OPEN, kernel)
+
+# Method 2: Manual (erosion then dilation)
+eroded = cv2.erode(binary_image, kernel)
+opened_manual = cv2.dilate(eroded, kernel)
+
+# Stronger opening (more iterations)
+opened_strong = cv2.morphologyEx(binary_image, cv2.MORPH_OPEN, kernel,
+                                  iterations=2)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Noise removal:</strong> Remove small white noise dots</li>
+                <li><strong>Smoothing:</strong> Smooth object boundaries</li>
+                <li><strong>Separation:</strong> Break thin connections between objects</li>
+                <li><strong>Text processing:</strong> Clean up scanned documents</li>
+            </ul>
+        </div>
+
+        <!-- Closing -->
+        <div class="gradient-box">
+            <h2>🔒 Closing</h2>
+
+            <h3>Definition</h3>
+            <p><strong>Closing</strong> is <strong>dilation followed by erosion</strong>. It fills small holes and gaps while preserving the shape and size of objects.</p>
+
+            <div class="formula-box">
+                <strong>Closing:</strong><br>
+                $A \bullet B = (A \oplus B) \ominus B$<br><br>
+
+                <strong>Sequence:</strong><br>
+                1. Dilate (fill holes and gaps)<br>
+                2. Erode (restore size)
+            </div>
+
+            <h3>Effect</h3>
+            <ul>
+                <li><strong>Fills</strong> small holes in objects</li>
+                <li><strong>Connects</strong> nearby objects</li>
+                <li><strong>Smooths</strong> contours (fills indentations)</li>
+                <li><strong>Removes</strong> small black noise in white regions</li>
+                <li><strong>Preserves</strong> size of larger objects</li>
+            </ul>
+
+            <h3>Visual Example</h3>
+            <div class="code-box">
+# Input (object with small hole):
+[0, 1, 1, 1, 0]       [1, 1, 1, 1, 1]       [0, 1, 1, 1, 0]
+[1, 1, 0, 1, 1]  →→→  [1, 1, 1, 1, 1]  →→→  [1, 1, 1, 1, 1]
+[1, 1, 1, 1, 1]  Dil  [1, 1, 1, 1, 1]  Ero  [1, 1, 1, 1, 1]
+[0, 1, 1, 1, 0]       [1, 1, 1, 1, 1]       [0, 1, 1, 1, 0]
+[0, 0, 0, 0, 0]       [0, 1, 1, 1, 0]       [0, 0, 0, 0, 0]
+
+# Result: Hole filled, object size preserved
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Method 1: Using cv2.morphologyEx
+closed = cv2.morphologyEx(binary_image, cv2.MORPH_CLOSE, kernel)
+
+# Method 2: Manual (dilation then erosion)
+dilated = cv2.dilate(binary_image, kernel)
+closed_manual = cv2.erode(dilated, kernel)
+
+# Stronger closing
+closed_strong = cv2.morphologyEx(binary_image, cv2.MORPH_CLOSE, kernel,
+                                  iterations=2)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Fill holes:</strong> Fill small holes in objects</li>
+                <li><strong>Connect components:</strong> Bridge small gaps between nearby objects</li>
+                <li><strong>Smoothing:</strong> Fill small indentations in boundaries</li>
+                <li><strong>Text repair:</strong> Connect broken characters</li>
+            </ul>
+        </div>
+
+        <!-- Morphological Gradient -->
+        <div class="gradient-box">
+            <h2>📈 Morphological Gradient</h2>
+
+            <h3>Definition</h3>
+            <p>The <strong>morphological gradient</strong> is the difference between dilation and erosion. It highlights the <strong>boundaries</strong> of objects.</p>
+
+            <div class="formula-box">
+                <strong>Morphological Gradient:</strong><br>
+                $\text{Gradient}(A) = (A \oplus B) - (A \ominus B)$<br><br>
+
+                <strong>Variants:</strong><br>
+                • <strong>External gradient:</strong> $A \oplus B - A$ (outer boundary)<br>
+                • <strong>Internal gradient:</strong> $A - A \ominus B$ (inner boundary)<br>
+                • <strong>Basic gradient:</strong> $(A \oplus B) - (A \ominus B)$ (full edge)
+            </div>
+
+            <h3>Effect</h3>
+            <ul>
+                <li><strong>Extracts</strong> object boundaries/edges</li>
+                <li><strong>Thickness</strong> depends on kernel size</li>
+                <li><strong>Alternative</strong> to edge detection operators</li>
+                <li><strong>Works well</strong> on binary and grayscale images</li>
+            </ul>
+
+            <h3>Visual Example</h3>
+            <div class="code-box">
+# Input:
+[0, 0, 0, 0, 0]
+[0, 1, 1, 1, 0]
+[0, 1, 1, 1, 0]
+[0, 1, 1, 1, 0]
+[0, 0, 0, 0, 0]
+
+# Dilated:          # Eroded:           # Gradient:
+[0, 1, 1, 1, 0]     [0, 0, 0, 0, 0]     [0, 1, 1, 1, 0]
+[1, 1, 1, 1, 1]  -  [0, 0, 0, 0, 0]  =  [1, 1, 0, 1, 1]
+[1, 1, 1, 1, 1]     [0, 0, 1, 0, 0]     [1, 1, 0, 1, 1]
+[1, 1, 1, 1, 1]     [0, 0, 0, 0, 0]     [1, 1, 0, 1, 1]
+[0, 1, 1, 1, 0]     [0, 0, 0, 0, 0]     [0, 1, 1, 1, 0]
+
+# Result: Outline/boundary of the object
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Method 1: Using cv2.morphologyEx
+gradient = cv2.morphologyEx(binary_image, cv2.MORPH_GRADIENT, kernel)
+
+# Method 2: Manual (dilation - erosion)
+dilated = cv2.dilate(binary_image, kernel)
+eroded = cv2.erode(binary_image, kernel)
+gradient_manual = cv2.subtract(dilated, eroded)
+
+# External gradient (outer boundary only)
+external = cv2.subtract(cv2.dilate(binary_image, kernel), binary_image)
+
+# Internal gradient (inner boundary only)
+internal = cv2.subtract(binary_image, cv2.erode(binary_image, kernel))
+
+# Grayscale morphological gradient
+gray_gradient = cv2.morphologyEx(gray_image, cv2.MORPH_GRADIENT, kernel)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Edge detection:</strong> Alternative to Sobel/Canny for binary images</li>
+                <li><strong>Boundary extraction:</strong> Find object contours</li>
+                <li><strong>Segmentation:</strong> Watershed algorithm uses gradients</li>
+                <li><strong>Feature extraction:</strong> Highlight boundaries for analysis</li>
+            </ul>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="gradient-box">
+            <h2>⚖️ Operation Comparison</h2>
+
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Operation</th>
+                        <th>Formula</th>
+                        <th>Effect on White</th>
+                        <th>Main Use</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Erosion</strong></td>
+                        <td>$A \ominus B$</td>
+                        <td>Shrinks</td>
+                        <td>Remove noise, separate objects</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Dilation</strong></td>
+                        <td>$A \oplus B$</td>
+                        <td>Expands</td>
+                        <td>Fill gaps, connect objects</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Opening</strong></td>
+                        <td>$(A \ominus B) \oplus B$</td>
+                        <td>Removes small objects</td>
+                        <td>Noise removal, smoothing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Closing</strong></td>
+                        <td>$(A \oplus B) \ominus B$</td>
+                        <td>Fills holes</td>
+                        <td>Gap filling, connecting</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Gradient</strong></td>
+                        <td>$(A \oplus B) - (A \ominus B)$</td>
+                        <td>Extracts boundaries</td>
+                        <td>Edge detection</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Duality Properties</h3>
+            <div class="formula-box">
+                <strong>Opening and Closing are Duals:</strong><br>
+                $(A^c \bullet B)^c = A \circ B$<br><br>
+
+                <strong>Erosion and Dilation are Duals:</strong><br>
+                $(A \oplus B)^c = A^c \ominus B$<br><br>
+
+                where $A^c$ is the complement (invert black/white)
+            </div>
+        </div>
+
+        <!-- Advanced Operations -->
+        <div class="gradient-box">
+            <h2>🚀 Advanced Morphological Operations</h2>
+
+            <h3>1. Top Hat (White Top Hat)</h3>
+            <p>Difference between input and its opening. Extracts <strong>small bright details</strong>.</p>
+            <div class="formula-box">
+                $\text{TopHat}(A) = A - (A \circ B)$
+            </div>
+            <div class="code-box">
+# Extract small bright features
+tophat = cv2.morphologyEx(image, cv2.MORPH_TOPHAT, kernel)
+
+# Use case: Enhance bright details on dark background
+# Example: Stars in night sky, bright defects
+            </div>
+
+            <h3>2. Black Hat</h3>
+            <p>Difference between closing and input. Extracts <strong>small dark details</strong>.</p>
+            <div class="formula-box">
+                $\text{BlackHat}(A) = (A \bullet B) - A$
+            </div>
+            <div class="code-box">
+# Extract small dark features
+blackhat = cv2.morphologyEx(image, cv2.MORPH_BLACKHAT, kernel)
+
+# Use case: Enhance dark details on bright background
+# Example: Dark defects, small valleys
+            </div>
+
+            <h3>3. Hit-or-Miss Transform</h3>
+            <p>Template matching for binary images. Finds specific patterns.</p>
+            <div class="code-box">
+# Define a pattern to find (e.g., corners, endpoints)
+kernel_hit = np.array([[0, 1, 0],
+                       [0, 1, 0],
+                       [0, 0, 0]], dtype=np.uint8)
+
+kernel_miss = np.array([[1, 0, 1],
+                        [0, 0, 0],
+                        [1, 1, 1]], dtype=np.uint8)
+
+# Hit-or-Miss
+result = cv2.morphologyEx(binary_image, cv2.MORPH_HITMISS, kernel_hit)
+
+# Use case: Find specific shapes, endpoints, corners
+            </div>
+
+            <h3>4. Skeletonization</h3>
+            <p>Reduce objects to thin skeleton (centerline).</p>
+            <div class="code-box">
+def skeletonize(image):
+    """
+    Morphological skeletonization (Zhang-Suen algorithm)
+    """
+    skeleton = np.zeros(image.shape, dtype=np.uint8)
+    element = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    temp = image.copy()
+
+    while True:
+        # Open
+        opened = cv2.morphologyEx(temp, cv2.MORPH_OPEN, element)
+        # Subtract from image
+        subset = cv2.subtract(temp, opened)
+        # Union with skeleton
+        skeleton = cv2.bitwise_or(skeleton, subset)
+        # Erode
+        temp = cv2.erode(temp, element)
+
+        if cv2.countNonZero(temp) == 0:
+            break
+
+    return skeleton
+
+# Use case: Fingerprint analysis, road networks, vessel extraction
+            </div>
+
+            <h3>5. Conditional Dilation (Reconstruction)</h3>
+            <p>Dilation constrained to not exceed a mask.</p>
+            <div class="code-box">
+def morphological_reconstruction(marker, mask, kernel):
+    """
+    Reconstruct marker constrained by mask
+    """
+    while True:
+        prev = marker.copy()
+        # Dilate marker
+        marker = cv2.dilate(marker, kernel)
+        # Constrain to mask
+        marker = cv2.min(marker, mask)
+        # Check convergence
+        if np.array_equal(marker, prev):
+            break
+    return marker
+
+# Use case: Fill holes, remove small objects selectively
+            </div>
+        </div>
+
+        <!-- Practical Applications -->
+        <div class="gradient-box">
+            <h2>🎯 Practical Applications</h2>
+
+            <h3>1. Text/Document Processing</h3>
+            <div class="code-box">
+# Remove noise from scanned document
+kernel = np.ones((2, 2), dtype=np.uint8)
+cleaned = cv2.morphologyEx(binary_doc, cv2.MORPH_OPEN, kernel)
+
+# Connect broken characters
+kernel_h = np.ones((1, 5), dtype=np.uint8)  # Horizontal
+repaired = cv2.morphologyEx(cleaned, cv2.MORPH_CLOSE, kernel_h)
+
+# Extract text regions (horizontal lines)
+kernel_line = np.ones((1, 50), dtype=np.uint8)
+lines = cv2.morphologyEx(binary_doc, cv2.MORPH_CLOSE, kernel_line)
+            </div>
+
+            <h3>2. Shape Analysis</h3>
+            <div class="code-box">
+# Find convex hull using morphology
+def convex_hull_morph(binary_image):
+    # Iterative dilation with different kernels
+    kernel_angles = []
+    for angle in range(0, 180, 45):
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+        # Rotate kernel... (simplified)
+        kernel_angles.append(kernel)
+
+    result = binary_image.copy()
+    # Apply conditional dilation
+    # ... (full implementation complex)
+    return result
+            </div>
+
+            <h3>3. Object Counting</h3>
+            <div class="code-box">
+# Separate touching objects
+kernel = np.ones((3, 3), dtype=np.uint8)
+
+# 1. Opening to separate
+separated = cv2.morphologyEx(binary_image, cv2.MORPH_OPEN, kernel,
+                              iterations=2)
+
+# 2. Distance transform
+dist_transform = cv2.distanceTransform(separated, cv2.DIST_L2, 5)
+
+# 3. Threshold to find sure foreground
+_, sure_fg = cv2.threshold(dist_transform, 0.5*dist_transform.max(),
+                           255, 0)
+
+# 4. Find contours and count
+contours, _ = cv2.findContours(sure_fg.astype(np.uint8),
+                               cv2.RETR_EXTERNAL,
+                               cv2.CHAIN_APPROX_SIMPLE)
+count = len(contours)
+            </div>
+
+            <h3>4. Defect Detection</h3>
+            <div class="code-box">
+# Find defects in manufactured parts
+# Compare with reference (ideal) image
+
+# Create reference from input (idealized)
+kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+reference = cv2.morphologyEx(input_image, cv2.MORPH_CLOSE, kernel,
+                              iterations=3)
+
+# Find differences (defects)
+defects = cv2.absdiff(input_image, reference)
+
+# Threshold to get defect mask
+_, defect_mask = cv2.threshold(defects, 30, 255, cv2.THRESH_BINARY)
+            </div>
+
+            <h3>5. Fingerprint Enhancement</h3>
+            <div class="code-box">
+# Enhance fingerprint ridges
+def enhance_fingerprint(fingerprint):
+    # 1. Opening to remove noise
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    opened = cv2.morphologyEx(fingerprint, cv2.MORPH_OPEN, kernel)
+
+    # 2. Closing to connect ridges
+    kernel_line = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 5))
+    closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel_line)
+
+    # 3. Skeletonize for thinning
+    skeleton = skeletonize(closed)
+
+    return skeleton
+            </div>
+        </div>
+
+        <!-- Grayscale Morphology -->
+        <div class="gradient-box">
+            <h2>🎨 Grayscale Morphology</h2>
+
+            <h3>Extension to Grayscale</h3>
+            <p>Morphological operations extend naturally to grayscale images:</p>
+
+            <div class="formula-box">
+                <strong>Grayscale Erosion:</strong><br>
+                $(I \ominus B)(x, y) = \min\{I(x+i, y+j) - B(i,j)\}$<br><br>
+
+                <strong>Grayscale Dilation:</strong><br>
+                $(I \oplus B)(x, y) = \max\{I(x+i, y+j) + B(i,j)\}$
+            </div>
+
+            <p>For <strong>flat structuring elements</strong> (all values 0), simplifies to:</p>
+            <div class="formula-box">
+                <strong>Erosion:</strong> Take minimum in neighborhood<br>
+                <strong>Dilation:</strong> Take maximum in neighborhood
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+# Grayscale operations (automatic in OpenCV)
+gray_image = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Erosion (local minimum)
+gray_eroded = cv2.erode(gray_image, kernel)
+
+# Dilation (local maximum)
+gray_dilated = cv2.dilate(gray_image, kernel)
+
+# Opening (remove bright spots)
+gray_opened = cv2.morphologyEx(gray_image, cv2.MORPH_OPEN, kernel)
+
+# Closing (remove dark spots)
+gray_closed = cv2.morphologyEx(gray_image, cv2.MORPH_CLOSE, kernel)
+
+# Gradient (edge detection)
+gray_gradient = cv2.morphologyEx(gray_image, cv2.MORPH_GRADIENT, kernel)
+            </div>
+
+            <h3>Applications</h3>
+            <ul>
+                <li><strong>Peak/valley detection:</strong> Erosion finds valleys, dilation finds peaks</li>
+                <li><strong>Contrast enhancement:</strong> Gradient enhances edges</li>
+                <li><strong>Noise reduction:</strong> Opening removes bright noise, closing removes dark</li>
+                <li><strong>Texture analysis:</strong> Granulometry (pattern spectrum)</li>
+            </ul>
+        </div>
+
+        <!-- Summary -->
+        <div class="gradient-box">
+            <h2>📋 Summary</h2>
+
+            <h3>Five Core Operations</h3>
+            <ol>
+                <li><strong>Erosion:</strong> Shrink objects, remove noise → $A \ominus B$</li>
+                <li><strong>Dilation:</strong> Expand objects, fill gaps → $A \oplus B$</li>
+                <li><strong>Opening:</strong> Erosion then dilation, remove small objects → $(A \ominus B) \oplus B$</li>
+                <li><strong>Closing:</strong> Dilation then erosion, fill holes → $(A \oplus B) \ominus B$</li>
+                <li><strong>Gradient:</strong> Dilation minus erosion, extract boundaries → $(A \oplus B) - (A \ominus B)$</li>
+            </ol>
+
+            <h3>Quick Reference</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Create kernel
+kernel = np.ones((5, 5), dtype=np.uint8)
+
+# Basic operations
+eroded = cv2.erode(image, kernel, iterations=1)
+dilated = cv2.dilate(image, kernel, iterations=1)
+opened = cv2.morphologyEx(image, cv2.MORPH_OPEN, kernel)
+closed = cv2.morphologyEx(image, cv2.MORPH_CLOSE, kernel)
+gradient = cv2.morphologyEx(image, cv2.MORPH_GRADIENT, kernel)
+
+# Advanced operations
+tophat = cv2.morphologyEx(image, cv2.MORPH_TOPHAT, kernel)
+blackhat = cv2.morphologyEx(image, cv2.MORPH_BLACKHAT, kernel)
+
+# Different kernel shapes
+kernel_rect = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+kernel_ellipse = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+kernel_cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (5, 5))
+            </div>
+
+            <h3>Decision Guide</h3>
+            <div class="code-box">
+# Remove small white noise → Opening
+cleaned = cv2.morphologyEx(image, cv2.MORPH_OPEN, kernel)
+
+# Fill small holes → Closing
+filled = cv2.morphologyEx(image, cv2.MORPH_CLOSE, kernel)
+
+# Separate touching objects → Erosion (multiple iterations)
+separated = cv2.erode(image, kernel, iterations=3)
+
+# Connect nearby objects → Dilation
+connected = cv2.dilate(image, kernel, iterations=2)
+
+# Extract boundaries → Gradient
+edges = cv2.morphologyEx(image, cv2.MORPH_GRADIENT, kernel)
+
+# Enhance bright details → Top Hat
+details = cv2.morphologyEx(image, cv2.MORPH_TOPHAT, kernel)
+            </div>
+        </div>
+    </div>
+</body>
+</html>

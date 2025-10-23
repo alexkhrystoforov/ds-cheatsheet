@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Monitoring - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Model Monitoring in Production</h2>
+            <p>Drift detection, performance tracking, logging, and alerting</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">Why Monitor ML Models?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                ML models degrade over time due to data drift (input distribution changes), concept drift (relationship between features and target changes), and system issues. Production monitoring detects these problems early through continuous tracking of model performance, data distributions, system metrics, and business KPIs. Effective monitoring combines statistical drift detection, performance dashboards, structured logging, and automated alerting to maintain model reliability and catch issues before they impact users.
+            </p>
+        </div>
+
+        <!-- Core Concepts -->
+        <div class="section">
+            <h3>Core Monitoring Components</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">What to Monitor</h4>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 15px;">
+                    <div>
+                        <h5 style="color: #2c3e50; margin-top: 0;">1. Model Performance</h5>
+                        <ul style="line-height: 1.8;">
+                            <li>Accuracy, precision, recall, F1</li>
+                            <li>AUC-ROC, AUC-PR</li>
+                            <li>RMSE, MAE (regression)</li>
+                            <li>Custom business metrics</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h5 style="color: #2c3e50; margin-top: 0;">2. Data Quality</h5>
+                        <ul style="line-height: 1.8;">
+                            <li>Missing values</li>
+                            <li>Out-of-range values</li>
+                            <li>Schema violations</li>
+                            <li>Data freshness</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h5 style="color: #2c3e50; margin-top: 0;">3. Data Drift</h5>
+                        <ul style="line-height: 1.8;">
+                            <li>Feature distribution changes</li>
+                            <li>Prediction distribution changes</li>
+                            <li>KL divergence, PSI</li>
+                            <li>Statistical tests</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h5 style="color: #2c3e50; margin-top: 0;">4. System Metrics</h5>
+                        <ul style="line-height: 1.8;">
+                            <li>Latency (p50, p95, p99)</li>
+                            <li>Throughput (requests/sec)</li>
+                            <li>Error rates</li>
+                            <li>Resource usage (CPU, memory)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Types of Drift</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>Data Drift (Covariate Shift):</strong> \( P_{\text{train}}(X) \neq P_{\text{prod}}(X) \)
+                </div>
+                <div style="margin-top: 10px;">
+                    <strong>Concept Drift:</strong> \( P_{\text{train}}(y|X) \neq P_{\text{prod}}(y|X) \)
+                </div>
+                <div style="margin-top: 10px;">
+                    <strong>Label Drift:</strong> \( P_{\text{train}}(y) \neq P_{\text{prod}}(y) \)
+                </div>
+            </div>
+        </div>
+
+        <!-- Drift Detection -->
+        <div class="section">
+            <h3>1. Drift Detection</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Population Stability Index (PSI)</h4>
+                <p>Measures change in distribution between baseline (training) and current (production) data.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">PSI Formula</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\text{PSI} = \sum_{i=1}^{n} (\text{actual}_i - \text{expected}_i) \times \ln\left(\frac{\text{actual}_i}{\text{expected}_i}\right)$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        PSI < 0.1: No significant change<br>
+                        0.1 ≤ PSI < 0.2: Moderate change<br>
+                        PSI ≥ 0.2: Significant change (investigate!)
+                    </div>
+                </div>
+
+                <div class="code-box" style="margin-top: 15px;">import numpy as np
+import pandas as pd
+
+def calculate_psi(expected, actual, bins=10):
+    """
+    Calculate Population Stability Index.
+
+    Args:
+        expected: Baseline distribution (training data)
+        actual: Current distribution (production data)
+        bins: Number of bins for discretization
+
+    Returns:
+        PSI value
+    """
+    # Bin the data
+    breakpoints = np.percentile(expected, np.linspace(0, 100, bins + 1))
+    breakpoints = np.unique(breakpoints)  # Remove duplicates
+
+    # Count observations in each bin
+    expected_counts = np.histogram(expected, bins=breakpoints)[0]
+    actual_counts = np.histogram(actual, bins=breakpoints)[0]
+
+    # Convert to percentages
+    expected_percents = expected_counts / len(expected)
+    actual_percents = actual_counts / len(actual)
+
+    # Avoid division by zero
+    expected_percents = np.where(expected_percents == 0, 0.0001, expected_percents)
+    actual_percents = np.where(actual_percents == 0, 0.0001, actual_percents)
+
+    # Calculate PSI
+    psi = np.sum((actual_percents - expected_percents) *
+                 np.log(actual_percents / expected_percents))
+
+    return psi
+
+# Example: Monitor feature drift
+training_data = np.random.normal(0, 1, 10000)
+production_data = np.random.normal(0.2, 1.1, 1000)  # Slight drift
+
+psi = calculate_psi(training_data, production_data)
+print(f"PSI: {psi:.4f}")
+
+if psi < 0.1:
+    print("No significant drift detected")
+elif psi < 0.2:
+    print("Moderate drift - monitor closely")
+else:
+    print("Significant drift - retrain model!")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Kolmogorov-Smirnov Test</h4>
+                <p>Statistical test for continuous features to detect distribution changes.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">KS Test Statistic</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$D = \sup_x |F_1(x) - F_2(x)|$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Maximum distance between two cumulative distribution functions
+                    </div>
+                </div>
+
+                <div class="code-box" style="margin-top: 15px;">from scipy import stats
+
+def detect_drift_ks(baseline, current, alpha=0.05):
+    """
+    Detect drift using Kolmogorov-Smirnov test.
+
+    Args:
+        baseline: Baseline feature values
+        current: Current feature values
+        alpha: Significance level
+
+    Returns:
+        Dictionary with test results
+    """
+    statistic, p_value = stats.ks_2samp(baseline, current)
+
+    return {
+        'statistic': statistic,
+        'p_value': p_value,
+        'drift_detected': p_value < alpha,
+        'interpretation': 'Drift detected' if p_value < alpha else 'No drift'
+    }
+
+# Example
+baseline_feature = np.random.normal(50, 10, 5000)
+current_feature = np.random.normal(52, 10, 1000)  # Mean shifted
+
+result = detect_drift_ks(baseline_feature, current_feature)
+print(f"KS Statistic: {result['statistic']:.4f}")
+print(f"P-value: {result['p_value']:.4f}")
+print(f"Drift detected: {result['drift_detected']}")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Chi-Square Test (Categorical Features)</h4>
+                <p>Test for categorical feature drift.</p>
+
+                <div class="code-box" style="margin-top: 15px;">def detect_drift_chi2(baseline, current, alpha=0.05):
+    """
+    Detect drift in categorical features using Chi-Square test.
+
+    Args:
+        baseline: Baseline categorical values
+        current: Current categorical values
+        alpha: Significance level
+
+    Returns:
+        Test results
+    """
+    # Get all unique categories
+    categories = np.unique(np.concatenate([baseline, current]))
+
+    # Count occurrences
+    baseline_counts = pd.Series(baseline).value_counts().reindex(categories, fill_value=0)
+    current_counts = pd.Series(current).value_counts().reindex(categories, fill_value=0)
+
+    # Normalize to frequencies
+    baseline_freq = baseline_counts / len(baseline)
+    current_freq = current_counts / len(current)
+
+    # Chi-square test
+    observed = current_counts.values
+    expected = baseline_freq.values * len(current)
+
+    # Avoid division by zero
+    expected = np.where(expected == 0, 0.01, expected)
+
+    chi2_stat = np.sum((observed - expected) ** 2 / expected)
+    df = len(categories) - 1
+    p_value = 1 - stats.chi2.cdf(chi2_stat, df)
+
+    return {
+        'chi2_statistic': chi2_stat,
+        'degrees_of_freedom': df,
+        'p_value': p_value,
+        'drift_detected': p_value < alpha
+    }
+
+# Example
+baseline_cat = np.random.choice(['A', 'B', 'C'], size=5000, p=[0.5, 0.3, 0.2])
+current_cat = np.random.choice(['A', 'B', 'C'], size=1000, p=[0.4, 0.35, 0.25])
+
+result = detect_drift_chi2(baseline_cat, current_cat)
+print(f"Chi-square statistic: {result['chi2_statistic']:.4f}")
+print(f"P-value: {result['p_value']:.4f}")
+print(f"Drift detected: {result['drift_detected']}")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Multi-Feature Drift Detection</h4>
+                <p>Monitor all features and aggregate drift scores.</p>
+
+                <div class="code-box" style="margin-top: 15px;">class DriftDetector:
+    """Monitor drift across multiple features."""
+
+    def __init__(self, baseline_data, feature_types, alpha=0.05):
+        """
+        Args:
+            baseline_data: DataFrame with baseline (training) data
+            feature_types: Dict mapping feature names to 'continuous' or 'categorical'
+            alpha: Significance level for tests
+        """
+        self.baseline_data = baseline_data
+        self.feature_types = feature_types
+        self.alpha = alpha
+        self.drift_history = []
+
+    def detect_drift(self, current_data):
+        """Detect drift in current data batch."""
+        drift_results = {}
+
+        for feature in self.baseline_data.columns:
+            baseline_values = self.baseline_data[feature].dropna()
+            current_values = current_data[feature].dropna()
+
+            if len(current_values) == 0:
+                continue
+
+            feature_type = self.feature_types.get(feature, 'continuous')
+
+            if feature_type == 'continuous':
+                # PSI + KS test
+                psi = calculate_psi(baseline_values, current_values)
+                ks_result = detect_drift_ks(baseline_values, current_values, self.alpha)
+
+                drift_results[feature] = {
+                    'type': 'continuous',
+                    'psi': psi,
+                    'ks_statistic': ks_result['statistic'],
+                    'ks_pvalue': ks_result['p_value'],
+                    'drift_detected': psi >= 0.2 or ks_result['drift_detected']
+                }
+            else:
+                # Chi-square test
+                chi2_result = detect_drift_chi2(baseline_values, current_values, self.alpha)
+
+                drift_results[feature] = {
+                    'type': 'categorical',
+                    'chi2_statistic': chi2_result['chi2_statistic'],
+                    'chi2_pvalue': chi2_result['p_value'],
+                    'drift_detected': chi2_result['drift_detected']
+                }
+
+        self.drift_history.append(drift_results)
+        return drift_results
+
+    def get_drifted_features(self, results):
+        """Return list of features with detected drift."""
+        return [feature for feature, result in results.items()
+                if result['drift_detected']]
+
+    def summary_report(self):
+        """Generate drift summary across all checks."""
+        if not self.drift_history:
+            return "No drift checks performed"
+
+        latest = self.drift_history[-1]
+        drifted = self.get_drifted_features(latest)
+
+        report = f"Drift Detection Report\n"
+        report += f"=" * 50 + "\n"
+        report += f"Total features monitored: {len(latest)}\n"
+        report += f"Features with drift: {len(drifted)}\n\n"
+
+        if drifted:
+            report += "Drifted features:\n"
+            for feature in drifted:
+                result = latest[feature]
+                if result['type'] == 'continuous':
+                    report += f"  - {feature}: PSI={result['psi']:.4f}, KS p-value={result['ks_pvalue']:.4f}\n"
+                else:
+                    report += f"  - {feature}: Chi² p-value={result['chi2_pvalue']:.4f}\n"
+
+        return report
+
+# Example usage
+baseline_df = pd.DataFrame({
+    'age': np.random.normal(35, 10, 5000),
+    'income': np.random.normal(50000, 15000, 5000),
+    'category': np.random.choice(['A', 'B', 'C'], 5000)
+})
+
+current_df = pd.DataFrame({
+    'age': np.random.normal(37, 10, 1000),  # Slight mean shift
+    'income': np.random.normal(50000, 15000, 1000),
+    'category': np.random.choice(['A', 'B', 'C'], 1000)
+})
+
+feature_types = {'age': 'continuous', 'income': 'continuous', 'category': 'categorical'}
+detector = DriftDetector(baseline_df, feature_types)
+
+results = detector.detect_drift(current_df)
+print(detector.summary_report())
+</div>
+            </div>
+        </div>
+
+        <!-- Performance Tracking -->
+        <div class="section">
+            <h3>2. Performance Tracking</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Metrics Collection and Storage</h4>
+
+                <div class="code-box" style="margin-top: 15px;">from datetime import datetime
+import json
+from collections import defaultdict
+import numpy as np
+
+class PerformanceTracker:
+    """Track model performance metrics over time."""
+
+    def __init__(self, model_name, metrics_file='metrics.jsonl'):
+        self.model_name = model_name
+        self.metrics_file = metrics_file
+        self.metrics_buffer = []
+        self.buffer_size = 100
+
+    def log_prediction(self, prediction_id, features, prediction,
+                      actual=None, metadata=None):
+        """
+        Log a single prediction.
+
+        Args:
+            prediction_id: Unique identifier
+            features: Input features (dict or array)
+            prediction: Model prediction
+            actual: True label (if available)
+            metadata: Additional context (user_id, timestamp, etc.)
+        """
+        metric = {
+            'timestamp': datetime.now().isoformat(),
+            'model_name': self.model_name,
+            'prediction_id': prediction_id,
+            'prediction': float(prediction),
+            'actual': float(actual) if actual is not None else None,
+            'features': features if isinstance(features, dict) else list(features),
+            'metadata': metadata or {}
+        }
+
+        self.metrics_buffer.append(metric)
+
+        # Flush buffer if full
+        if len(self.metrics_buffer) >= self.buffer_size:
+            self.flush()
+
+    def flush(self):
+        """Write buffered metrics to file."""
+        if not self.metrics_buffer:
+            return
+
+        with open(self.metrics_file, 'a') as f:
+            for metric in self.metrics_buffer:
+                f.write(json.dumps(metric) + '\n')
+
+        self.metrics_buffer = []
+
+    def calculate_metrics(self, window_hours=24):
+        """
+        Calculate performance metrics for recent time window.
+
+        Args:
+            window_hours: Time window in hours
+
+        Returns:
+            Dictionary of metrics
+        """
+        # Read recent predictions
+        predictions = []
+        actuals = []
+
+        with open(self.metrics_file, 'r') as f:
+            for line in f:
+                record = json.loads(line)
+                timestamp = datetime.fromisoformat(record['timestamp'])
+
+                # Filter by time window
+                age_hours = (datetime.now() - timestamp).total_seconds() / 3600
+                if age_hours <= window_hours and record['actual'] is not None:
+                    predictions.append(record['prediction'])
+                    actuals.append(record['actual'])
+
+        if not predictions:
+            return {'error': 'No labeled data in window'}
+
+        predictions = np.array(predictions)
+        actuals = np.array(actuals)
+
+        # Binary classification metrics
+        predictions_binary = (predictions > 0.5).astype(int)
+        actuals_binary = actuals.astype(int)
+
+        accuracy = np.mean(predictions_binary == actuals_binary)
+
+        # Confusion matrix
+        tp = np.sum((predictions_binary == 1) & (actuals_binary == 1))
+        fp = np.sum((predictions_binary == 1) & (actuals_binary == 0))
+        tn = np.sum((predictions_binary == 0) & (actuals_binary == 0))
+        fn = np.sum((predictions_binary == 0) & (actuals_binary == 1))
+
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0
+        recall = tp / (tp + fn) if (tp + fn) > 0 else 0
+        f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
+
+        return {
+            'window_hours': window_hours,
+            'n_samples': len(predictions),
+            'accuracy': accuracy,
+            'precision': precision,
+            'recall': recall,
+            'f1_score': f1,
+            'confusion_matrix': {
+                'tp': int(tp), 'fp': int(fp),
+                'tn': int(tn), 'fn': int(fn)
+            }
+        }
+
+# Example usage
+tracker = PerformanceTracker(model_name='fraud_detector_v2')
+
+# Log predictions
+for i in range(1000):
+    pred = np.random.random()
+    actual = 1 if np.random.random() < 0.3 else 0
+    tracker.log_prediction(
+        prediction_id=f"pred_{i}",
+        features={'amount': 100, 'merchant_id': 123},
+        prediction=pred,
+        actual=actual,
+        metadata={'user_id': f"user_{i % 100}"}
+    )
+
+tracker.flush()
+
+# Calculate metrics
+metrics = tracker.calculate_metrics(window_hours=24)
+print(json.dumps(metrics, indent=2))
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Integration with Prometheus</h4>
+                <p>Export metrics to Prometheus for visualization in Grafana.</p>
+
+                <div class="code-box" style="margin-top: 15px;">from prometheus_client import Counter, Histogram, Gauge, start_http_server
+import time
+
+# Define metrics
+prediction_counter = Counter(
+    'ml_predictions_total',
+    'Total number of predictions',
+    ['model_name', 'model_version']
+)
+
+prediction_latency = Histogram(
+    'ml_prediction_latency_seconds',
+    'Prediction latency in seconds',
+    ['model_name']
+)
+
+model_accuracy = Gauge(
+    'ml_model_accuracy',
+    'Current model accuracy',
+    ['model_name', 'window']
+)
+
+prediction_distribution = Histogram(
+    'ml_prediction_values',
+    'Distribution of prediction values',
+    ['model_name'],
+    buckets=[0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+)
+
+def track_prediction(model_name, model_version, prediction, latency):
+    """Track a single prediction in Prometheus."""
+    # Increment counter
+    prediction_counter.labels(
+        model_name=model_name,
+        model_version=model_version
+    ).inc()
+
+    # Record latency
+    prediction_latency.labels(model_name=model_name).observe(latency)
+
+    # Record prediction value
+    prediction_distribution.labels(model_name=model_name).observe(prediction)
+
+def update_accuracy_metric(model_name, accuracy, window='1h'):
+    """Update accuracy gauge."""
+    model_accuracy.labels(model_name=model_name, window=window).set(accuracy)
+
+# Example: Start Prometheus metrics server
+# start_http_server(8000)  # Metrics available at http://localhost:8000/metrics
+
+# Track predictions
+for i in range(100):
+    start_time = time.time()
+    prediction = np.random.random()
+    latency = time.time() - start_time
+
+    track_prediction('fraud_detector', 'v2', prediction, latency)
+
+# Update accuracy
+update_accuracy_metric('fraud_detector', 0.92, window='1h')
+update_accuracy_metric('fraud_detector', 0.89, window='24h')
+</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">Grafana Dashboard Query Examples</h5>
+                <div class="code-box" style="margin: 10px 0;"># Prediction rate (predictions per second)
+rate(ml_predictions_total[5m])
+
+# P95 latency
+histogram_quantile(0.95, rate(ml_prediction_latency_seconds_bucket[5m]))
+
+# Accuracy over time
+ml_model_accuracy{model_name="fraud_detector", window="1h"}
+
+# Prediction distribution
+histogram_quantile(0.5, rate(ml_prediction_values_bucket[5m]))
+</div>
+            </div>
+        </div>
+
+        <!-- Logging -->
+        <div class="section">
+            <h3>3. Structured Logging</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Structured Logging with Python</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import logging
+import json
+from datetime import datetime
+
+class StructuredLogger:
+    """JSON structured logger for ML models."""
+
+    def __init__(self, name, log_file='model.log'):
+        self.logger = logging.getLogger(name)
+        self.logger.setLevel(logging.INFO)
+
+        # File handler
+        handler = logging.FileHandler(log_file)
+        handler.setFormatter(logging.Formatter('%(message)s'))
+        self.logger.addHandler(handler)
+
+    def log_prediction(self, prediction_id, model_version, features,
+                      prediction, confidence=None, latency_ms=None):
+        """Log prediction event."""
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'event_type': 'prediction',
+            'prediction_id': prediction_id,
+            'model_version': model_version,
+            'prediction': float(prediction),
+            'confidence': float(confidence) if confidence else None,
+            'latency_ms': latency_ms,
+            'features': features
+        }
+        self.logger.info(json.dumps(log_entry))
+
+    def log_error(self, error_type, error_message, context=None):
+        """Log error event."""
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'event_type': 'error',
+            'error_type': error_type,
+            'error_message': error_message,
+            'context': context or {}
+        }
+        self.logger.error(json.dumps(log_entry))
+
+    def log_drift(self, feature_name, drift_metric, threshold, exceeded):
+        """Log drift detection event."""
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'event_type': 'drift_detection',
+            'feature_name': feature_name,
+            'drift_metric': drift_metric,
+            'threshold': threshold,
+            'threshold_exceeded': exceeded
+        }
+        self.logger.warning(json.dumps(log_entry))
+
+    def log_model_load(self, model_version, model_path, load_time_ms):
+        """Log model loading event."""
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'event_type': 'model_load',
+            'model_version': model_version,
+            'model_path': model_path,
+            'load_time_ms': load_time_ms
+        }
+        self.logger.info(json.dumps(log_entry))
+
+# Example usage
+logger = StructuredLogger('fraud_model')
+
+# Log prediction
+logger.log_prediction(
+    prediction_id='pred_12345',
+    model_version='v2.3.1',
+    features={'amount': 250.50, 'merchant_id': 'merchant_789'},
+    prediction=0.85,
+    confidence=0.92,
+    latency_ms=15.3
+)
+
+# Log drift
+logger.log_drift(
+    feature_name='transaction_amount',
+    drift_metric=0.25,
+    threshold=0.2,
+    exceeded=True
+)
+
+# Log error
+logger.log_error(
+    error_type='FeatureExtractionError',
+    error_message='Missing required feature: customer_age',
+    context={'prediction_id': 'pred_12346', 'user_id': 'user_999'}
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Centralized Logging with ELK Stack</h4>
+                <p>Send logs to Elasticsearch for centralized analysis.</p>
+
+                <div class="code-box" style="margin-top: 15px;">from elasticsearch import Elasticsearch
+from datetime import datetime
+
+class ElasticsearchLogger:
+    """Send structured logs to Elasticsearch."""
+
+    def __init__(self, es_hosts=['localhost:9200'], index_prefix='ml-logs'):
+        self.es = Elasticsearch(es_hosts)
+        self.index_prefix = index_prefix
+
+    def _get_index_name(self):
+        """Generate daily index name."""
+        date_suffix = datetime.now().strftime('%Y.%m.%d')
+        return f"{self.index_prefix}-{date_suffix}"
+
+    def log_event(self, event_type, data):
+        """Log event to Elasticsearch."""
+        document = {
+            'timestamp': datetime.now().isoformat(),
+            'event_type': event_type,
+            **data
+        }
+
+        self.es.index(
+            index=self._get_index_name(),
+            document=document
+        )
+
+# Example
+es_logger = ElasticsearchLogger()
+
+es_logger.log_event('prediction', {
+    'model_version': 'v2.3.1',
+    'prediction_id': 'pred_12345',
+    'prediction': 0.85,
+    'features': {'amount': 250.50}
+})
+</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">Kibana Query Examples</h5>
+                <div class="code-box" style="margin: 10px 0;"># All predictions in last hour
+event_type:"prediction" AND @timestamp:>now-1h
+
+# Errors by type
+event_type:"error" | stats count by error_type
+
+# High-confidence predictions
+event_type:"prediction" AND confidence:>0.9
+
+# Drift events
+event_type:"drift_detection" AND threshold_exceeded:true
+</div>
+            </div>
+        </div>
+
+        <!-- Alerting -->
+        <div class="section">
+            <h3>4. Alerting System</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Alert Rules and Thresholds</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import smtplib
+from email.mime.text import MIMEText
+from datetime import datetime, timedelta
+import numpy as np
+
+class AlertManager:
+    """Manage alerts for model monitoring."""
+
+    def __init__(self, email_config=None, slack_webhook=None):
+        self.email_config = email_config or {}
+        self.slack_webhook = slack_webhook
+        self.alert_history = []
+        self.cooldown_minutes = 30  # Avoid alert spam
+
+    def check_accuracy_drop(self, current_accuracy, baseline_accuracy,
+                           threshold=0.05):
+        """Alert if accuracy drops significantly."""
+        drop = baseline_accuracy - current_accuracy
+
+        if drop > threshold:
+            self.trigger_alert(
+                severity='HIGH',
+                title='Model Accuracy Drop Detected',
+                message=f"Accuracy dropped from {baseline_accuracy:.3f} to {current_accuracy:.3f} "
+                       f"(drop: {drop:.3f}, threshold: {threshold})",
+                metrics={'baseline': baseline_accuracy, 'current': current_accuracy, 'drop': drop}
+            )
+
+    def check_drift(self, drift_results, threshold=0.2):
+        """Alert on drift detection."""
+        drifted_features = [
+            feature for feature, result in drift_results.items()
+            if result.get('psi', 0) > threshold or result.get('drift_detected', False)
+        ]
+
+        if drifted_features:
+            self.trigger_alert(
+                severity='MEDIUM',
+                title='Data Drift Detected',
+                message=f"Drift detected in {len(drifted_features)} features: {', '.join(drifted_features[:5])}",
+                metrics={'drifted_features': drifted_features}
+            )
+
+    def check_error_rate(self, error_count, total_count, threshold=0.01):
+        """Alert on high error rate."""
+        error_rate = error_count / total_count if total_count > 0 else 0
+
+        if error_rate > threshold:
+            self.trigger_alert(
+                severity='HIGH',
+                title='High Error Rate',
+                message=f"Error rate {error_rate:.2%} exceeds threshold {threshold:.2%} "
+                       f"({error_count}/{total_count} requests)",
+                metrics={'error_rate': error_rate, 'error_count': error_count}
+            )
+
+    def check_latency(self, latencies, p95_threshold=100):
+        """Alert on high latency."""
+        p95_latency = np.percentile(latencies, 95)
+
+        if p95_latency > p95_threshold:
+            self.trigger_alert(
+                severity='MEDIUM',
+                title='High Latency Detected',
+                message=f"P95 latency {p95_latency:.1f}ms exceeds threshold {p95_threshold}ms",
+                metrics={'p50': np.percentile(latencies, 50),
+                        'p95': p95_latency,
+                        'p99': np.percentile(latencies, 99)}
+            )
+
+    def check_prediction_volume(self, current_volume, expected_volume,
+                               threshold=0.3):
+        """Alert on unexpected prediction volume changes."""
+        if expected_volume == 0:
+            return
+
+        relative_change = abs(current_volume - expected_volume) / expected_volume
+
+        if relative_change > threshold:
+            direction = 'increase' if current_volume > expected_volume else 'decrease'
+            self.trigger_alert(
+                severity='LOW',
+                title=f'Prediction Volume {direction.capitalize()}',
+                message=f"Volume changed by {relative_change:.1%}: "
+                       f"expected {expected_volume}, got {current_volume}",
+                metrics={'expected': expected_volume, 'actual': current_volume}
+            )
+
+    def trigger_alert(self, severity, title, message, metrics=None):
+        """Send alert via configured channels."""
+        # Check cooldown to avoid spam
+        if self._is_in_cooldown(title):
+            return
+
+        alert = {
+            'timestamp': datetime.now().isoformat(),
+            'severity': severity,
+            'title': title,
+            'message': message,
+            'metrics': metrics or {}
+        }
+
+        self.alert_history.append(alert)
+
+        # Send via email
+        if self.email_config:
+            self._send_email(alert)
+
+        # Send via Slack
+        if self.slack_webhook:
+            self._send_slack(alert)
+
+        # Log alert
+        print(f"[{severity}] {title}: {message}")
+
+    def _is_in_cooldown(self, alert_title):
+        """Check if similar alert was sent recently."""
+        cutoff_time = datetime.now() - timedelta(minutes=self.cooldown_minutes)
+
+        for alert in reversed(self.alert_history):
+            alert_time = datetime.fromisoformat(alert['timestamp'])
+            if alert_time < cutoff_time:
+                break
+            if alert['title'] == alert_title:
+                return True
+
+        return False
+
+    def _send_email(self, alert):
+        """Send email alert."""
+        msg = MIMEText(f"{alert['message']}\n\nMetrics: {alert['metrics']}")
+        msg['Subject'] = f"[{alert['severity']}] {alert['title']}"
+        msg['From'] = self.email_config.get('from')
+        msg['To'] = self.email_config.get('to')
+
+        # Send email (implementation depends on SMTP setup)
+        # with smtplib.SMTP(...) as server:
+        #     server.send_message(msg)
+
+    def _send_slack(self, alert):
+        """Send Slack alert."""
+        import requests
+
+        color = {'HIGH': 'danger', 'MEDIUM': 'warning', 'LOW': 'good'}[alert['severity']]
+
+        payload = {
+            'attachments': [{
+                'color': color,
+                'title': alert['title'],
+                'text': alert['message'],
+                'fields': [
+                    {'title': k, 'value': str(v), 'short': True}
+                    for k, v in alert['metrics'].items()
+                ],
+                'footer': 'ML Monitoring',
+                'ts': int(datetime.now().timestamp())
+            }]
+        }
+
+        # Send to Slack (uncomment to actually send)
+        # requests.post(self.slack_webhook, json=payload)
+
+# Example usage
+alert_manager = AlertManager(
+    email_config={'from': 'alerts@company.com', 'to': 'ml-team@company.com'},
+    slack_webhook='https://hooks.slack.com/services/YOUR/WEBHOOK/URL'
+)
+
+# Check various conditions
+alert_manager.check_accuracy_drop(current_accuracy=0.85, baseline_accuracy=0.92)
+alert_manager.check_latency(latencies=np.random.normal(120, 20, 1000))
+alert_manager.check_error_rate(error_count=15, total_count=1000)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Prometheus Alerting Rules</h4>
+                <p>Define alerts in Prometheus using recording and alerting rules.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># prometheus_alerts.yml
+groups:
+  - name: ml_model_alerts
+    interval: 1m
+    rules:
+      # High error rate
+      - alert: HighModelErrorRate
+        expr: |
+          rate(ml_prediction_errors_total[5m]) /
+          rate(ml_predictions_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High model error rate detected"
+          description: "Error rate is {{ $value | humanizePercentage }}"
+
+      # Accuracy drop
+      - alert: ModelAccuracyDrop
+        expr: ml_model_accuracy{window="1h"} < 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model accuracy below threshold"
+          description: "Accuracy is {{ $value }}, expected > 0.85"
+
+      # High latency
+      - alert: HighPredictionLatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(ml_prediction_latency_seconds_bucket[5m])
+          ) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High P95 prediction latency"
+          description: "P95 latency is {{ $value }}s"
+
+      # Prediction volume drop
+      - alert: LowPredictionVolume
+        expr: |
+          rate(ml_predictions_total[5m]) <
+          0.7 * avg_over_time(rate(ml_predictions_total[5m])[1h:5m])
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prediction volume dropped significantly"
+          description: "Current rate: {{ $value }} predictions/sec"
+
+      # Model not updated recently
+      - alert: StaleModel
+        expr: time() - ml_model_last_updated_timestamp > 604800  # 7 days
+        labels:
+          severity: info
+        annotations:
+          summary: "Model has not been updated in 7 days"
+</div>
+            </div>
+        </div>
+
+        <!-- Complete Monitoring System -->
+        <div class="section">
+            <h3>5. End-to-End Monitoring System</h3>
+
+            <div class="code-box">from fastapi import FastAPI, Request, HTTPException
+from pydantic import BaseModel
+import time
+import numpy as np
+from prometheus_client import Counter, Histogram, Gauge, make_asgi_app
+
+app = FastAPI(title="ML Model with Monitoring")
+
+# Prometheus metrics
+predictions_total = Counter('ml_predictions_total', 'Total predictions',
+                           ['model_version', 'status'])
+prediction_latency = Histogram('ml_prediction_latency_seconds', 'Prediction latency')
+model_accuracy = Gauge('ml_model_accuracy', 'Model accuracy', ['window'])
+prediction_errors = Counter('ml_prediction_errors_total', 'Prediction errors',
+                           ['error_type'])
+
+# Initialize monitoring components
+logger = StructuredLogger('production_model')
+tracker = PerformanceTracker('fraud_model_v2')
+drift_detector = None  # Initialize with baseline data
+alert_manager = AlertManager()
+
+class PredictionRequest(BaseModel):
+    features: dict
+    prediction_id: str = None
+
+class PredictionResponse(BaseModel):
+    prediction: float
+    confidence: float
+    model_version: str
+    latency_ms: float
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize monitoring on startup."""
+    # Load baseline data for drift detection
+    # global drift_detector
+    # baseline_data = load_baseline_data()
+    # drift_detector = DriftDetector(baseline_data, feature_types)
+
+    # Start Prometheus metrics endpoint
+    metrics_app = make_asgi_app()
+    app.mount("/metrics", metrics_app)
+
+@app.post("/predict", response_model=PredictionResponse)
+async def predict(request: PredictionRequest):
+    """Make prediction with full monitoring."""
+    start_time = time.time()
+    model_version = "v2.3.1"
+
+    try:
+        # Extract features
+        features = request.features
+
+        # Validate features
+        if not validate_features(features):
+            prediction_errors.labels(error_type='invalid_features').inc()
+            logger.log_error('FeatureValidationError', 'Invalid feature values',
+                           {'features': features})
+            raise HTTPException(status_code=400, detail="Invalid features")
+
+        # Make prediction
+        prediction = make_prediction(features)
+        confidence = calculate_confidence(prediction)
+
+        # Calculate latency
+        latency_ms = (time.time() - start_time) * 1000
+
+        # Update metrics
+        predictions_total.labels(model_version=model_version, status='success').inc()
+        prediction_latency.observe(time.time() - start_time)
+
+        # Log prediction
+        logger.log_prediction(
+            prediction_id=request.prediction_id or generate_id(),
+            model_version=model_version,
+            features=features,
+            prediction=prediction,
+            confidence=confidence,
+            latency_ms=latency_ms
+        )
+
+        # Track for performance calculation
+        tracker.log_prediction(
+            prediction_id=request.prediction_id or generate_id(),
+            features=features,
+            prediction=prediction
+        )
+
+        return PredictionResponse(
+            prediction=prediction,
+            confidence=confidence,
+            model_version=model_version,
+            latency_ms=latency_ms
+        )
+
+    except Exception as e:
+        predictions_total.labels(model_version=model_version, status='error').inc()
+        prediction_errors.labels(error_type=type(e).__name__).inc()
+
+        logger.log_error(
+            error_type=type(e).__name__,
+            error_message=str(e),
+            context={'features': request.features}
+        )
+
+        raise HTTPException(status_code=500, detail="Prediction failed")
+
+@app.post("/feedback")
+async def record_feedback(prediction_id: str, actual: float):
+    """Record ground truth for accuracy calculation."""
+    # Update tracker with actual value
+    # tracker.update_actual(prediction_id, actual)
+
+    # Recalculate metrics
+    metrics = tracker.calculate_metrics(window_hours=1)
+    if 'accuracy' in metrics:
+        model_accuracy.labels(window='1h').set(metrics['accuracy'])
+
+        # Check for accuracy drop
+        alert_manager.check_accuracy_drop(
+            current_accuracy=metrics['accuracy'],
+            baseline_accuracy=0.92
+        )
+
+    return {'status': 'recorded'}
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint."""
+    return {
+        'status': 'healthy',
+        'model_version': 'v2.3.1',
+        'timestamp': datetime.now().isoformat()
+    }
+
+# Helper functions
+def validate_features(features):
+    """Validate input features."""
+    required_features = ['amount', 'merchant_id']
+    return all(f in features for f in required_features)
+
+def make_prediction(features):
+    """Make prediction (placeholder)."""
+    # Load model and predict
+    return np.random.random()
+
+def calculate_confidence(prediction):
+    """Calculate prediction confidence."""
+    return abs(prediction - 0.5) * 2
+
+def generate_id():
+    """Generate unique prediction ID."""
+    import uuid
+    return str(uuid.uuid4())
+</div>
+        </div>
+
+        <!-- Best Practices -->
+        <div class="section">
+            <h3>6. Best Practices</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Monitoring Strategy</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Monitor multiple metrics:</strong> Performance, drift, system, business KPIs</li>
+                    <li>✅ <strong>Set baseline during training:</strong> Use training data distribution as reference</li>
+                    <li>✅ <strong>Use multiple time windows:</strong> 1h, 24h, 7d to catch different drift patterns</li>
+                    <li>✅ <strong>Implement gradual rollout:</strong> Monitor new models at small traffic % first</li>
+                    <li>✅ <strong>Log everything:</strong> Predictions, features, errors, metadata for debugging</li>
+                    <li>✅ <strong>Automate retraining:</strong> Trigger retraining pipeline when drift detected</li>
+                    <li>✅ <strong>Keep alert fatigue low:</strong> Use cooldowns and actionable thresholds</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Monitoring Checklist</h4>
+                <div class="comparison-table" style="margin-top: 15px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th>What to Monitor</th>
+                                <th>Alert Threshold</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Model Performance</td>
+                                <td>Accuracy, F1, AUC</td>
+                                <td>5-10% drop from baseline</td>
+                            </tr>
+                            <tr>
+                                <td>Data Drift</td>
+                                <td>PSI, KS test per feature</td>
+                                <td>PSI > 0.2</td>
+                            </tr>
+                            <tr>
+                                <td>Prediction Drift</td>
+                                <td>Output distribution</td>
+                                <td>Significant shift in mean/variance</td>
+                            </tr>
+                            <tr>
+                                <td>System Latency</td>
+                                <td>P50, P95, P99</td>
+                                <td>P95 > 100ms</td>
+                            </tr>
+                            <tr>
+                                <td>Error Rate</td>
+                                <td>Failed predictions</td>
+                                <td>> 1% error rate</td>
+                            </tr>
+                            <tr>
+                                <td>Data Quality</td>
+                                <td>Missing values, outliers</td>
+                                <td>> 5% missing rate</td>
+                            </tr>
+                            <tr>
+                                <td>Traffic Volume</td>
+                                <td>Predictions per second</td>
+                                <td>30% deviation from baseline</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🔍 Drift Detection</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>PSI:</strong> Population Stability Index (threshold: 0.2)</li>
+                    <li><strong>KS Test:</strong> Continuous feature distribution changes</li>
+                    <li><strong>Chi-Square:</strong> Categorical feature drift</li>
+                    <li><strong>Monitor:</strong> Features, predictions, labels</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">📊 Performance Tracking</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Metrics:</strong> Accuracy, precision, recall, F1, latency</li>
+                    <li><strong>Time windows:</strong> 1h, 24h, 7d for trend analysis</li>
+                    <li><strong>Prometheus:</strong> Export metrics for Grafana dashboards</li>
+                    <li><strong>Ground truth:</strong> Collect labels for continuous evaluation</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">📝 Logging & Alerting</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Structured logs:</strong> JSON format with timestamps, IDs</li>
+                    <li><strong>Centralized:</strong> ELK stack for analysis and debugging</li>
+                    <li><strong>Alert rules:</strong> Accuracy drop, drift, high latency, errors</li>
+                    <li><strong>Cooldowns:</strong> Prevent alert fatigue with rate limiting</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> Monitor early and often! Catching drift and performance degradation early prevents user impact and costly incidents.
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optical Flow - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Optical Flow</h2>
+            <p>Lucas-Kanade, Horn-Schunck, and dense vs sparse motion estimation</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is Optical Flow?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                Optical flow is the pattern of apparent motion of objects, surfaces, and edges in a visual scene caused by the relative motion between an observer and the scene. It estimates the motion vector field between two consecutive frames, representing how each pixel moves. Optical flow is fundamental to video analysis, enabling motion tracking, object segmentation, action recognition, autonomous navigation, and 3D reconstruction from motion.
+            </p>
+        </div>
+
+        <!-- Fundamental Assumptions -->
+        <div class="section">
+            <h3>Fundamental Assumptions</h3>
+
+            <p>Optical flow methods rely on key assumptions about pixel motion between frames:</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">1. Brightness Constancy</h4>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Brightness Constancy Constraint</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$I(x, y, t) = I(x + u, y + v, t + 1)$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        The intensity of a pixel remains constant as it moves
+                    </div>
+                </div>
+                <p><strong>Assumption:</strong> Pixel intensity doesn't change between frames (no lighting changes, same surface).</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">2. Small Motion</h4>
+                <p>Motion between frames is small enough to use first-order Taylor expansion:</p>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Taylor Expansion</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$I(x + u, y + v, t + 1) \approx I(x, y, t) + \frac{\partial I}{\partial x}u + \frac{\partial I}{\partial y}v + \frac{\partial I}{\partial t}$$
+                    </div>
+                </div>
+                <p><strong>Assumption:</strong> Objects move only a few pixels between consecutive frames.</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">3. Optical Flow Constraint Equation</h4>
+                <p>Combining brightness constancy with Taylor expansion gives the fundamental equation:</p>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Optical Flow Equation (1 equation, 2 unknowns)</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\frac{\partial I}{\partial x}u + \frac{\partial I}{\partial y}v + \frac{\partial I}{\partial t} = 0$$
+                    </div>
+                    <div style="margin-top: 10px;">
+                        $$I_x u + I_y v + I_t = 0$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Where \( (u, v) \) is the optical flow vector to solve for
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 20px; margin: 20px 0;">
+                <strong style="color: #856404;">⚠️ Aperture Problem:</strong> The optical flow equation is underconstrained (1 equation, 2 unknowns). Additional constraints are needed to solve for \( (u, v) \).
+            </div>
+        </div>
+
+        <!-- Lucas-Kanade Method -->
+        <div class="section">
+            <h3>1. Lucas-Kanade Method (Sparse Optical Flow)</h3>
+
+            <p>The Lucas-Kanade method solves the aperture problem by assuming that flow is constant in a local neighborhood around each pixel.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Assumption: Local Constant Flow</h4>
+                <p>All pixels in a small window (e.g., 5×5) have the same motion \( (u, v) \). This creates an overdetermined system:</p>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">System of Equations (N pixels in window)</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\begin{bmatrix}
+                        I_x(p_1) & I_y(p_1) \\
+                        I_x(p_2) & I_y(p_2) \\
+                        \vdots & \vdots \\
+                        I_x(p_N) & I_y(p_N)
+                        \end{bmatrix}
+                        \begin{bmatrix} u \\ v \end{bmatrix}
+                        = -
+                        \begin{bmatrix}
+                        I_t(p_1) \\
+                        I_t(p_2) \\
+                        \vdots \\
+                        I_t(p_N)
+                        \end{bmatrix}$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Or: \( A \mathbf{v} = \mathbf{b} \), solve using least squares
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Least Squares Solution</h4>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Lucas-Kanade Solution</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\begin{bmatrix} u \\ v \end{bmatrix} = (A^T A)^{-1} A^T \mathbf{b}$$
+                    </div>
+                    <div style="margin-top: 15px;">
+                        $$= \begin{bmatrix}
+                        \sum I_x^2 & \sum I_x I_y \\
+                        \sum I_x I_y & \sum I_y^2
+                        \end{bmatrix}^{-1}
+                        \begin{bmatrix}
+                        -\sum I_x I_t \\
+                        -\sum I_y I_t
+                        \end{bmatrix}$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Sums are over the local window
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties & Requirements</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Sparse:</strong> Only computes flow at feature points (corners, edges)</li>
+                    <li><strong>Fast:</strong> Efficient computation, suitable for real-time applications</li>
+                    <li><strong>Accuracy:</strong> High accuracy at well-textured points</li>
+                    <li><strong>Requirement:</strong> Window must have texture (gradients in multiple directions)</li>
+                    <li><strong>Fails when:</strong> \( A^T A \) is singular (no texture, aperture problem)</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+# Load video frames
+cap = cv2.VideoCapture('video.mp4')
+ret, old_frame = cap.read()
+old_gray = cv2.cvtColor(old_frame, cv2.COLOR_BGR2GRAY)
+
+# Shi-Tomasi corner detection parameters
+feature_params = dict(
+    maxCorners=100,       # Maximum number of corners to detect
+    qualityLevel=0.3,     # Quality level (0-1)
+    minDistance=7,        # Minimum distance between corners
+    blockSize=7           # Size of averaging block
+)
+
+# Lucas-Kanade optical flow parameters
+lk_params = dict(
+    winSize=(15, 15),                    # Window size for flow computation
+    maxLevel=2,                           # Pyramid levels (for large motions)
+    criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 10, 0.03)
+)
+
+# Detect initial feature points (good corners)
+p0 = cv2.goodFeaturesToTrack(old_gray, mask=None, **feature_params)
+
+# Create mask for drawing
+mask = np.zeros_like(old_frame)
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    frame_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    # Calculate Lucas-Kanade optical flow
+    p1, status, err = cv2.calcOpticalFlowPyrLK(
+        old_gray, frame_gray, p0, None, **lk_params
+    )
+
+    # Select good points (successfully tracked)
+    if p1 is not None:
+        good_new = p1[status == 1]
+        good_old = p0[status == 1]
+
+    # Draw tracks
+    for i, (new, old) in enumerate(zip(good_new, good_old)):
+        a, b = new.ravel().astype(int)
+        c, d = old.ravel().astype(int)
+
+        # Draw line (track)
+        mask = cv2.line(mask, (a, b), (c, d), (0, 255, 0), 2)
+        # Draw circle (current position)
+        frame = cv2.circle(frame, (a, b), 5, (0, 0, 255), -1)
+
+    output = cv2.add(frame, mask)
+    cv2.imshow('Lucas-Kanade Optical Flow', output)
+
+    # Update previous frame and points
+    old_gray = frame_gray.copy()
+    p0 = good_new.reshape(-1, 1, 2)
+
+    if cv2.waitKey(30) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+</div>
+        </div>
+
+        <!-- Horn-Schunck Method -->
+        <div class="section">
+            <h3>2. Horn-Schunck Method (Dense Optical Flow)</h3>
+
+            <p>The Horn-Schunck method solves the aperture problem by adding a global smoothness constraint: the flow field should be smooth everywhere.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Global Smoothness Constraint</h4>
+                <p>Minimize an energy functional with two terms:</p>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Horn-Schunck Energy Functional</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$E = \iint \left[ (I_x u + I_y v + I_t)^2 + \lambda^2 (|\nabla u|^2 + |\nabla v|^2) \right] dx\,dy$$
+                    </div>
+                    <div style="margin-top: 15px; line-height: 1.8;">
+                        <strong>Data term:</strong> \( (I_x u + I_y v + I_t)^2 \) — brightness constancy<br>
+                        <strong>Smoothness term:</strong> \( \lambda^2 (|\nabla u|^2 + |\nabla v|^2) \) — flow smoothness<br>
+                        <strong>Regularization:</strong> \( \lambda \) controls smoothness vs data fidelity
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Iterative Solution (Euler-Lagrange Equations)</h4>
+                <p>Minimize energy by solving Euler-Lagrange equations iteratively:</p>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Horn-Schunck Iterative Update</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$u^{k+1} = \bar{u}^k - \frac{I_x (I_x \bar{u}^k + I_y \bar{v}^k + I_t)}{\lambda^2 + I_x^2 + I_y^2}$$
+                    </div>
+                    <div style="margin-top: 10px;">
+                        $$v^{k+1} = \bar{v}^k - \frac{I_y (I_x \bar{u}^k + I_y \bar{v}^k + I_t)}{\lambda^2 + I_x^2 + I_y^2}$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Where \( \bar{u}^k, \bar{v}^k \) are local averages (smoothness)
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Dense:</strong> Computes flow for every pixel in the image</li>
+                    <li><strong>Smooth:</strong> Produces globally smooth flow fields</li>
+                    <li><strong>Slow:</strong> Iterative, computationally expensive</li>
+                    <li><strong>Over-smoothed:</strong> Can blur motion boundaries (large \( \lambda \))</li>
+                    <li><strong>Good for:</strong> Smooth, continuous motions without sharp boundaries</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+def horn_schunck_optical_flow(im1, im2, alpha=1, num_iterations=100):
+    """
+    Horn-Schunck optical flow implementation.
+
+    Args:
+        im1: First grayscale image
+        im2: Second grayscale image
+        alpha: Smoothness weight (lambda)
+        num_iterations: Number of iterations
+
+    Returns:
+        u, v: Optical flow components
+    """
+    # Convert to float
+    im1 = im1.astype(float)
+    im2 = im2.astype(float)
+
+    # Compute image gradients
+    # Spatial gradients (averaged between frames)
+    Ix = cv2.Sobel((im1 + im2) / 2, cv2.CV_64F, 1, 0, ksize=5) / 8
+    Iy = cv2.Sobel((im1 + im2) / 2, cv2.CV_64F, 0, 1, ksize=5) / 8
+    # Temporal gradient
+    It = im2 - im1
+
+    # Initialize flow
+    u = np.zeros_like(im1)
+    v = np.zeros_like(im1)
+
+    # Laplacian kernel for averaging (smoothness)
+    kernel = np.array([[0, 1, 0],
+                       [1, 0, 1],
+                       [0, 1, 0]], dtype=float) / 4
+
+    # Iterative refinement
+    for _ in range(num_iterations):
+        # Compute local averages (smoothness term)
+        u_avg = cv2.filter2D(u, -1, kernel)
+        v_avg = cv2.filter2D(v, -1, kernel)
+
+        # Update flow (Horn-Schunck equations)
+        denominator = alpha**2 + Ix**2 + Iy**2
+        u = u_avg - Ix * (Ix * u_avg + Iy * v_avg + It) / denominator
+        v = v_avg - Iy * (Ix * u_avg + Iy * v_avg + It) / denominator
+
+    return u, v
+
+# Example usage
+frame1 = cv2.imread('frame1.jpg', cv2.IMREAD_GRAYSCALE)
+frame2 = cv2.imread('frame2.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Compute Horn-Schunck flow
+u, v = horn_schunck_optical_flow(frame1, frame2, alpha=15, num_iterations=100)
+
+# Visualize flow as color (HSV)
+magnitude, angle = cv2.cartToPolar(u, v)
+hsv = np.zeros((frame1.shape[0], frame1.shape[1], 3), dtype=np.uint8)
+hsv[..., 0] = angle * 180 / np.pi / 2  # Hue = direction
+hsv[..., 1] = 255                       # Saturation = max
+hsv[..., 2] = cv2.normalize(magnitude, None, 0, 255, cv2.NORM_MINMAX)  # Value = magnitude
+
+flow_color = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+cv2.imshow('Horn-Schunck Optical Flow', flow_color)
+cv2.waitKey(0)
+</div>
+        </div>
+
+        <!-- Dense vs Sparse -->
+        <div class="section">
+            <h3>3. Dense vs Sparse Optical Flow</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Aspect</th>
+                            <th>Sparse Flow (Lucas-Kanade)</th>
+                            <th>Dense Flow (Horn-Schunck, Farneback)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Coverage</strong></td>
+                            <td>Feature points only (corners, edges)</td>
+                            <td>Every pixel in the image</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Output</strong></td>
+                            <td>N motion vectors (N = # features)</td>
+                            <td>W×H motion vectors (full image)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Speed</strong></td>
+                            <td>⚡ Fast (100-1000 points)</td>
+                            <td>🐌 Slow (millions of pixels)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Accuracy</strong></td>
+                            <td>High at feature points</td>
+                            <td>Moderate (smoothness constraints)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Smoothness</strong></td>
+                            <td>No smoothness constraint</td>
+                            <td>Global smoothness enforced</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Motion Boundaries</strong></td>
+                            <td>Sharp, discontinuous</td>
+                            <td>Blurred (over-smoothed)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Use Cases</strong></td>
+                            <td>Object tracking, feature tracking, SLAM</td>
+                            <td>Motion segmentation, video compression, scene flow</td>
+                        </tr>
+                        <tr>
+                            <td><strong>OpenCV Function</strong></td>
+                            <td><code>calcOpticalFlowPyrLK()</code></td>
+                            <td><code>calcOpticalFlowFarneback()</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Farneback Dense Flow -->
+        <div class="section">
+            <h3>4. Farneback Dense Optical Flow</h3>
+
+            <p>Gunnar Farnebäck's algorithm is a popular dense optical flow method implemented in OpenCV. It approximates neighborhoods with polynomials and estimates flow from polynomial expansion.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Dense:</strong> Computes flow for every pixel</li>
+                    <li><strong>Fast:</strong> Faster than Horn-Schunck, suitable for real-time (with GPU)</li>
+                    <li><strong>Polynomial approximation:</strong> Models neighborhoods as quadratic polynomials</li>
+                    <li><strong>Multi-scale:</strong> Uses pyramids to handle large motions</li>
+                    <li><strong>Widely used:</strong> Default dense flow in OpenCV</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+# Read video
+cap = cv2.VideoCapture('video.mp4')
+ret, frame1 = cap.read()
+prev_gray = cv2.cvtColor(frame1, cv2.COLOR_BGR2GRAY)
+
+# Create HSV image for visualization
+hsv = np.zeros_like(frame1)
+hsv[..., 1] = 255
+
+while True:
+    ret, frame2 = cap.read()
+    if not ret:
+        break
+
+    next_gray = cv2.cvtColor(frame2, cv2.COLOR_BGR2GRAY)
+
+    # Compute Farneback dense optical flow
+    flow = cv2.calcOpticalFlowFarneback(
+        prev_gray, next_gray,
+        None,           # Previous flow (for initialization)
+        pyr_scale=0.5,  # Pyramid scale (< 1 for downsampling)
+        levels=3,       # Number of pyramid levels
+        winsize=15,     # Averaging window size
+        iterations=3,   # Iterations at each pyramid level
+        poly_n=5,       # Polynomial neighborhood size
+        poly_sigma=1.2, # Gaussian sigma for polynomial expansion
+        flags=0         # Flags (0 or OPTFLOW_FARNEBACK_GAUSSIAN)
+    )
+
+    # Convert flow to polar coordinates
+    magnitude, angle = cv2.cartToPolar(flow[..., 0], flow[..., 1])
+
+    # Encode flow as HSV
+    hsv[..., 0] = angle * 180 / np.pi / 2      # Hue = direction
+    hsv[..., 2] = cv2.normalize(magnitude, None, 0, 255, cv2.NORM_MINMAX)  # Value = magnitude
+
+    # Convert HSV to BGR for display
+    flow_bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+
+    # Show original and flow
+    cv2.imshow('Original', frame2)
+    cv2.imshow('Farneback Optical Flow', flow_bgr)
+
+    prev_gray = next_gray
+
+    if cv2.waitKey(30) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+</div>
+        </div>
+
+        <!-- Pyramidal Implementation -->
+        <div class="section">
+            <h3>5. Pyramidal Optical Flow (Handling Large Motions)</h3>
+
+            <p>The small motion assumption breaks down for fast-moving objects. Multi-scale pyramid approaches solve this:</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Coarse-to-Fine Strategy</h4>
+                <ol style="line-height: 1.8;">
+                    <li><strong>Build pyramid:</strong> Create image pyramid (multiple scales) for both frames</li>
+                    <li><strong>Start coarse:</strong> Compute flow at coarsest level (smallest image)</li>
+                    <li><strong>Refine:</strong> Propagate and refine flow at each finer level</li>
+                    <li><strong>Warp:</strong> Warp frame using current flow estimate before refinement</li>
+                </ol>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Pyramid Level Relationship</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    At level \( L \): image size \( = \) original size \( \times \) (scale)\(^L\)
+                </div>
+                <div style="margin-top: 10px;">
+                    Flow at level \( L \): \( \mathbf{v}_L = 2 \cdot \mathbf{v}_{L+1} + \Delta \mathbf{v}_L \)
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Previous flow is upsampled (×2) and refined at finer level
+                </div>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 Key Benefit:</strong> Large motion at original resolution becomes small motion at coarse scale, satisfying the small motion assumption.
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+def pyramidal_lucas_kanade(img1, img2, points, win_size=15, max_level=3):
+    """
+    Pyramidal Lucas-Kanade for handling large motions.
+
+    Args:
+        img1, img2: Input grayscale images
+        points: Feature points to track (Nx1x2 array)
+        win_size: Window size
+        max_level: Number of pyramid levels
+
+    Returns:
+        new_points: Tracked points
+        status: Tracking status
+        err: Tracking error
+    """
+    # Build pyramids
+    pyramid1 = [img1]
+    pyramid2 = [img2]
+
+    for i in range(max_level):
+        pyramid1.append(cv2.pyrDown(pyramid1[-1]))
+        pyramid2.append(cv2.pyrDown(pyramid2[-1]))
+
+    # Start from coarsest level
+    points_scaled = points / (2 ** max_level)
+    flow = np.zeros((len(points), 2), dtype=np.float32)
+
+    # Iterate from coarse to fine
+    for level in range(max_level, -1, -1):
+        # Scale points and flow for current level
+        if level < max_level:
+            flow *= 2
+            points_scaled *= 2
+
+        # Compute flow at current level
+        lk_params = dict(
+            winSize=(win_size, win_size),
+            maxLevel=0,  # Single level (pyramid already built)
+            criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 10, 0.03)
+        )
+
+        # Warp img2 using current flow estimate
+        points_warped = points_scaled + flow.reshape(-1, 1, 2)
+
+        # Compute incremental flow
+        new_pts, status, err = cv2.calcOpticalFlowPyrLK(
+            pyramid1[level], pyramid2[level],
+            points_warped.astype(np.float32), None, **lk_params
+        )
+
+        if new_pts is not None:
+            # Update flow with incremental displacement
+            delta_flow = new_pts - points_warped
+            flow += delta_flow.reshape(-1, 2)
+
+    # Final points
+    new_points = points + flow.reshape(-1, 1, 2)
+
+    return new_points, status, err
+
+# Example: Track features across frames with large motion
+img1 = cv2.imread('frame1.jpg', cv2.IMREAD_GRAYSCALE)
+img2 = cv2.imread('frame2.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Detect features
+corners = cv2.goodFeaturesToTrack(img1, maxCorners=100, qualityLevel=0.3, minDistance=7)
+
+# Track with pyramidal LK
+new_corners, status, err = pyramidal_lucas_kanade(img1, img2, corners, max_level=4)
+
+# Visualize
+output = cv2.cvtColor(img2, cv2.COLOR_GRAY2BGR)
+for i, (new, old) in enumerate(zip(new_corners, corners)):
+    if status[i]:
+        a, b = new.ravel().astype(int)
+        c, d = old.ravel().astype(int)
+        cv2.arrowedLine(output, (c, d), (a, b), (0, 255, 0), 2, tipLength=0.3)
+
+cv2.imshow('Pyramidal Lucas-Kanade', output)
+cv2.waitKey(0)
+</div>
+        </div>
+
+        <!-- Flow Visualization -->
+        <div class="section">
+            <h3>6. Optical Flow Visualization</h3>
+
+            <p>Common visualization techniques for optical flow fields:</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">1. HSV Color Encoding</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Hue:</strong> Flow direction (angle)</li>
+                    <li><strong>Saturation:</strong> Maximum (255) or constant</li>
+                    <li><strong>Value:</strong> Flow magnitude (speed)</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">2. Quiver Plot (Vector Field)</h4>
+                <p>Draw arrows at sampled grid points showing direction and magnitude.</p>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+def visualize_flow_hsv(flow):
+    """HSV color encoding of optical flow."""
+    magnitude, angle = cv2.cartToPolar(flow[..., 0], flow[..., 1])
+
+    hsv = np.zeros((flow.shape[0], flow.shape[1], 3), dtype=np.uint8)
+    hsv[..., 0] = angle * 180 / np.pi / 2      # Hue = direction
+    hsv[..., 1] = 255                           # Saturation = max
+    hsv[..., 2] = cv2.normalize(magnitude, None, 0, 255, cv2.NORM_MINMAX)
+
+    bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    return bgr
+
+def visualize_flow_arrows(img, flow, step=16):
+    """Quiver plot of optical flow."""
+    h, w = img.shape[:2]
+    y, x = np.mgrid[step//2:h:step, step//2:w:step].reshape(2, -1).astype(int)
+
+    fx, fy = flow[y, x].T
+
+    # Create visualization
+    vis = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR) if len(img.shape) == 2 else img.copy()
+
+    # Draw arrows
+    for (x0, y0, dx, dy) in zip(x, y, fx, fy):
+        if np.sqrt(dx**2 + dy**2) > 1:  # Only draw if motion > 1 pixel
+            x1, y1 = int(x0 + dx), int(y0 + dy)
+            cv2.arrowedLine(vis, (x0, y0), (x1, y1), (0, 255, 0), 1,
+                          tipLength=0.3, line_type=cv2.LINE_AA)
+
+    return vis
+
+def visualize_flow_magnitude(flow):
+    """Magnitude heatmap."""
+    magnitude = np.sqrt(flow[..., 0]**2 + flow[..., 1]**2)
+    magnitude_normalized = cv2.normalize(magnitude, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    heatmap = cv2.applyColorMap(magnitude_normalized, cv2.COLORMAP_JET)
+    return heatmap
+
+# Example usage
+frame1 = cv2.imread('frame1.jpg', cv2.IMREAD_GRAYSCALE)
+frame2 = cv2.imread('frame2.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Compute flow
+flow = cv2.calcOpticalFlowFarneback(frame1, frame2, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+
+# Visualize
+hsv_vis = visualize_flow_hsv(flow)
+arrow_vis = visualize_flow_arrows(frame1, flow, step=16)
+mag_vis = visualize_flow_magnitude(flow)
+
+# Display
+cv2.imshow('HSV Encoding', hsv_vis)
+cv2.imshow('Arrow Visualization', arrow_vis)
+cv2.imshow('Magnitude Heatmap', mag_vis)
+cv2.waitKey(0)
+</div>
+        </div>
+
+        <!-- Applications -->
+        <div class="section">
+            <h3>7. Applications of Optical Flow</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Object Tracking & Motion Analysis</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Feature tracking:</strong> Track interest points across frames (SLAM, structure from motion)</li>
+                    <li><strong>Motion segmentation:</strong> Separate moving objects from background</li>
+                    <li><strong>Activity recognition:</strong> Classify actions based on motion patterns</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Video Compression & Stabilization</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Video coding:</strong> Motion compensation in MPEG, H.264 (block matching)</li>
+                    <li><strong>Frame interpolation:</strong> Create intermediate frames for slow motion</li>
+                    <li><strong>Video stabilization:</strong> Estimate camera motion and compensate</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Autonomous Systems</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Obstacle detection:</strong> Detect moving obstacles from ego-motion</li>
+                    <li><strong>Visual odometry:</strong> Estimate camera/robot motion</li>
+                    <li><strong>Time-to-collision:</strong> Estimate collision time from optical flow divergence</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+def motion_based_segmentation(flow, threshold=2.0):
+    """
+    Segment moving objects from background using optical flow.
+
+    Args:
+        flow: Optical flow field (H x W x 2)
+        threshold: Motion magnitude threshold
+
+    Returns:
+        mask: Binary mask of moving regions
+    """
+    # Compute flow magnitude
+    magnitude = np.sqrt(flow[..., 0]**2 + flow[..., 1]**2)
+
+    # Threshold to create binary mask
+    mask = (magnitude > threshold).astype(np.uint8) * 255
+
+    # Morphological operations to clean up
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+
+    return mask
+
+# Example: Extract moving objects
+cap = cv2.VideoCapture('video.mp4')
+ret, prev_frame = cap.read()
+prev_gray = cv2.cvtColor(prev_frame, cv2.COLOR_BGR2GRAY)
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    # Compute dense flow
+    flow = cv2.calcOpticalFlowFarneback(prev_gray, gray, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+
+    # Segment moving objects
+    motion_mask = motion_based_segmentation(flow, threshold=2.0)
+
+    # Apply mask to original frame
+    moving_objects = cv2.bitwise_and(frame, frame, mask=motion_mask)
+
+    cv2.imshow('Original', frame)
+    cv2.imshow('Motion Mask', motion_mask)
+    cv2.imshow('Moving Objects', moving_objects)
+
+    prev_gray = gray
+
+    if cv2.waitKey(30) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+</div>
+        </div>
+
+        <!-- Summary Comparison -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Summary: Choosing the Right Method</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎯 Lucas-Kanade (Sparse)</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Best for:</strong> Object tracking, feature tracking, real-time applications</li>
+                    <li><strong>Pros:</strong> Fast, accurate at corners, handles large motions (with pyramids)</li>
+                    <li><strong>Cons:</strong> Only sparse points, requires good features</li>
+                    <li><strong>OpenCV:</strong> <code>cv2.calcOpticalFlowPyrLK()</code></li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🌊 Horn-Schunck (Dense)</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Best for:</strong> Smooth motion fields, theoretical understanding</li>
+                    <li><strong>Pros:</strong> Globally smooth, dense coverage</li>
+                    <li><strong>Cons:</strong> Slow, over-smooths boundaries, not in OpenCV</li>
+                    <li><strong>Use:</strong> Educational, research baselines</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">⚡ Farneback (Dense)</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Best for:</strong> Motion segmentation, video analysis, visualization</li>
+                    <li><strong>Pros:</strong> Fast dense flow, good quality, multi-scale</li>
+                    <li><strong>Cons:</strong> Slower than sparse, still smooths boundaries</li>
+                    <li><strong>OpenCV:</strong> <code>cv2.calcOpticalFlowFarneback()</code></li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Modern Alternatives:</strong> Deep learning methods (FlowNet, PWC-Net, RAFT) achieve state-of-the-art accuracy but require GPU and training.
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

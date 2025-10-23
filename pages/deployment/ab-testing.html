@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A/B Testing - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>A/B Testing for ML Models</h2>
+            <p>Experimental design, statistical significance, and multi-armed bandits</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is A/B Testing?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                A/B testing is a controlled experiment to compare two or more variants (e.g., model versions, algorithms, features) to determine which performs better. In ML systems, A/B testing validates whether a new model truly improves metrics before full deployment. It involves randomly splitting traffic between variants, measuring key metrics, and using statistical tests to determine if observed differences are statistically significant or due to chance. Advanced techniques like multi-armed bandits dynamically allocate more traffic to better-performing variants during the experiment.
+            </p>
+        </div>
+
+        <!-- Core Concepts -->
+        <div class="section">
+            <h3>Core Concepts</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Terminology</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Control (A):</strong> Existing/baseline model</li>
+                    <li><strong>Treatment (B):</strong> New model variant being tested</li>
+                    <li><strong>Metric:</strong> Success measure (accuracy, CTR, conversion rate, revenue)</li>
+                    <li><strong>Statistical significance:</strong> Probability that difference is not due to chance (p-value)</li>
+                    <li><strong>Statistical power:</strong> Probability of detecting a true effect</li>
+                    <li><strong>Sample size:</strong> Number of observations needed for reliable results</li>
+                    <li><strong>Effect size:</strong> Magnitude of difference between variants</li>
+                </ul>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Hypothesis Testing Framework</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>Null hypothesis (H₀):</strong> Treatment has no effect (\( \mu_A = \mu_B \))
+                </div>
+                <div style="margin-top: 10px;">
+                    <strong>Alternative hypothesis (H₁):</strong> Treatment has effect (\( \mu_A \neq \mu_B \))
+                </div>
+                <div style="margin-top: 15px; color: #666;">
+                    If p-value < α (typically 0.05), reject H₀ and conclude statistical significance
+                </div>
+            </div>
+        </div>
+
+        <!-- Experimental Design -->
+        <div class="section">
+            <h3>1. Experimental Design</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Sample Size Calculation</h4>
+                <p>Determine minimum sample size needed to detect a meaningful effect with desired power.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Sample Size Formula (Two-Proportion Test)</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$n = \frac{2(Z_{\alpha/2} + Z_\beta)^2 \cdot \bar{p}(1 - \bar{p})}{(\delta)^2}$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Where \( Z_{\alpha/2} \) = critical value for significance, \( Z_\beta \) = power,<br>
+                        \( \bar{p} \) = pooled proportion, \( \delta \) = minimum detectable effect
+                    </div>
+                </div>
+
+                <div class="code-box" style="margin-top: 15px;">import numpy as np
+from scipy import stats
+from statsmodels.stats.power import zt_ind_solve_power
+
+def calculate_sample_size(baseline_rate, mde, alpha=0.05, power=0.8):
+    """
+    Calculate required sample size per variant.
+
+    Args:
+        baseline_rate: Current conversion rate (e.g., 0.10 for 10%)
+        mde: Minimum detectable effect (relative, e.g., 0.05 for 5% lift)
+        alpha: Significance level (Type I error rate)
+        power: Statistical power (1 - Type II error rate)
+
+    Returns:
+        Required sample size per variant
+    """
+    # Effect size (Cohen's h for proportions)
+    treatment_rate = baseline_rate * (1 + mde)
+
+    # Arcsin transformation for proportions
+    effect_size = 2 * (np.arcsin(np.sqrt(treatment_rate)) -
+                      np.arcsin(np.sqrt(baseline_rate)))
+
+    # Calculate sample size
+    sample_size = zt_ind_solve_power(
+        effect_size=effect_size,
+        alpha=alpha,
+        power=power,
+        alternative='two-sided'
+    )
+
+    return int(np.ceil(sample_size))
+
+# Example: Detect 5% relative lift in 10% baseline conversion rate
+baseline_cvr = 0.10
+min_detectable_effect = 0.05  # 5% relative lift
+
+sample_size = calculate_sample_size(baseline_cvr, min_detectable_effect)
+print(f"Required sample size per variant: {sample_size}")
+print(f"Total sample size (both variants): {sample_size * 2}")
+
+# Calculate experiment duration
+daily_traffic = 10000
+days_needed = (sample_size * 2) / daily_traffic
+print(f"Experiment duration: {days_needed:.1f} days")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Traffic Splitting Strategies</h4>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">1. Simple Random Assignment</h5>
+                <div class="code-box" style="margin: 10px 0;">import hashlib
+import random
+
+def assign_variant(user_id, experiment_id, split=0.5):
+    """
+    Randomly assign user to variant.
+
+    Args:
+        user_id: Unique user identifier
+        experiment_id: Unique experiment identifier
+        split: Traffic split (0.5 = 50/50)
+
+    Returns:
+        'control' or 'treatment'
+    """
+    # Hash user_id + experiment_id for deterministic assignment
+    hash_input = f"{user_id}:{experiment_id}".encode()
+    hash_value = int(hashlib.md5(hash_input).hexdigest(), 16)
+
+    # Convert to probability [0, 1]
+    probability = (hash_value % 10000) / 10000
+
+    return 'control' if probability < split else 'treatment'
+
+# Test
+user_id = "user123"
+experiment_id = "model_v2_test"
+variant = assign_variant(user_id, experiment_id, split=0.5)
+print(f"User {user_id} assigned to: {variant}")
+</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">2. Stratified Sampling</h5>
+                <p>Ensure balanced distribution across important segments (e.g., new vs returning users).</p>
+                <div class="code-box" style="margin: 10px 0;">def stratified_assignment(user_id, experiment_id, user_segment):
+    """Assign variant within user segment."""
+    hash_input = f"{user_id}:{experiment_id}:{user_segment}".encode()
+    hash_value = int(hashlib.md5(hash_input).hexdigest(), 16)
+    probability = (hash_value % 10000) / 10000
+
+    return 'control' if probability < 0.5 else 'treatment'
+
+# Ensures 50/50 split within each segment
+new_user_variant = stratified_assignment("user123", "exp1", "new_user")
+returning_user_variant = stratified_assignment("user456", "exp1", "returning_user")
+</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">3. Gradual Rollout</h5>
+                <p>Start with small traffic percentage, increase if metrics are positive.</p>
+                <div class="code-box" style="margin: 10px 0;">def gradual_rollout(user_id, experiment_id, rollout_percentage):
+    """
+    Gradually increase treatment traffic.
+
+    Args:
+        rollout_percentage: 0-100 (e.g., 10 for 10% treatment)
+    """
+    hash_input = f"{user_id}:{experiment_id}".encode()
+    hash_value = int(hashlib.md5(hash_input).hexdigest(), 16)
+    probability = (hash_value % 10000) / 100  # 0-100
+
+    return 'treatment' if probability < rollout_percentage else 'control'
+
+# Day 1: 10% treatment
+variant = gradual_rollout("user123", "exp1", rollout_percentage=10)
+# Day 3: 25% treatment (if metrics good)
+variant = gradual_rollout("user123", "exp1", rollout_percentage=25)
+# Day 7: 50% treatment
+variant = gradual_rollout("user123", "exp1", rollout_percentage=50)
+</div>
+            </div>
+        </div>
+
+        <!-- Statistical Significance -->
+        <div class="section">
+            <h3>2. Statistical Significance Testing</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Two-Proportion Z-Test</h4>
+                <p>Test if conversion rates differ significantly between variants.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">Z-Test Statistic</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$Z = \frac{p_B - p_A}{\sqrt{\bar{p}(1 - \bar{p})\left(\frac{1}{n_A} + \frac{1}{n_B}\right)}}$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Where \( p_A, p_B \) = observed rates, \( \bar{p} \) = pooled rate, \( n_A, n_B \) = sample sizes
+                    </div>
+                </div>
+
+                <div class="code-box" style="margin-top: 15px;">import numpy as np
+from scipy import stats
+
+def two_proportion_ztest(conversions_A, trials_A, conversions_B, trials_B):
+    """
+    Perform two-proportion z-test.
+
+    Args:
+        conversions_A: Number of conversions in control
+        trials_A: Total trials in control
+        conversions_B: Number of conversions in treatment
+        trials_B: Total trials in treatment
+
+    Returns:
+        z_stat, p_value, confidence_interval
+    """
+    # Conversion rates
+    p_A = conversions_A / trials_A
+    p_B = conversions_B / trials_B
+
+    # Pooled proportion
+    p_pooled = (conversions_A + conversions_B) / (trials_A + trials_B)
+
+    # Standard error
+    se = np.sqrt(p_pooled * (1 - p_pooled) * (1/trials_A + 1/trials_B))
+
+    # Z-statistic
+    z_stat = (p_B - p_A) / se
+
+    # Two-tailed p-value
+    p_value = 2 * (1 - stats.norm.cdf(abs(z_stat)))
+
+    # 95% confidence interval for difference
+    se_diff = np.sqrt(p_A * (1 - p_A) / trials_A + p_B * (1 - p_B) / trials_B)
+    ci_lower = (p_B - p_A) - 1.96 * se_diff
+    ci_upper = (p_B - p_A) + 1.96 * se_diff
+
+    return {
+        'conversion_rate_A': p_A,
+        'conversion_rate_B': p_B,
+        'lift': (p_B - p_A) / p_A * 100,  # Percentage lift
+        'absolute_diff': p_B - p_A,
+        'z_statistic': z_stat,
+        'p_value': p_value,
+        'confidence_interval': (ci_lower, ci_upper),
+        'is_significant': p_value < 0.05
+    }
+
+# Example: Model A/B test
+results = two_proportion_ztest(
+    conversions_A=1500,  # Control model: 1500 correct predictions
+    trials_A=10000,      # Control: 10,000 samples
+    conversions_B=1650,  # Treatment model: 1650 correct predictions
+    trials_B=10000       # Treatment: 10,000 samples
+)
+
+print(f"Control accuracy: {results['conversion_rate_A']:.3f}")
+print(f"Treatment accuracy: {results['conversion_rate_B']:.3f}")
+print(f"Lift: {results['lift']:.2f}%")
+print(f"P-value: {results['p_value']:.4f}")
+print(f"95% CI: ({results['confidence_interval'][0]:.4f}, {results['confidence_interval'][1]:.4f})")
+print(f"Statistically significant: {results['is_significant']}")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">T-Test for Continuous Metrics</h4>
+                <p>Compare means of continuous metrics (e.g., prediction latency, revenue).</p>
+
+                <div class="code-box" style="margin-top: 15px;">from scipy import stats
+
+def welch_ttest(samples_A, samples_B):
+    """
+    Welch's t-test (unequal variances).
+
+    Args:
+        samples_A: Array of observations from control
+        samples_B: Array of observations from treatment
+
+    Returns:
+        Test results dictionary
+    """
+    # Test statistic and p-value
+    t_stat, p_value = stats.ttest_ind(samples_A, samples_B, equal_var=False)
+
+    # Summary statistics
+    mean_A = np.mean(samples_A)
+    mean_B = np.mean(samples_B)
+    std_A = np.std(samples_A, ddof=1)
+    std_B = np.std(samples_B, ddof=1)
+
+    # Effect size (Cohen's d)
+    pooled_std = np.sqrt((std_A**2 + std_B**2) / 2)
+    cohens_d = (mean_B - mean_A) / pooled_std
+
+    # Confidence interval for difference
+    se_diff = np.sqrt(std_A**2 / len(samples_A) + std_B**2 / len(samples_B))
+    ci_lower = (mean_B - mean_A) - 1.96 * se_diff
+    ci_upper = (mean_B - mean_A) + 1.96 * se_diff
+
+    return {
+        'mean_A': mean_A,
+        'mean_B': mean_B,
+        'std_A': std_A,
+        'std_B': std_B,
+        'difference': mean_B - mean_A,
+        'relative_change': (mean_B - mean_A) / mean_A * 100,
+        't_statistic': t_stat,
+        'p_value': p_value,
+        'cohens_d': cohens_d,
+        'confidence_interval': (ci_lower, ci_upper),
+        'is_significant': p_value < 0.05
+    }
+
+# Example: Compare model latencies
+latency_A = np.random.normal(100, 15, 1000)  # Control: 100ms ± 15ms
+latency_B = np.random.normal(95, 15, 1000)   # Treatment: 95ms ± 15ms
+
+results = welch_ttest(latency_A, latency_B)
+
+print(f"Control latency: {results['mean_A']:.2f}ms (±{results['std_A']:.2f})")
+print(f"Treatment latency: {results['mean_B']:.2f}ms (±{results['std_B']:.2f})")
+print(f"Difference: {results['difference']:.2f}ms ({results['relative_change']:.2f}%)")
+print(f"P-value: {results['p_value']:.4f}")
+print(f"Cohen's d: {results['cohens_d']:.3f}")
+print(f"Significant: {results['is_significant']}")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Sequential Testing (Early Stopping)</h4>
+                <p>Monitor experiment continuously and stop early if conclusive.</p>
+
+                <div class="code-box" style="margin-top: 15px;">def sequential_probability_ratio_test(conversions_A, trials_A,
+                                           conversions_B, trials_B,
+                                           alpha=0.05, beta=0.2):
+    """
+    Sequential Probability Ratio Test (SPRT).
+
+    Allows early stopping when sufficient evidence accumulated.
+    """
+    p_A = conversions_A / trials_A if trials_A > 0 else 0
+    p_B = conversions_B / trials_B if trials_B > 0 else 0
+
+    # Log likelihood ratio
+    if p_A > 0 and p_B > 0:
+        llr = (conversions_B * np.log(p_B / p_A) +
+               (trials_B - conversions_B) * np.log((1 - p_B) / (1 - p_A)))
+    else:
+        return {'decision': 'continue', 'llr': 0}
+
+    # Decision boundaries
+    upper_bound = np.log((1 - beta) / alpha)
+    lower_bound = np.log(beta / (1 - alpha))
+
+    if llr >= upper_bound:
+        return {'decision': 'stop_treatment_wins', 'llr': llr}
+    elif llr <= lower_bound:
+        return {'decision': 'stop_control_wins', 'llr': llr}
+    else:
+        return {'decision': 'continue', 'llr': llr}
+
+# Monitor experiment daily
+for day in range(1, 15):
+    conversions_A = np.random.binomial(day * 1000, 0.10)
+    conversions_B = np.random.binomial(day * 1000, 0.12)  # 20% better
+
+    result = sequential_probability_ratio_test(
+        conversions_A, day * 1000,
+        conversions_B, day * 1000
+    )
+
+    print(f"Day {day}: {result['decision']} (LLR={result['llr']:.2f})")
+
+    if result['decision'] != 'continue':
+        print(f"Experiment stopped early on day {day}!")
+        break
+</div>
+            </div>
+        </div>
+
+        <!-- Multi-Armed Bandits -->
+        <div class="section">
+            <h3>3. Multi-Armed Bandits</h3>
+
+            <p>Multi-armed bandits dynamically allocate more traffic to better-performing variants, reducing regret compared to fixed A/B tests.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Epsilon-Greedy Algorithm</h4>
+                <p>With probability ε, explore (random variant); with probability 1-ε, exploit (best variant).</p>
+
+                <div class="code-box" style="margin-top: 15px;">import numpy as np
+
+class EpsilonGreedy:
+    """Epsilon-Greedy bandit algorithm."""
+
+    def __init__(self, n_arms, epsilon=0.1):
+        self.n_arms = n_arms
+        self.epsilon = epsilon
+        self.counts = np.zeros(n_arms)        # Number of pulls per arm
+        self.values = np.zeros(n_arms)        # Average reward per arm
+
+    def select_arm(self):
+        """Select arm using epsilon-greedy strategy."""
+        if np.random.random() < self.epsilon:
+            # Explore: random arm
+            return np.random.randint(self.n_arms)
+        else:
+            # Exploit: best arm so far
+            return np.argmax(self.values)
+
+    def update(self, arm, reward):
+        """Update arm statistics after observing reward."""
+        self.counts[arm] += 1
+        n = self.counts[arm]
+
+        # Incremental average
+        self.values[arm] = ((n - 1) / n) * self.values[arm] + (1 / n) * reward
+
+    def get_best_arm(self):
+        """Return current best arm."""
+        return np.argmax(self.values)
+
+# Simulate A/B test with 2 models
+bandit = EpsilonGreedy(n_arms=2, epsilon=0.1)
+
+# True conversion rates (unknown to algorithm)
+true_rates = [0.10, 0.12]  # Model B is better
+
+rewards = []
+for t in range(10000):
+    # Select model
+    arm = bandit.select_arm()
+
+    # Simulate outcome
+    reward = np.random.random() < true_rates[arm]
+
+    # Update
+    bandit.update(arm, reward)
+    rewards.append(reward)
+
+print(f"Arm pulls: {bandit.counts}")
+print(f"Estimated values: {bandit.values}")
+print(f"Best arm: {bandit.get_best_arm()}")
+print(f"Total reward: {sum(rewards)}")
+print(f"Regret: {10000 * max(true_rates) - sum(rewards):.0f}")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Upper Confidence Bound (UCB)</h4>
+                <p>Balance exploitation and exploration based on confidence intervals.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">UCB Selection Formula</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\text{arm} = \arg\max_i \left( \bar{X}_i + \sqrt{\frac{2 \ln t}{n_i}} \right)$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Where \( \bar{X}_i \) = average reward, \( t \) = total trials, \( n_i \) = trials for arm \( i \)
+                    </div>
+                </div>
+
+                <div class="code-box" style="margin-top: 15px;">class UCB:
+    """Upper Confidence Bound bandit algorithm."""
+
+    def __init__(self, n_arms):
+        self.n_arms = n_arms
+        self.counts = np.zeros(n_arms)
+        self.values = np.zeros(n_arms)
+        self.total_count = 0
+
+    def select_arm(self):
+        """Select arm using UCB strategy."""
+        self.total_count += 1
+
+        # Initially pull each arm once
+        for arm in range(self.n_arms):
+            if self.counts[arm] == 0:
+                return arm
+
+        # UCB score for each arm
+        ucb_values = np.zeros(self.n_arms)
+        for arm in range(self.n_arms):
+            bonus = np.sqrt(2 * np.log(self.total_count) / self.counts[arm])
+            ucb_values[arm] = self.values[arm] + bonus
+
+        return np.argmax(ucb_values)
+
+    def update(self, arm, reward):
+        """Update arm statistics."""
+        self.counts[arm] += 1
+        n = self.counts[arm]
+        self.values[arm] = ((n - 1) / n) * self.values[arm] + (1 / n) * reward
+
+# Simulate
+ucb = UCB(n_arms=2)
+true_rates = [0.10, 0.12]
+
+rewards = []
+for t in range(10000):
+    arm = ucb.select_arm()
+    reward = np.random.random() < true_rates[arm]
+    ucb.update(arm, reward)
+    rewards.append(reward)
+
+print(f"UCB - Arm pulls: {ucb.counts}")
+print(f"UCB - Estimated values: {ucb.values}")
+print(f"UCB - Total reward: {sum(rewards)}")
+print(f"UCB - Regret: {10000 * max(true_rates) - sum(rewards):.0f}")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Thompson Sampling (Bayesian)</h4>
+                <p>Maintain probability distribution over each arm's reward, sample from posteriors.</p>
+
+                <div class="code-box" style="margin-top: 15px;">class ThompsonSampling:
+    """Thompson Sampling with Beta-Bernoulli model."""
+
+    def __init__(self, n_arms):
+        self.n_arms = n_arms
+        # Beta distribution parameters (alpha = successes + 1, beta = failures + 1)
+        self.alpha = np.ones(n_arms)
+        self.beta = np.ones(n_arms)
+
+    def select_arm(self):
+        """Sample from each arm's posterior and select max."""
+        samples = np.random.beta(self.alpha, self.beta)
+        return np.argmax(samples)
+
+    def update(self, arm, reward):
+        """Update posterior distribution."""
+        if reward:
+            self.alpha[arm] += 1
+        else:
+            self.beta[arm] += 1
+
+    def get_probabilities(self):
+        """Get probability each arm is best."""
+        # Monte Carlo estimate
+        samples = np.random.beta(self.alpha, self.beta, size=(10000, self.n_arms))
+        best_arm_counts = np.argmax(samples, axis=1)
+        probabilities = np.bincount(best_arm_counts, minlength=self.n_arms) / 10000
+        return probabilities
+
+# Simulate
+ts = ThompsonSampling(n_arms=2)
+true_rates = [0.10, 0.12]
+
+rewards = []
+for t in range(10000):
+    arm = ts.select_arm()
+    reward = np.random.random() < true_rates[arm]
+    ts.update(arm, reward)
+    rewards.append(reward)
+
+print(f"Thompson - Alpha: {ts.alpha}")
+print(f"Thompson - Beta: {ts.beta}")
+print(f"Thompson - P(each arm is best): {ts.get_probabilities()}")
+print(f"Thompson - Total reward: {sum(rewards)}")
+print(f"Thompson - Regret: {10000 * max(true_rates) - sum(rewards):.0f}")
+</div>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 When to Use Bandits vs A/B Testing:</strong>
+                <ul style="line-height: 1.8; margin-top: 10px;">
+                    <li><strong>Use Bandits:</strong> High traffic, want to minimize regret, okay with biased estimates</li>
+                    <li><strong>Use A/B Testing:</strong> Need unbiased treatment effect estimate, lower traffic, compliance/regulatory requirements</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Implementation Example -->
+        <div class="section">
+            <h3>4. Complete A/B Testing System</h3>
+
+            <div class="code-box">from fastapi import FastAPI, Request
+from pydantic import BaseModel
+import hashlib
+import redis
+import json
+from datetime import datetime
+
+app = FastAPI()
+
+# Redis for experiment tracking
+redis_client = redis.Redis(host='localhost', port=6379, decode_responses=True)
+
+class ExperimentConfig(BaseModel):
+    experiment_id: str
+    variants: dict  # e.g., {'control': 0.5, 'treatment': 0.5}
+    metric: str
+
+class PredictionRequest(BaseModel):
+    user_id: str
+    features: list
+
+def assign_variant(user_id: str, experiment_id: str, variants: dict):
+    """Assign user to variant based on hash."""
+    hash_input = f"{user_id}:{experiment_id}".encode()
+    hash_value = int(hashlib.md5(hash_input).hexdigest(), 16)
+    probability = (hash_value % 10000) / 10000
+
+    cumulative = 0
+    for variant, split in variants.items():
+        cumulative += split
+        if probability < cumulative:
+            return variant
+
+    return list(variants.keys())[-1]  # Fallback to last variant
+
+@app.post("/predict")
+async def predict(request: PredictionRequest):
+    """Prediction with A/B testing."""
+    user_id = request.user_id
+    features = request.features
+
+    # Get active experiment
+    experiment = redis_client.get("active_experiment")
+    if experiment:
+        exp_config = json.loads(experiment)
+        experiment_id = exp_config['experiment_id']
+        variants = exp_config['variants']
+
+        # Assign variant
+        variant = assign_variant(user_id, experiment_id, variants)
+
+        # Load appropriate model
+        if variant == 'control':
+            model = load_model("models/control_model.pkl")
+        else:
+            model = load_model("models/treatment_model.pkl")
+
+        # Make prediction
+        prediction = model.predict([features])[0]
+
+        # Log assignment
+        redis_client.sadd(f"experiment:{experiment_id}:users:{variant}", user_id)
+
+        # Log for later analysis
+        log_data = {
+            'timestamp': datetime.now().isoformat(),
+            'user_id': user_id,
+            'experiment_id': experiment_id,
+            'variant': variant,
+            'prediction': float(prediction)
+        }
+        redis_client.lpush(f"experiment:{experiment_id}:logs", json.dumps(log_data))
+
+        return {
+            'prediction': float(prediction),
+            'variant': variant,
+            'experiment_id': experiment_id
+        }
+    else:
+        # No active experiment, use default model
+        model = load_model("models/default_model.pkl")
+        prediction = model.predict([features])[0]
+        return {'prediction': float(prediction)}
+
+@app.post("/log_outcome")
+async def log_outcome(user_id: str, experiment_id: str, outcome: float):
+    """Log experiment outcome (conversion, revenue, etc.)."""
+    # Get variant for this user
+    for variant in ['control', 'treatment']:
+        if redis_client.sismember(f"experiment:{experiment_id}:users:{variant}", user_id):
+            # Record outcome
+            redis_client.lpush(
+                f"experiment:{experiment_id}:outcomes:{variant}",
+                json.dumps({'user_id': user_id, 'outcome': outcome})
+            )
+
+            # Update metrics
+            redis_client.hincrby(f"experiment:{experiment_id}:metrics", f"{variant}_count", 1)
+            redis_client.hincrbyfloat(f"experiment:{experiment_id}:metrics", f"{variant}_sum", outcome)
+
+            return {'status': 'logged'}
+
+    return {'status': 'user_not_in_experiment'}
+
+@app.get("/experiment_results/{experiment_id}")
+async def get_results(experiment_id: str):
+    """Get experiment results and statistical significance."""
+    metrics = redis_client.hgetall(f"experiment:{experiment_id}:metrics")
+
+    if not metrics:
+        return {'error': 'Experiment not found'}
+
+    # Parse metrics
+    control_count = int(metrics.get('control_count', 0))
+    control_sum = float(metrics.get('control_sum', 0))
+    treatment_count = int(metrics.get('treatment_count', 0))
+    treatment_sum = float(metrics.get('treatment_sum', 0))
+
+    if control_count == 0 or treatment_count == 0:
+        return {'error': 'Insufficient data'}
+
+    # Calculate rates
+    control_rate = control_sum / control_count
+    treatment_rate = treatment_sum / treatment_count
+
+    # Statistical test
+    results = two_proportion_ztest(
+        int(control_sum), control_count,
+        int(treatment_sum), treatment_count
+    )
+
+    return {
+        'experiment_id': experiment_id,
+        'control': {
+            'count': control_count,
+            'rate': control_rate
+        },
+        'treatment': {
+            'count': treatment_count,
+            'rate': treatment_rate
+        },
+        'statistics': results
+    }
+
+# Helper to load model (placeholder)
+def load_model(path):
+    import joblib
+    return joblib.load(path)
+</div>
+        </div>
+
+        <!-- Best Practices -->
+        <div class="section">
+            <h3>5. Best Practices</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Experimental Design Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Pre-register hypothesis:</strong> Decide on metrics and success criteria before starting</li>
+                    <li>✅ <strong>Calculate sample size:</strong> Ensure sufficient power to detect meaningful effects</li>
+                    <li>✅ <strong>Randomize properly:</strong> Use hashing for deterministic, consistent assignment</li>
+                    <li>✅ <strong>Run long enough:</strong> Account for day-of-week effects, seasonality</li>
+                    <li>✅ <strong>One primary metric:</strong> Avoid p-hacking by choosing one key metric</li>
+                    <li>✅ <strong>Check for balance:</strong> Verify variants have similar user distributions</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Common Pitfalls</h4>
+                <ul style="line-height: 1.8;">
+                    <li>❌ <strong>Peeking:</strong> Don't stop early just because p < 0.05 (inflates false positives)</li>
+                    <li>❌ <strong>Multiple testing:</strong> Testing many metrics increases false discovery rate</li>
+                    <li>❌ <strong>Small sample size:</strong> Underpowered experiments miss real effects</li>
+                    <li>❌ <strong>Novelty effect:</strong> New variant may perform better initially, then regress</li>
+                    <li>❌ <strong>Interference:</strong> Users in control affected by treatment users (network effects)</li>
+                    <li>❌ <strong>Simpson's paradox:</strong> Aggregated results differ from segmented results</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">When to Use Each Approach</h4>
+                <div class="comparison-table" style="margin-top: 15px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Scenario</th>
+                                <th>Recommended Approach</th>
+                                <th>Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>New model validation</td>
+                                <td>A/B Test</td>
+                                <td>Need unbiased effect estimate</td>
+                            </tr>
+                            <tr>
+                                <td>High-traffic optimization</td>
+                                <td>Multi-armed bandit</td>
+                                <td>Minimize opportunity cost</td>
+                            </tr>
+                            <tr>
+                                <td>Regulatory/compliance</td>
+                                <td>A/B Test</td>
+                                <td>Need controlled experiment</td>
+                            </tr>
+                            <tr>
+                                <td>Many variants (>3)</td>
+                                <td>Multi-armed bandit</td>
+                                <td>Efficient exploration</td>
+                            </tr>
+                            <tr>
+                                <td>Low traffic</td>
+                                <td>A/B Test</td>
+                                <td>Bandits need more data</td>
+                            </tr>
+                            <tr>
+                                <td>Personalization</td>
+                                <td>Contextual bandit</td>
+                                <td>Adapt to user features</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">📊 A/B Testing</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Sample size:</strong> Calculate upfront based on MDE and power</li>
+                    <li><strong>Assignment:</strong> Hash-based deterministic randomization</li>
+                    <li><strong>Analysis:</strong> Two-proportion z-test or t-test</li>
+                    <li><strong>Significance:</strong> p < 0.05, but beware multiple testing</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎰 Multi-Armed Bandits</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Epsilon-Greedy:</strong> Simple, ε% explore, (1-ε)% exploit</li>
+                    <li><strong>UCB:</strong> Confidence-based exploration</li>
+                    <li><strong>Thompson Sampling:</strong> Bayesian, often best performance</li>
+                    <li><strong>Advantage:</strong> Minimize regret, maximize reward during experiment</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> A/B tests give unbiased estimates; bandits optimize during the experiment. Choose based on your goal: learning vs earning!
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

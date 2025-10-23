@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corner Detection - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <div class="main-content">
+        <h1>Corner Detection</h1>
+        <p class="subtitle">Detecting interest points: Harris corners, Shi-Tomasi, corner response function</p>
+
+        <!-- Introduction -->
+        <div class="gradient-box">
+            <h2>📖 Overview</h2>
+            <p><strong>Corner detection</strong> identifies points where image intensity changes significantly in <strong>multiple directions</strong>. Corners are important <strong>interest points</strong> for feature matching, tracking, and image registration.</p>
+
+            <h3>What is a Corner?</h3>
+            <p>A corner is a point where:</p>
+            <ul>
+                <li><strong>Two or more edges meet</strong> (junction)</li>
+                <li><strong>Intensity changes</strong> in multiple directions</li>
+                <li><strong>Locally distinctive:</strong> Easy to localize and match</li>
+                <li><strong>Stable:</strong> Repeatable across viewpoints</li>
+            </ul>
+
+            <h3>Edge vs Corner</h3>
+            <div class="code-box">
+# Flat region:     _______________
+#                  Constant intensity, no change in any direction
+
+# Edge:            _____|‾‾‾‾‾‾‾‾‾
+#                  Change in ONE direction only
+
+# Corner:          _____|
+#                        |‾‾‾‾‾‾‾‾
+#                  Change in MULTIPLE directions ← CORNER!
+            </div>
+
+            <h3>Why Corners?</h3>
+            <ul>
+                <li><strong>Distinctive:</strong> Unique patterns, easy to match</li>
+                <li><strong>Invariant:</strong> Robust to rotation, translation</li>
+                <li><strong>Localized:</strong> Precise spatial position</li>
+                <li><strong>Sparse:</strong> Fewer points than edges, more efficient</li>
+                <li><strong>Applications:</strong> Tracking, SLAM, 3D reconstruction, image stitching</li>
+            </ul>
+        </div>
+
+        <!-- Mathematical Foundation -->
+        <div class="gradient-box">
+            <h2>📐 Mathematical Foundation</h2>
+
+            <h3>Auto-Correlation Function</h3>
+            <p>The key idea: A <strong>corner</strong> is a point where shifting a small window in <strong>any direction</strong> produces a large intensity change.</p>
+
+            <div class="formula-box">
+                <strong>Auto-Correlation (Sum of Squared Differences):</strong><br>
+                $E(u, v) = \sum_{x,y} w(x,y) \left[I(x+u, y+v) - I(x,y)\right]^2$<br><br>
+
+                where:<br>
+                • $(u, v)$ = shift vector<br>
+                • $w(x,y)$ = window function (usually Gaussian)<br>
+                • $I(x,y)$ = image intensity<br><br>
+
+                <strong>Interpretation:</strong><br>
+                • Flat region: $E(u,v) \approx 0$ for all $(u,v)$<br>
+                • Edge: $E(u,v)$ large in one direction<br>
+                • Corner: $E(u,v)$ large in multiple directions
+            </div>
+
+            <h3>Taylor Series Approximation</h3>
+            <p>For small shifts, we can approximate using gradients:</p>
+
+            <div class="formula-box">
+                $I(x+u, y+v) \approx I(x,y) + I_x u + I_y v$<br><br>
+
+                Substituting into $E(u,v)$:<br>
+                $E(u,v) \approx \sum_{x,y} w(x,y) \left[I_x u + I_y v\right]^2$<br><br>
+
+                In matrix form:<br>
+                $E(u,v) \approx \begin{bmatrix} u & v \end{bmatrix} M \begin{bmatrix} u \\ v \end{bmatrix}$<br><br>
+
+                where $M$ is the <strong>structure tensor</strong> (second moment matrix)
+            </div>
+
+            <h3>Structure Tensor (Second Moment Matrix)</h3>
+            <div class="formula-box">
+                $M = \sum_{x,y} w(x,y) \begin{bmatrix} I_x^2 & I_x I_y \\ I_x I_y & I_y^2 \end{bmatrix} = \begin{bmatrix} A & C \\ C & B \end{bmatrix}$<br><br>
+
+                where:<br>
+                • $A = \sum w(x,y) I_x^2$ (horizontal gradient variance)<br>
+                • $B = \sum w(x,y) I_y^2$ (vertical gradient variance)<br>
+                • $C = \sum w(x,y) I_x I_y$ (gradient covariance)<br><br>
+
+                <strong>Eigenvalues $\lambda_1, \lambda_2$:</strong><br>
+                • Both small → flat region<br>
+                • One large, one small → edge<br>
+                • Both large → corner!
+            </div>
+        </div>
+
+        <!-- Harris Corner Detector -->
+        <div class="gradient-box">
+            <h2>🏆 Harris Corner Detector</h2>
+
+            <h3>Overview</h3>
+            <p>The <strong>Harris corner detector</strong> (1988) uses the structure tensor to identify corners without computing expensive eigenvalues.</p>
+
+            <h3>Corner Response Function</h3>
+            <div class="formula-box">
+                <strong>Harris Response:</strong><br>
+                $R = \det(M) - k \cdot \text{trace}(M)^2$<br><br>
+
+                $R = \lambda_1 \lambda_2 - k(\lambda_1 + \lambda_2)^2$<br><br>
+
+                $R = AB - C^2 - k(A + B)^2$<br><br>
+
+                where:<br>
+                • $\det(M) = \lambda_1 \lambda_2 = AB - C^2$ (determinant)<br>
+                • $\text{trace}(M) = \lambda_1 + \lambda_2 = A + B$ (trace)<br>
+                • $k$ = empirical constant (typically 0.04 - 0.06)
+            </div>
+
+            <h3>Decision Rules</h3>
+            <div class="formula-box">
+                <strong>Classification based on R:</strong><br><br>
+
+                • $R > 0$ and large → <strong>CORNER</strong> (both $\lambda_1, \lambda_2$ large)<br>
+                • $R < 0$ → <strong>EDGE</strong> (one eigenvalue large, one small)<br>
+                • $R \approx 0$ → <strong>FLAT</strong> (both eigenvalues small)
+            </div>
+
+            <div class="code-box">
+# Visual representation:
+#
+#           λ₂ (vertical gradient)
+#            ↑
+#            |  EDGE
+#            |  (vertical)
+#            |
+#  CORNER ⎽⎽⎽⎽⎽⎽⎽⎽⎽⎽⎽⎽⎽⎽→ λ₁ (horizontal gradient)
+#            |
+#            |  FLAT
+#            |
+#
+# R > 0: Corner region (both λ large)
+# R < 0: Edge region (one λ large)
+# R ≈ 0: Flat region (both λ small)
+            </div>
+
+            <h3>Algorithm Steps</h3>
+            <ol>
+                <li><strong>Compute gradients:</strong> $I_x = \frac{\partial I}{\partial x}$, $I_y = \frac{\partial I}{\partial y}$ (Sobel)</li>
+                <li><strong>Compute products:</strong> $I_x^2$, $I_y^2$, $I_x I_y$</li>
+                <li><strong>Gaussian smoothing:</strong> $A = G * I_x^2$, $B = G * I_y^2$, $C = G * I_x I_y$</li>
+                <li><strong>Compute response:</strong> $R = AB - C^2 - k(A+B)^2$</li>
+                <li><strong>Threshold:</strong> Keep points where $R > \text{threshold}$</li>
+                <li><strong>Non-maximum suppression:</strong> Find local maxima</li>
+            </ol>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Method 1: OpenCV Harris
+image = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)
+image_float = np.float32(image)
+
+# Parameters:
+# - blockSize: neighborhood size (window size)
+# - ksize: Sobel kernel size
+# - k: Harris parameter (0.04 - 0.06)
+harris_response = cv2.cornerHarris(image_float, blockSize=2, ksize=3, k=0.04)
+
+# Threshold to get corners
+threshold = 0.01 * harris_response.max()
+corners = np.where(harris_response > threshold)
+
+# Visualize
+image_color = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+image_color[corners] = [0, 0, 255]  # Red corners
+
+# Method 2: Manual implementation
+def harris_corner_manual(image, k=0.04, window_size=3, threshold=0.01):
+    # 1. Compute gradients (Sobel)
+    Ix = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)
+    Iy = cv2.Sobel(image, cv2.CV_64F, 0, 1, ksize=3)
+
+    # 2. Compute products
+    Ixx = Ix * Ix
+    Iyy = Iy * Iy
+    Ixy = Ix * Iy
+
+    # 3. Gaussian smoothing of products (structure tensor)
+    kernel_size = (window_size, window_size)
+    A = cv2.GaussianBlur(Ixx, kernel_size, sigmaX=1.0)
+    B = cv2.GaussianBlur(Iyy, kernel_size, sigmaX=1.0)
+    C = cv2.GaussianBlur(Ixy, kernel_size, sigmaX=1.0)
+
+    # 4. Compute Harris response
+    det_M = A * B - C * C  # Determinant
+    trace_M = A + B        # Trace
+    R = det_M - k * (trace_M ** 2)
+
+    # 5. Threshold
+    R_thresh = threshold * R.max()
+    corners = (R > R_thresh).astype(np.uint8)
+
+    return R, corners
+
+response, corners = harris_corner_manual(image)
+            </div>
+
+            <h3>Non-Maximum Suppression</h3>
+            <div class="code-box">
+def non_maximum_suppression(response, window_size=3):
+    """
+    Keep only local maxima in the corner response
+    """
+    from scipy.ndimage import maximum_filter
+
+    # Dilate to find local maxima
+    local_max = maximum_filter(response, size=window_size)
+
+    # Keep only points equal to their local maximum
+    corners = (response == local_max) & (response > 0)
+
+    return corners
+
+# Apply NMS
+corners_nms = non_maximum_suppression(harris_response, window_size=5)
+
+# Get corner coordinates
+corner_coords = np.argwhere(corners_nms)
+            </div>
+
+            <h3>Parameter Selection</h3>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Typical Value</th>
+                        <th>Effect</th>
+                    </tr>
+                    <tr>
+                        <td><strong>k</strong></td>
+                        <td>0.04 - 0.06</td>
+                        <td>Sensitivity: smaller k → more corners</td>
+                    </tr>
+                    <tr>
+                        <td><strong>blockSize</strong></td>
+                        <td>2 - 5</td>
+                        <td>Window size for structure tensor</td>
+                    </tr>
+                    <tr>
+                        <td><strong>threshold</strong></td>
+                        <td>0.01 × R_max</td>
+                        <td>Corner strength threshold</td>
+                    </tr>
+                    <tr>
+                        <td><strong>NMS window</strong></td>
+                        <td>3 - 7</td>
+                        <td>Minimum distance between corners</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Advantages</h3>
+            <ul>
+                <li><strong>Rotation invariant:</strong> Eigenvalues don't change with rotation</li>
+                <li><strong>No eigenvalue computation:</strong> Faster than direct eigenvalue methods</li>
+                <li><strong>Sub-pixel accuracy:</strong> Can interpolate for precise localization</li>
+                <li><strong>Well-established:</strong> Classic algorithm, widely used</li>
+            </ul>
+
+            <h3>Limitations</h3>
+            <ul>
+                <li><strong>Not scale-invariant:</strong> Corners may disappear at different scales</li>
+                <li><strong>Parameter k:</strong> Empirical choice, affects results</li>
+                <li><strong>Threshold sensitive:</strong> Must tune threshold for each image</li>
+                <li><strong>Affine changes:</strong> Not invariant to affine transformations</li>
+            </ul>
+        </div>
+
+        <!-- Shi-Tomasi Corner Detector -->
+        <div class="gradient-box">
+            <h2>🎯 Shi-Tomasi Corner Detector</h2>
+
+            <h3>Overview</h3>
+            <p>The <strong>Shi-Tomasi detector</strong> (1994) improves upon Harris by using a <strong>better corner response function</strong>. It's also called "Good Features to Track".</p>
+
+            <h3>Modified Response Function</h3>
+            <div class="formula-box">
+                <strong>Shi-Tomasi Response:</strong><br>
+                $R = \min(\lambda_1, \lambda_2)$<br><br>
+
+                <strong>Decision Rule:</strong><br>
+                If $R > \text{threshold}$ → CORNER<br><br>
+
+                <strong>Comparison with Harris:</strong><br>
+                • Harris: $R = \lambda_1 \lambda_2 - k(\lambda_1 + \lambda_2)^2$<br>
+                • Shi-Tomasi: $R = \min(\lambda_1, \lambda_2)$<br><br>
+
+                <strong>Rationale:</strong> A corner requires BOTH eigenvalues to be large.<br>
+                Using $\min(\lambda_1, \lambda_2)$ ensures this directly!
+            </div>
+
+            <h3>Why Better?</h3>
+            <ul>
+                <li><strong>No empirical k:</strong> Eliminates the Harris parameter k</li>
+                <li><strong>Direct criterion:</strong> Explicitly requires both eigenvalues large</li>
+                <li><strong>Better quality:</strong> Selects stronger, more reliable corners</li>
+                <li><strong>Tracking-optimized:</strong> Designed for feature tracking (KLT tracker)</li>
+            </ul>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Method 1: OpenCV goodFeaturesToTrack
+image = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Parameters:
+# - maxCorners: max number of corners to return
+# - qualityLevel: min corner quality (fraction of best corner)
+# - minDistance: min Euclidean distance between corners
+# - blockSize: window size for structure tensor
+corners = cv2.goodFeaturesToTrack(
+    image,
+    maxCorners=100,        # Max 100 corners
+    qualityLevel=0.01,     # 1% of best corner quality
+    minDistance=10,        # Min 10 pixels apart
+    blockSize=3            # 3×3 window
+)
+
+# corners shape: (N, 1, 2) where N = number of corners
+# Extract coordinates
+if corners is not None:
+    corners = corners.reshape(-1, 2)
+    for x, y in corners:
+        cv2.circle(image_color, (int(x), int(y)), 3, (0, 255, 0), -1)
+
+# Method 2: With mask (region of interest)
+mask = np.zeros_like(image)
+mask[100:400, 100:400] = 255  # Only detect in this region
+
+corners_masked = cv2.goodFeaturesToTrack(
+    image,
+    maxCorners=100,
+    qualityLevel=0.01,
+    minDistance=10,
+    mask=mask
+)
+
+# Method 3: Manual Shi-Tomasi
+def shi_tomasi_manual(image, max_corners=100, quality=0.01, min_dist=10):
+    # 1. Compute gradients
+    Ix = cv2.Sobel(image, cv2.CV_64F, 1, 0, ksize=3)
+    Iy = cv2.Sobel(image, cv2.CV_64F, 0, 1, ksize=3)
+
+    # 2. Structure tensor components
+    Ixx = cv2.GaussianBlur(Ix * Ix, (3, 3), 1.0)
+    Iyy = cv2.GaussianBlur(Iy * Iy, (3, 3), 1.0)
+    Ixy = cv2.GaussianBlur(Ix * Iy, (3, 3), 1.0)
+
+    # 3. Compute eigenvalues (analytic formula for 2×2 matrix)
+    trace = Ixx + Iyy
+    det = Ixx * Iyy - Ixy * Ixy
+    # λ₁, λ₂ = (trace ± sqrt(trace² - 4·det)) / 2
+    discriminant = np.sqrt(np.maximum(trace**2 - 4*det, 0))
+    lambda1 = (trace + discriminant) / 2
+    lambda2 = (trace - discriminant) / 2
+
+    # 4. Shi-Tomasi response: min(λ₁, λ₂)
+    R = np.minimum(lambda1, lambda2)
+
+    # 5. Threshold
+    threshold = quality * R.max()
+    corner_mask = R > threshold
+
+    # 6. Non-maximum suppression with min distance
+    corners = []
+    corner_response = R * corner_mask
+
+    while True:
+        # Find maximum
+        max_idx = np.unravel_index(corner_response.argmax(),
+                                   corner_response.shape)
+        max_val = corner_response[max_idx]
+
+        if max_val == 0 or len(corners) >= max_corners:
+            break
+
+        corners.append(max_idx[::-1])  # (x, y)
+
+        # Suppress nearby points
+        y, x = max_idx
+        y_min = max(0, y - min_dist)
+        y_max = min(corner_response.shape[0], y + min_dist + 1)
+        x_min = max(0, x - min_dist)
+        x_max = min(corner_response.shape[1], x + min_dist + 1)
+        corner_response[y_min:y_max, x_min:x_max] = 0
+
+    return np.array(corners)
+
+corners_manual = shi_tomasi_manual(image)
+            </div>
+
+            <h3>Parameter Guide</h3>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Typical Value</th>
+                        <th>Effect</th>
+                    </tr>
+                    <tr>
+                        <td><strong>maxCorners</strong></td>
+                        <td>50 - 500</td>
+                        <td>Maximum number of corners to return</td>
+                    </tr>
+                    <tr>
+                        <td><strong>qualityLevel</strong></td>
+                        <td>0.01 - 0.1</td>
+                        <td>Min quality: 0.01 = 1% of best corner</td>
+                    </tr>
+                    <tr>
+                        <td><strong>minDistance</strong></td>
+                        <td>5 - 20</td>
+                        <td>Min pixels between corners (NMS)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>blockSize</strong></td>
+                        <td>3 - 7</td>
+                        <td>Window size for gradient computation</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Feature tracking:</strong> KLT (Kanade-Lucas-Tomasi) tracker</li>
+                <li><strong>Visual SLAM:</strong> Track corners across frames</li>
+                <li><strong>Sparse optical flow:</strong> Track motion of corner points</li>
+                <li><strong>Structure from Motion:</strong> 3D reconstruction from corners</li>
+            </ul>
+        </div>
+
+        <!-- Comparison: Harris vs Shi-Tomasi -->
+        <div class="gradient-box">
+            <h2>⚖️ Harris vs Shi-Tomasi Comparison</h2>
+
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Harris</th>
+                        <th>Shi-Tomasi</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Response Function</strong></td>
+                        <td>$\det(M) - k \cdot \text{trace}(M)^2$</td>
+                        <td>$\min(\lambda_1, \lambda_2)$</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Eigenvalues</strong></td>
+                        <td>Avoided (uses det/trace)</td>
+                        <td>Computed explicitly</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Parameter k</strong></td>
+                        <td>Required (0.04-0.06)</td>
+                        <td>Not needed</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Corner Quality</strong></td>
+                        <td>Good</td>
+                        <td>Better (more stable)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Speed</strong></td>
+                        <td>Slightly faster</td>
+                        <td>Slightly slower (eigenvalues)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Best For</strong></td>
+                        <td>General corner detection</td>
+                        <td>Tracking, optical flow</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Year</strong></td>
+                        <td>1988</td>
+                        <td>1994</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Visual Comparison</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+image = cv2.imread('checkerboard.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Harris corners
+harris_response = cv2.cornerHarris(np.float32(image),
+                                   blockSize=2, ksize=3, k=0.04)
+harris_thresh = harris_response > 0.01 * harris_response.max()
+
+# Shi-Tomasi corners
+shi_tomasi = cv2.goodFeaturesToTrack(image, maxCorners=100,
+                                     qualityLevel=0.01, minDistance=10)
+
+# Visualize
+fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+axes[0].imshow(image, cmap='gray')
+axes[0].set_title('Original')
+
+axes[1].imshow(harris_thresh, cmap='gray')
+axes[1].set_title('Harris Corners')
+
+img_shi = image.copy()
+if shi_tomasi is not None:
+    for corner in shi_tomasi:
+        x, y = corner.ravel()
+        cv2.circle(img_shi, (int(x), int(y)), 3, 255, -1)
+axes[2].imshow(img_shi, cmap='gray')
+axes[2].set_title('Shi-Tomasi Corners')
+
+plt.show()
+            </div>
+        </div>
+
+        <!-- Sub-pixel Accuracy -->
+        <div class="gradient-box">
+            <h2>🎯 Sub-pixel Corner Refinement</h2>
+
+            <h3>Motivation</h3>
+            <p>Corner detection gives <strong>integer pixel</strong> locations. For high-precision applications (calibration, tracking), we need <strong>sub-pixel accuracy</strong>.</p>
+
+            <h3>Refinement Method</h3>
+            <p>OpenCV provides <code>cornerSubPix</code> that refines corner locations to sub-pixel precision using iterative optimization.</p>
+
+            <div class="formula-box">
+                <strong>Objective:</strong> Find corner location where gradient is perpendicular to displacement<br><br>
+
+                $\sum_i \left[ \nabla I(p_i) \cdot (p_i - q) \right] = 0$<br><br>
+
+                where:<br>
+                • $q$ = refined corner location (sub-pixel)<br>
+                • $p_i$ = pixels in neighborhood<br>
+                • $\nabla I(p_i)$ = gradient at $p_i$
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# 1. Detect corners (Shi-Tomasi)
+corners = cv2.goodFeaturesToTrack(image, maxCorners=100,
+                                  qualityLevel=0.01, minDistance=10)
+
+# 2. Refine to sub-pixel accuracy
+if corners is not None:
+    # Define termination criteria
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER,
+                30,      # Max iterations
+                0.001)   # Min epsilon (convergence)
+
+    # Refine corners
+    corners_refined = cv2.cornerSubPix(
+        image,
+        corners,
+        winSize=(5, 5),     # Half of search window size
+        zeroZone=(-1, -1),  # Dead region in the middle (-1 = none)
+        criteria=criteria
+    )
+
+    # Compare
+    print("Original corner:", corners[0])
+    print("Refined corner:", corners_refined[0])
+    # Example output:
+    # Original: [[245. 312.]]
+    # Refined:  [[245.237 312.489]]  ← Sub-pixel precision!
+            </div>
+
+            <h3>When to Use</h3>
+            <ul>
+                <li><strong>Camera calibration:</strong> Checkerboard corner refinement</li>
+                <li><strong>Stereo vision:</strong> Precise correspondence matching</li>
+                <li><strong>Visual odometry:</strong> Accurate feature tracking</li>
+                <li><strong>3D reconstruction:</strong> High-precision triangulation</li>
+            </ul>
+        </div>
+
+        <!-- Practical Applications -->
+        <div class="gradient-box">
+            <h2>🎯 Practical Applications</h2>
+
+            <h3>1. Feature Tracking (KLT Tracker)</h3>
+            <div class="code-box">
+# Lucas-Kanade optical flow with Shi-Tomasi corners
+import cv2
+
+# Initialize video
+cap = cv2.VideoCapture('video.mp4')
+ret, old_frame = cap.read()
+old_gray = cv2.cvtColor(old_frame, cv2.COLOR_BGR2GRAY)
+
+# Detect initial corners
+corners = cv2.goodFeaturesToTrack(old_gray, maxCorners=100,
+                                  qualityLevel=0.01, minDistance=10)
+
+# Parameters for lucas kanade optical flow
+lk_params = dict(winSize=(15, 15), maxLevel=2,
+                 criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT,
+                          10, 0.03))
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    # Calculate optical flow
+    new_corners, status, error = cv2.calcOpticalFlowPyrLK(
+        old_gray, gray, corners, None, **lk_params)
+
+    # Select good points
+    if new_corners is not None:
+        good_new = new_corners[status == 1]
+        good_old = corners[status == 1]
+
+        # Draw tracks
+        for i, (new, old) in enumerate(zip(good_new, good_old)):
+            a, b = new.ravel()
+            c, d = old.ravel()
+            cv2.line(frame, (int(a), int(b)), (int(c), int(d)),
+                    (0, 255, 0), 2)
+            cv2.circle(frame, (int(a), int(b)), 5, (0, 0, 255), -1)
+
+    cv2.imshow('Tracking', frame)
+    if cv2.waitKey(30) & 0xFF == 27:  # ESC
+        break
+
+    # Update
+    old_gray = gray.copy()
+    corners = good_new.reshape(-1, 1, 2)
+
+cap.release()
+cv2.destroyAllWindows()
+            </div>
+
+            <h3>2. Camera Calibration</h3>
+            <div class="code-box">
+# Checkerboard corner detection for calibration
+def find_checkerboard_corners(image, pattern_size=(9, 6)):
+    """
+    Find checkerboard corners for camera calibration
+    """
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+    # Find chessboard corners
+    ret, corners = cv2.findChessboardCorners(gray, pattern_size, None)
+
+    if ret:
+        # Refine to sub-pixel accuracy
+        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER,
+                   30, 0.001)
+        corners_refined = cv2.cornerSubPix(gray, corners, (11, 11),
+                                          (-1, -1), criteria)
+
+        # Draw
+        cv2.drawChessboardCorners(image, pattern_size,
+                                 corners_refined, ret)
+
+        return corners_refined
+
+    return None
+
+# Use for calibration
+corners = find_checkerboard_corners(calibration_image)
+            </div>
+
+            <h3>3. Image Alignment (Feature-Based)</h3>
+            <div class="code-box">
+# Align two images using corner correspondences
+def align_images(img1, img2):
+    # Detect corners
+    corners1 = cv2.goodFeaturesToTrack(img1, 500, 0.01, 10)
+    corners2 = cv2.goodFeaturesToTrack(img2, 500, 0.01, 10)
+
+    # Match features (simplified - use descriptors in practice)
+    # Here we use optical flow for demonstration
+    corners2_matched, status, _ = cv2.calcOpticalFlowPyrLK(
+        img1, img2, corners1, None)
+
+    # Filter matches
+    good_corners1 = corners1[status == 1]
+    good_corners2 = corners2_matched[status == 1]
+
+    # Find homography
+    if len(good_corners1) >= 4:
+        H, mask = cv2.findHomography(good_corners2, good_corners1,
+                                     cv2.RANSAC, 5.0)
+
+        # Warp img2 to align with img1
+        h, w = img1.shape
+        aligned = cv2.warpPerspective(img2, H, (w, h))
+
+        return aligned
+
+    return None
+            </div>
+
+            <h3>4. Structure from Motion (SfM)</h3>
+            <div class="code-box">
+# Simplified SfM pipeline using corners
+def simple_sfm(images):
+    """
+    Reconstruct 3D structure from image sequence
+    """
+    all_corners = []
+    all_descriptors = []
+
+    for img in images:
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+        # Detect corners
+        corners = cv2.goodFeaturesToTrack(gray, 500, 0.01, 10)
+
+        # Refine
+        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER,
+                   30, 0.001)
+        corners = cv2.cornerSubPix(gray, corners, (5, 5),
+                                  (-1, -1), criteria)
+
+        all_corners.append(corners)
+
+    # Match corners across frames
+    # Estimate camera poses
+    # Triangulate 3D points
+    # Bundle adjustment
+    # ... (full SfM pipeline)
+
+    return all_corners  # Simplified
+            </div>
+
+            <h3>5. Augmented Reality Markers</h3>
+            <div class="code-box">
+# Detect AR marker corners for pose estimation
+def detect_ar_marker(image):
+    """
+    Detect square AR marker using corner detection
+    """
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+    # Edge detection
+    edges = cv2.Canny(gray, 50, 150)
+
+    # Find contours
+    contours, _ = cv2.findContours(edges, cv2.RETR_TREE,
+                                   cv2.CHAIN_APPROX_SIMPLE)
+
+    for contour in contours:
+        # Approximate to polygon
+        epsilon = 0.02 * cv2.arcLength(contour, True)
+        approx = cv2.approxPolyDP(contour, epsilon, True)
+
+        # Check if square (4 corners)
+        if len(approx) == 4:
+            # Refine corners
+            corners = np.float32(approx.reshape(4, 2))
+
+            criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER,
+                       30, 0.001)
+            corners_refined = cv2.cornerSubPix(gray, corners,
+                                              (5, 5), (-1, -1), criteria)
+
+            return corners_refined
+
+    return None
+            </div>
+        </div>
+
+        <!-- Advanced Topics -->
+        <div class="gradient-box">
+            <h2>🚀 Advanced Corner Detection</h2>
+
+            <h3>1. FAST (Features from Accelerated Segment Test)</h3>
+            <p>Ultra-fast corner detection for real-time applications.</p>
+            <div class="code-box">
+# FAST corner detector
+fast = cv2.FastFeatureDetector_create(threshold=10, nonmaxSuppression=True)
+keypoints = fast.detect(image, None)
+
+# Draw
+image_with_keypoints = cv2.drawKeypoints(image, keypoints, None,
+                                        color=(0, 255, 0))
+
+# Advantages:
+# - Extremely fast (real-time)
+# - Simple algorithm (compare 16 pixels on circle)
+# - Used in ORB, BRISK descriptors
+            </div>
+
+            <h3>2. Multi-Scale Corner Detection</h3>
+            <p>Detect corners at multiple scales for scale invariance.</p>
+            <div class="code-box">
+def multiscale_corners(image, scales=[1.0, 1.5, 2.0]):
+    """Detect corners at multiple scales"""
+    all_corners = []
+
+    for scale in scales:
+        # Resize
+        if scale != 1.0:
+            scaled = cv2.resize(image, None, fx=1/scale, fy=1/scale)
+        else:
+            scaled = image
+
+        # Detect
+        corners = cv2.goodFeaturesToTrack(scaled, 100, 0.01, 10)
+
+        if corners is not None:
+            # Scale back to original coordinates
+            corners_scaled = corners * scale
+            all_corners.append(corners_scaled)
+
+    # Merge and deduplicate
+    if all_corners:
+        all_corners = np.vstack(all_corners)
+
+    return all_corners
+            </div>
+
+            <h3>3. Affine-Invariant Corners</h3>
+            <p>Harris-Affine and Hessian-Affine for affine invariance.</p>
+            <div class="code-box">
+# OpenCV doesn't have built-in Harris-Affine
+# But concept: Iteratively estimate affine shape around corner
+# Use second moment matrix eigenvalues to find ellipse
+# Normalize to circle → affine invariant
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="gradient-box">
+            <h2>📋 Summary</h2>
+
+            <h3>Key Concepts</h3>
+            <ul>
+                <li><strong>Corner:</strong> Point with intensity change in multiple directions</li>
+                <li><strong>Structure tensor:</strong> Second moment matrix encodes local gradient info</li>
+                <li><strong>Eigenvalues:</strong> Indicate edge vs corner (both large → corner)</li>
+                <li><strong>Harris:</strong> $R = \det(M) - k \cdot \text{trace}(M)^2$ (avoids eigenvalues)</li>
+                <li><strong>Shi-Tomasi:</strong> $R = \min(\lambda_1, \lambda_2)$ (better for tracking)</li>
+            </ul>
+
+            <h3>Quick Reference</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Harris corners
+harris_response = cv2.cornerHarris(np.float32(image),
+                                   blockSize=2, ksize=3, k=0.04)
+corners = harris_response > 0.01 * harris_response.max()
+
+# Shi-Tomasi corners (recommended)
+corners = cv2.goodFeaturesToTrack(image, maxCorners=100,
+                                  qualityLevel=0.01, minDistance=10)
+
+# Sub-pixel refinement
+criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
+corners_refined = cv2.cornerSubPix(image, corners, (5, 5),
+                                  (-1, -1), criteria)
+
+# Visualization
+for corner in corners:
+    x, y = corner.ravel()
+    cv2.circle(image_color, (int(x), int(y)), 3, (0, 255, 0), -1)
+            </div>
+
+            <h3>When to Use Which</h3>
+            <div class="code-box">
+# General corner detection → Harris
+# Feature tracking/optical flow → Shi-Tomasi
+# Camera calibration → Shi-Tomasi + cornerSubPix
+# Real-time applications → FAST
+# Scale-invariant features → Multi-scale or use SIFT/SURF
+# High precision needed → Sub-pixel refinement
+            </div>
+
+            <h3>Formulas to Remember</h3>
+            <div class="formula-box">
+                <strong>Structure Tensor:</strong><br>
+                $M = \begin{bmatrix} \sum I_x^2 & \sum I_x I_y \\ \sum I_x I_y & \sum I_y^2 \end{bmatrix}$<br><br>
+
+                <strong>Harris Response:</strong><br>
+                $R = \det(M) - k \cdot \text{trace}(M)^2$<br>
+                $R = \lambda_1 \lambda_2 - k(\lambda_1 + \lambda_2)^2$<br><br>
+
+                <strong>Shi-Tomasi Response:</strong><br>
+                $R = \min(\lambda_1, \lambda_2)$
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Template Matching - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Template Matching</h2>
+            <p>Cross-correlation, normalized correlation, and robust template detection</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is Template Matching?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                Template matching is a technique for finding regions in an image that match a template image. It works by sliding the template across the source image and computing a similarity metric at each position. Unlike feature-based methods, template matching uses raw pixel intensity values and is effective for finding known objects or patterns. It's widely used in object detection, quality inspection, medical imaging, and UI testing.
+            </p>
+        </div>
+
+        <!-- Core Concept -->
+        <div class="section">
+            <h3>Core Concept: Sliding Window Correlation</h3>
+
+            <p>Template matching slides a template \( T \) of size \( w \times h \) over a source image \( I \) and computes a similarity score at each position \( (x, y) \):</p>
+
+            <div class="formula-box">
+                <div class="label">Template Matching Process</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    For each position \( (x, y) \): compute similarity between \( T \) and image patch \( I(x:x+w, y:y+h) \)
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Dense search:</strong> Evaluates all possible positions (or a subset)</li>
+                    <li><strong>Pixel-based:</strong> Uses raw intensity values, not features</li>
+                    <li><strong>Scale sensitive:</strong> Template must match object scale</li>
+                    <li><strong>Rotation sensitive:</strong> Template must match object rotation</li>
+                    <li><strong>Fast computation:</strong> Can use FFT for acceleration</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Cross-Correlation -->
+        <div class="section">
+            <h3>1. Cross-Correlation (CC)</h3>
+
+            <p>Cross-correlation measures the similarity between the template and image patch by computing the sum of element-wise products:</p>
+
+            <div class="formula-box">
+                <div class="label">Cross-Correlation Formula</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$R_{CC}(x, y) = \sum_{x'=0}^{w-1} \sum_{y'=0}^{h-1} T(x', y') \cdot I(x + x', y + y')$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Higher values indicate better match
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Simple:</strong> Straightforward sum of products</li>
+                    <li><strong>Not normalized:</strong> Affected by image brightness</li>
+                    <li><strong>Range:</strong> Unbounded - depends on image intensities</li>
+                    <li><strong>Problem:</strong> Bright regions score higher even if pattern doesn't match</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+# Load images
+image = cv2.imread('scene.jpg', cv2.IMREAD_GRAYSCALE)
+template = cv2.imread('template.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Cross-Correlation (TM_CCORR)
+result = cv2.matchTemplate(image, template, cv2.TM_CCORR)
+
+# Find maximum correlation position
+min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
+top_left = max_loc  # Best match position
+h, w = template.shape
+bottom_right = (top_left[0] + w, top_left[1] + h)
+
+# Draw rectangle
+output = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+cv2.rectangle(output, top_left, bottom_right, (0, 255, 0), 2)
+</div>
+        </div>
+
+        <!-- Normalized Cross-Correlation -->
+        <div class="section">
+            <h3>2. Normalized Cross-Correlation (NCC)</h3>
+
+            <p>Normalized cross-correlation normalizes by the standard deviations of both template and image patch, making it invariant to linear brightness changes:</p>
+
+            <div class="formula-box">
+                <div class="label">Normalized Cross-Correlation Formula</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$R_{NCC}(x, y) = \frac{\sum_{x',y'} [T(x', y') \cdot I(x + x', y + y')]}{\sqrt{\sum_{x',y'} T(x', y')^2 \cdot \sum_{x',y'} I(x + x', y + y')^2}}$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Range: [-1, 1], where 1 = perfect match
+                </div>
+            </div>
+
+            <div style="background: #fff9e6; border-left: 4px solid #f39c12; padding: 20px; margin: 20px 0;">
+                <strong style="color: #f39c12;">⚡ Key Advantage:</strong> NCC is invariant to linear brightness changes: \( I' = aI + b \) gives the same correlation value.
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+# Normalized Cross-Correlation (TM_CCORR_NORMED)
+result = cv2.matchTemplate(image, template, cv2.TM_CCORR_NORMED)
+
+# Result is in range [0, 1] (OpenCV uses absolute value)
+# 1.0 = perfect match
+min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
+print(f"Best match score: {max_val:.3f}")
+
+# Set threshold for detection
+threshold = 0.8
+locations = np.where(result >= threshold)
+
+# Draw all matches above threshold
+output = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+h, w = template.shape
+for pt in zip(*locations[::-1]):
+    cv2.rectangle(output, pt, (pt[0] + w, pt[1] + h), (0, 255, 0), 2)
+</div>
+        </div>
+
+        <!-- Zero-Mean Normalized Cross-Correlation -->
+        <div class="section">
+            <h3>3. Zero-Mean Normalized Cross-Correlation (ZNCC)</h3>
+
+            <p>ZNCC subtracts the mean from both template and image patch before computing correlation, providing robustness to additive brightness changes:</p>
+
+            <div class="formula-box">
+                <div class="label">ZNCC Formula</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$R_{ZNCC}(x, y) = \frac{\sum_{x',y'} [T'(x', y') \cdot I'(x + x', y + y')]}{\sqrt{\sum_{x',y'} T'(x', y')^2 \cdot \sum_{x',y'} I'(x + x', y + y')^2}}$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( T' = T - \bar{T} \) and \( I' = I - \bar{I}_{patch} \)
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Invariant to:</strong> Linear brightness changes \( I' = aI + b \)</li>
+                    <li><strong>Range:</strong> [-1, 1] where 1 = perfect match, -1 = perfect inverse</li>
+                    <li><strong>Most robust:</strong> Best for real-world scenarios with lighting variations</li>
+                    <li><strong>Most commonly used:</strong> Default choice for template matching</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+# Zero-Mean Normalized Cross-Correlation (TM_CCOEFF_NORMED)
+# "CCOEFF" = correlation coefficient = zero-mean NCC
+result = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
+
+# Result in range [-1, 1]
+min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
+print(f"Best match coefficient: {max_val:.3f}")
+
+# Robust threshold-based detection
+threshold = 0.7
+locations = np.where(result >= threshold)
+
+# Non-maximum suppression for multiple detections
+def non_max_suppression(boxes, overlapThresh=0.3):
+    if len(boxes) == 0:
+        return []
+
+    boxes = np.array(boxes)
+    pick = []
+    x1, y1, x2, y2 = boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3]
+    area = (x2 - x1) * (y2 - y1)
+    idxs = np.argsort(y2)
+
+    while len(idxs) > 0:
+        last = len(idxs) - 1
+        i = idxs[last]
+        pick.append(i)
+
+        xx1 = np.maximum(x1[i], x1[idxs[:last]])
+        yy1 = np.maximum(y1[i], y1[idxs[:last]])
+        xx2 = np.minimum(x2[i], x2[idxs[:last]])
+        yy2 = np.minimum(y2[i], y2[idxs[:last]])
+
+        w = np.maximum(0, xx2 - xx1)
+        h = np.maximum(0, yy2 - yy1)
+        overlap = (w * h) / area[idxs[:last]]
+
+        idxs = np.delete(idxs, np.concatenate(([last], np.where(overlap > overlapThresh)[0])))
+
+    return boxes[pick].astype(int)
+
+# Apply NMS
+h, w = template.shape
+boxes = []
+for pt in zip(*locations[::-1]):
+    boxes.append([pt[0], pt[1], pt[0] + w, pt[1] + h])
+
+boxes = non_max_suppression(boxes)
+
+# Draw final detections
+output = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+for box in boxes:
+    cv2.rectangle(output, (box[0], box[1]), (box[2], box[3]), (0, 255, 0), 2)
+</div>
+        </div>
+
+        <!-- Other Distance Metrics -->
+        <div class="section">
+            <h3>4. Distance-Based Metrics (SSD, SAD)</h3>
+
+            <p>Instead of correlation, we can measure dissimilarity using distance metrics:</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Sum of Squared Differences (SSD)</h4>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">SSD / TM_SQDIFF</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$R_{SSD}(x, y) = \sum_{x',y'} [T(x', y') - I(x + x', y + y')]^2$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Lower values = better match (minimum at best match)
+                    </div>
+                </div>
+                <p><strong>Normalized version (TM_SQDIFF_NORMED):</strong> Divides by template and patch energy.</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Sum of Absolute Differences (SAD)</h4>
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">SAD (L1 Distance)</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$R_{SAD}(x, y) = \sum_{x',y'} |T(x', y') - I(x + x', y + y')|$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Faster to compute than SSD, more robust to outliers
+                    </div>
+                </div>
+                <p><strong>Note:</strong> OpenCV doesn't have built-in SAD, but can be implemented manually or approximated with SSD.</p>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+# Sum of Squared Differences (lower = better)
+result_ssd = cv2.matchTemplate(image, template, cv2.TM_SQDIFF)
+min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result_ssd)
+top_left = min_loc  # Note: minimum for SSD (not maximum!)
+
+# Normalized SSD (range [0, 1], lower = better)
+result_ssd_normed = cv2.matchTemplate(image, template, cv2.TM_SQDIFF_NORMED)
+
+# Manual SAD implementation
+def sad_template_match(image, template):
+    h, w = template.shape
+    img_h, img_w = image.shape
+    result = np.zeros((img_h - h + 1, img_w - w + 1))
+
+    for y in range(img_h - h + 1):
+        for x in range(img_w - w + 1):
+            patch = image[y:y+h, x:x+w]
+            result[y, x] = np.sum(np.abs(patch.astype(float) - template.astype(float)))
+
+    return result
+
+result_sad = sad_template_match(image, template)
+min_loc = np.unravel_index(np.argmin(result_sad), result_sad.shape)
+</div>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="section">
+            <h3>Method Comparison</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th>OpenCV Flag</th>
+                            <th>Range</th>
+                            <th>Best Match</th>
+                            <th>Brightness Invariance</th>
+                            <th>Use Case</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Cross-Correlation</strong></td>
+                            <td>TM_CCORR</td>
+                            <td>Unbounded</td>
+                            <td>Maximum</td>
+                            <td>❌ No</td>
+                            <td>Controlled lighting</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Normalized CC</strong></td>
+                            <td>TM_CCORR_NORMED</td>
+                            <td>[0, 1]</td>
+                            <td>Maximum (1.0)</td>
+                            <td>⚠️ Partial (scale only)</td>
+                            <td>Stable lighting</td>
+                        </tr>
+                        <tr>
+                            <td><strong>ZNCC (Correlation Coeff)</strong></td>
+                            <td>TM_CCOEFF_NORMED</td>
+                            <td>[-1, 1]</td>
+                            <td>Maximum (1.0)</td>
+                            <td>✅ Yes (affine)</td>
+                            <td><strong>Default choice</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>SSD</strong></td>
+                            <td>TM_SQDIFF</td>
+                            <td>Unbounded</td>
+                            <td>Minimum (0)</td>
+                            <td>❌ No</td>
+                            <td>Fast computation</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Normalized SSD</strong></td>
+                            <td>TM_SQDIFF_NORMED</td>
+                            <td>[0, 1]</td>
+                            <td>Minimum (0)</td>
+                            <td>⚠️ Partial</td>
+                            <td>Threshold-based detection</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 Recommendation:</strong> Use <code>TM_CCOEFF_NORMED</code> (ZNCC) for most applications due to its robustness to lighting variations and normalized output range.
+            </div>
+        </div>
+
+        <!-- Multi-Scale Template Matching -->
+        <div class="section">
+            <h3>5. Multi-Scale Template Matching</h3>
+
+            <p>Template matching is scale-sensitive. To detect objects at different scales, search over multiple template scales:</p>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+def multi_scale_template_matching(image, template, scales=np.linspace(0.5, 2.0, 20)):
+    """
+    Multi-scale template matching to handle scale variations.
+    """
+    best_match = None
+    best_score = -1
+    best_scale = 1.0
+    best_location = None
+
+    h, w = template.shape[:2]
+
+    for scale in scales:
+        # Resize template
+        resized_template = cv2.resize(template, None, fx=scale, fy=scale)
+        rh, rw = resized_template.shape[:2]
+
+        # Skip if template is larger than image
+        if rh > image.shape[0] or rw > image.shape[1]:
+            continue
+
+        # Perform template matching
+        result = cv2.matchTemplate(image, resized_template, cv2.TM_CCOEFF_NORMED)
+        min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
+
+        # Update best match
+        if max_val > best_score:
+            best_score = max_val
+            best_scale = scale
+            best_location = max_loc
+            best_match = (rw, rh)
+
+    return best_location, best_scale, best_score, best_match
+
+# Example usage
+image = cv2.imread('scene.jpg', cv2.IMREAD_GRAYSCALE)
+template = cv2.imread('template.jpg', cv2.IMREAD_GRAYSCALE)
+
+location, scale, score, (w, h) = multi_scale_template_matching(image, template)
+
+print(f"Best match at scale: {scale:.2f}, score: {score:.3f}")
+
+# Draw result
+output = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+top_left = location
+bottom_right = (top_left[0] + w, top_left[1] + h)
+cv2.rectangle(output, top_left, bottom_right, (0, 255, 0), 2)
+cv2.putText(output, f"Scale: {scale:.2f}", (top_left[0], top_left[1] - 10),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+</div>
+        </div>
+
+        <!-- FFT Acceleration -->
+        <div class="section">
+            <h3>6. Fast Template Matching with FFT</h3>
+
+            <p>For large images or templates, correlation can be computed efficiently in the frequency domain using the Convolution Theorem:</p>
+
+            <div class="formula-box">
+                <div class="label">Convolution Theorem</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$I \star T = \mathcal{F}^{-1}\{\mathcal{F}\{I\} \cdot \mathcal{F}\{T\}^*\}$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( \mathcal{F} \) is Fourier transform, \( ^* \) is complex conjugate
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Complexity Comparison</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Spatial domain:</strong> \( O(WHwh) \) where \( W, H \) = image size, \( w, h \) = template size</li>
+                    <li><strong>Frequency domain (FFT):</strong> \( O(WH \log(WH)) \)</li>
+                    <li><strong>Speedup:</strong> Significant for large templates (e.g., \( w, h > 50 \))</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import cv2
+import numpy as np
+from scipy import signal
+
+def fft_template_matching(image, template):
+    """
+    Fast template matching using FFT-based correlation.
+    """
+    # Ensure float type
+    image = image.astype(np.float32)
+    template = template.astype(np.float32)
+
+    # Compute correlation using FFT
+    correlation = signal.correlate2d(image, template, mode='valid')
+
+    # Find maximum
+    max_loc = np.unravel_index(np.argmax(correlation), correlation.shape)
+
+    return max_loc[::-1], np.max(correlation)  # Return (x, y) format
+
+# Alternative: using scipy.signal.fftconvolve
+def fft_normalized_correlation(image, template):
+    """
+    Normalized cross-correlation using FFT.
+    """
+    from scipy.signal import fftconvolve
+
+    # Mean normalization
+    image_mean = cv2.boxFilter(image, -1, template.shape, normalize=True)
+    template_mean = np.mean(template)
+
+    image_norm = image - image_mean
+    template_norm = template - template_mean
+
+    # Compute correlation via FFT
+    correlation = fftconvolve(image_norm, template_norm[::-1, ::-1], mode='valid')
+
+    # Normalize
+    image_sq = cv2.boxFilter(image_norm**2, -1, template.shape, normalize=False)
+    template_sq = np.sum(template_norm**2)
+    denominator = np.sqrt(image_sq * template_sq)
+
+    result = correlation / (denominator + 1e-8)
+
+    return result
+
+# Example
+image = cv2.imread('scene.jpg', cv2.IMREAD_GRAYSCALE)
+template = cv2.imread('template.jpg', cv2.IMREAD_GRAYSCALE)
+
+location, score = fft_template_matching(image, template)
+print(f"Match at {location} with score {score}")
+</div>
+        </div>
+
+        <!-- Practical Considerations -->
+        <div class="section">
+            <h3>7. Practical Considerations</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Limitations</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Scale sensitive:</strong> Object must be same scale as template</li>
+                    <li><strong>Rotation sensitive:</strong> Template must match object orientation</li>
+                    <li><strong>Occlusion:</strong> Partial occlusions significantly reduce matching score</li>
+                    <li><strong>Perspective changes:</strong> Not invariant to viewpoint changes</li>
+                    <li><strong>Computational cost:</strong> Expensive for large images or many templates</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Preprocessing:</strong> Apply Gaussian blur to reduce noise sensitivity</li>
+                    <li><strong>Multi-scale search:</strong> Test multiple template scales</li>
+                    <li><strong>Region of interest:</strong> Limit search to relevant image regions</li>
+                    <li><strong>Non-maximum suppression:</strong> Remove redundant overlapping detections</li>
+                    <li><strong>Threshold selection:</strong> Choose threshold based on application (precision vs recall)</li>
+                    <li><strong>Edge-based matching:</strong> Use edge maps for better rotation/illumination invariance</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Complete Example -->
+        <div class="section">
+            <h3>Complete Template Matching Pipeline</h3>
+
+            <div class="code-box">import cv2
+import numpy as np
+
+def robust_template_matching_pipeline(image_path, template_path):
+    """
+    Complete robust template matching pipeline with multi-scale search
+    and non-maximum suppression.
+    """
+    # Load images
+    image = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
+    template = cv2.imread(template_path, cv2.IMREAD_GRAYSCALE)
+
+    # Optional: Apply Gaussian blur for noise reduction
+    image = cv2.GaussianBlur(image, (3, 3), 0)
+    template = cv2.GaussianBlur(template, (3, 3), 0)
+
+    # Multi-scale template matching
+    best_matches = []
+    scales = np.linspace(0.5, 2.0, 20)
+
+    for scale in scales:
+        # Resize template
+        resized_template = cv2.resize(template, None, fx=scale, fy=scale)
+        rh, rw = resized_template.shape
+
+        if rh > image.shape[0] or rw > image.shape[1]:
+            continue
+
+        # Template matching with ZNCC
+        result = cv2.matchTemplate(image, resized_template, cv2.TM_CCOEFF_NORMED)
+
+        # Find all matches above threshold
+        threshold = 0.7
+        locations = np.where(result >= threshold)
+
+        for pt in zip(*locations[::-1]):
+            best_matches.append({
+                'location': pt,
+                'scale': scale,
+                'score': result[pt[1], pt[0]],
+                'size': (rw, rh)
+            })
+
+    # Sort by score
+    best_matches = sorted(best_matches, key=lambda x: x['score'], reverse=True)
+
+    # Non-maximum suppression
+    def compute_iou(box1, box2):
+        x1, y1, w1, h1 = box1
+        x2, y2, w2, h2 = box2
+
+        xi1 = max(x1, x2)
+        yi1 = max(y1, y2)
+        xi2 = min(x1 + w1, x2 + w2)
+        yi2 = min(y1 + h1, y2 + h2)
+
+        inter_area = max(0, xi2 - xi1) * max(0, yi2 - yi1)
+        box1_area = w1 * h1
+        box2_area = w2 * h2
+        union_area = box1_area + box2_area - inter_area
+
+        return inter_area / union_area if union_area > 0 else 0
+
+    final_detections = []
+    for match in best_matches:
+        # Check overlap with existing detections
+        overlap = False
+        box1 = (match['location'][0], match['location'][1],
+                match['size'][0], match['size'][1])
+
+        for detection in final_detections:
+            box2 = (detection['location'][0], detection['location'][1],
+                   detection['size'][0], detection['size'][1])
+
+            if compute_iou(box1, box2) > 0.3:
+                overlap = True
+                break
+
+        if not overlap:
+            final_detections.append(match)
+
+    # Visualize results
+    output = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+    for detection in final_detections:
+        pt = detection['location']
+        w, h = detection['size']
+        score = detection['score']
+        scale = detection['scale']
+
+        cv2.rectangle(output, pt, (pt[0] + w, pt[1] + h), (0, 255, 0), 2)
+        cv2.putText(output, f"{score:.2f} (s={scale:.2f})",
+                   (pt[0], pt[1] - 5),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
+
+    print(f"Found {len(final_detections)} detections")
+
+    return final_detections, output
+
+# Run pipeline
+detections, output = robust_template_matching_pipeline('scene.jpg', 'template.jpg')
+cv2.imshow('Template Matching Results', output)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+</div>
+        </div>
+
+        <!-- When to Use Template Matching -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">When to Use Template Matching</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-top: 20px;">
+                <div>
+                    <h4 style="color: #fff; margin-bottom: 15px;">✅ Good For:</h4>
+                    <ul style="line-height: 1.8;">
+                        <li>Known object detection (exact appearance)</li>
+                        <li>Quality inspection (defect detection)</li>
+                        <li>UI element detection (icons, buttons)</li>
+                        <li>Medical imaging (template organs/lesions)</li>
+                        <li>Controlled environments (fixed camera, lighting)</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 style="color: #fff; margin-bottom: 15px;">❌ Not Good For:</h4>
+                    <ul style="line-height: 1.8;">
+                        <li>Objects with varying appearance</li>
+                        <li>Significant rotation/scale changes</li>
+                        <li>Occluded or partially visible objects</li>
+                        <li>Large perspective changes</li>
+                        <li>Real-time applications (without optimization)</li>
+                    </ul>
+                </div>
+            </div>
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Alternative:</strong> For more robust object detection, consider feature-based methods (SIFT/SURF matching), deep learning (YOLO, Faster R-CNN), or hybrid approaches.
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

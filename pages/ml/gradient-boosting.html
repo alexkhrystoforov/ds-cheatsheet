@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gradient Boosting - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Gradient Boosting</h2>
+            <p>XGBoost, LightGBM, and advanced gradient boosting techniques</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is Gradient Boosting?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                Gradient Boosting is a powerful ensemble learning technique that builds models sequentially, where each new model corrects errors made by the previous models. Unlike Random Forest which builds trees independently in parallel, Gradient Boosting builds trees iteratively, fitting each new tree to the residuals (errors) of the ensemble so far. Modern implementations like XGBoost and LightGBM add sophisticated optimizations including regularization, parallel processing, and efficient data structures, making them the top choice for winning machine learning competitions and production systems.
+            </p>
+        </div>
+
+        <!-- Core Concept -->
+        <div class="section">
+            <h3>Core Concept: Sequential Error Correction</h3>
+
+            <div class="formula-box">
+                <div class="label">Gradient Boosting Model</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$F_M(\mathbf{x}) = F_0(\mathbf{x}) + \sum_{m=1}^{M} \eta \cdot h_m(\mathbf{x})$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( F_0 \) = initial prediction, \( h_m \) = weak learner at iteration \( m \), \( \eta \) = learning rate
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Differences from Random Forest</h4>
+                <div class="comparison-table" style="margin-top: 15px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Aspect</th>
+                                <th>Random Forest</th>
+                                <th>Gradient Boosting</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Training</strong></td>
+                                <td>Parallel (independent trees)</td>
+                                <td>Sequential (each tree depends on previous)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tree Depth</strong></td>
+                                <td>Deep (fully grown)</td>
+                                <td>Shallow (3-8 levels)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Variance/Bias</strong></td>
+                                <td>Reduces variance</td>
+                                <td>Reduces bias</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Overfitting</strong></td>
+                                <td>Less prone (averaging)</td>
+                                <td>More prone (requires regularization)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Speed</strong></td>
+                                <td>Fast (parallel)</td>
+                                <td>Slower (sequential)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gradient Boosting Algorithm -->
+        <div class="section">
+            <h3>1. Gradient Boosting Algorithm (GBDT)</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Algorithm Steps</h4>
+                <p><strong>Input:</strong> Dataset \( \{(\mathbf{x}_i, y_i)\}_{i=1}^N \), loss function \( L \), number of iterations \( M \), learning rate \( \eta \)</p>
+
+                <ol style="line-height: 2.0; margin-top: 15px;">
+                    <li><strong>Initialize:</strong> \( F_0(\mathbf{x}) = \arg\min_{\gamma} \sum_{i=1}^N L(y_i, \gamma) \)
+                        <ul style="margin-top: 5px;">
+                            <li>For regression (MSE): \( F_0 = \text{mean}(y) \)</li>
+                            <li>For classification: \( F_0 = \log(\text{odds}) \)</li>
+                        </ul>
+                    </li>
+                    <li><strong>For m = 1 to M:</strong>
+                        <ol style="margin-top: 10px;" type="a">
+                            <li><strong>Compute residuals (negative gradients):</strong>
+                                $$r_{im} = -\left[\frac{\partial L(y_i, F(\mathbf{x}_i))}{\partial F(\mathbf{x}_i)}\right]_{F(\mathbf{x}) = F_{m-1}(\mathbf{x})}$$
+                            </li>
+                            <li><strong>Fit a weak learner \( h_m \) to residuals:</strong> Train decision tree on \( \{(\mathbf{x}_i, r_{im})\}_{i=1}^N \)</li>
+                            <li><strong>Update model:</strong>
+                                $$F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta \cdot h_m(\mathbf{x})$$
+                            </li>
+                        </ol>
+                    </li>
+                    <li><strong>Return:</strong> Final model \( F_M(\mathbf{x}) \)</li>
+                </ol>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 Key Insight:</strong> Each new tree fits the negative gradient of the loss function (residuals), effectively performing gradient descent in function space.
+            </div>
+
+            <div class="code-box">import numpy as np
+from sklearn.tree import DecisionTreeRegressor
+
+class GradientBoostingClassifier:
+    """Simple Gradient Boosting implementation for binary classification."""
+
+    def __init__(self, n_estimators=100, learning_rate=0.1, max_depth=3):
+        self.n_estimators = n_estimators
+        self.learning_rate = learning_rate
+        self.max_depth = max_depth
+        self.trees = []
+        self.F0 = None  # Initial prediction
+
+    def _sigmoid(self, x):
+        """Sigmoid function."""
+        return 1 / (1 + np.exp(-np.clip(x, -500, 500)))
+
+    def _negative_gradient(self, y, F):
+        """Compute negative gradient for log loss."""
+        # For binary cross-entropy: -∂L/∂F = y - p
+        p = self._sigmoid(F)
+        return y - p
+
+    def fit(self, X, y):
+        """Train gradient boosting model."""
+        n_samples = len(y)
+
+        # Initialize with log(odds)
+        pos_count = np.sum(y)
+        neg_count = n_samples - pos_count
+        self.F0 = np.log(pos_count / neg_count) if neg_count > 0 else 0
+
+        # Current predictions (in log-odds space)
+        F = np.full(n_samples, self.F0)
+
+        # Build trees sequentially
+        for m in range(self.n_estimators):
+            # Compute residuals (negative gradient)
+            residuals = self._negative_gradient(y, F)
+
+            # Fit tree to residuals
+            tree = DecisionTreeRegressor(max_depth=self.max_depth)
+            tree.fit(X, residuals)
+
+            # Update predictions
+            update = tree.predict(X)
+            F += self.learning_rate * update
+
+            self.trees.append(tree)
+
+    def predict_proba(self, X):
+        """Predict class probabilities."""
+        # Start with initial prediction
+        F = np.full(len(X), self.F0)
+
+        # Add contributions from each tree
+        for tree in self.trees:
+            F += self.learning_rate * tree.predict(X)
+
+        # Convert to probabilities
+        proba = self._sigmoid(F)
+        return np.vstack([1 - proba, proba]).T
+
+    def predict(self, X):
+        """Predict class labels."""
+        proba = self.predict_proba(X)
+        return (proba[:, 1] >= 0.5).astype(int)
+
+
+# Example usage
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, roc_auc_score
+
+# Generate dataset
+X, y = make_classification(n_samples=1000, n_features=20, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Train custom gradient boosting
+gb = GradientBoostingClassifier(n_estimators=100, learning_rate=0.1, max_depth=3)
+gb.fit(X_train, y_train)
+
+# Predictions
+y_pred = gb.predict(X_test)
+y_proba = gb.predict_proba(X_test)[:, 1]
+
+print(f"Accuracy: {accuracy_score(y_test, y_pred):.4f}")
+print(f"ROC-AUC: {roc_auc_score(y_test, y_proba):.4f}")
+</div>
+        </div>
+
+        <!-- XGBoost -->
+        <div class="section">
+            <h3>2. XGBoost (Extreme Gradient Boosting)</h3>
+
+            <p>XGBoost is an optimized implementation of gradient boosting with additional features for speed, accuracy, and regularization.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Innovations</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Regularized objective:</strong> L1 (Lasso) and L2 (Ridge) penalties on leaf weights</li>
+                    <li><strong>Second-order approximation:</strong> Uses both gradient and Hessian (2nd derivative)</li>
+                    <li><strong>Sparsity-aware:</strong> Handles missing values natively</li>
+                    <li><strong>Parallel tree construction:</strong> Features evaluated in parallel</li>
+                    <li><strong>Cache-aware access:</strong> Optimized for modern hardware</li>
+                    <li><strong>Out-of-core computation:</strong> Handles data larger than memory</li>
+                </ul>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">XGBoost Objective Function</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$\mathcal{L}^{(t)} = \sum_{i=1}^N l(y_i, \hat{y}_i^{(t)}) + \sum_{k=1}^t \Omega(f_k)$$
+                </div>
+                <div style="margin-top: 15px;">
+                    <strong>Regularization term:</strong>
+                    $$\Omega(f) = \gamma T + \frac{1}{2}\lambda \sum_{j=1}^T w_j^2$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( T \) = number of leaves, \( w_j \) = leaf weight, \( \gamma \) = complexity penalty, \( \lambda \) = L2 penalty
+                </div>
+            </div>
+
+            <div class="code-box">import xgboost as xgb
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, classification_report
+import numpy as np
+
+# Load data
+data = load_breast_cancer()
+X, y = data.data, data.target
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# ===== Method 1: Using XGBoost sklearn API =====
+xgb_clf = xgb.XGBClassifier(
+    n_estimators=100,           # Number of boosting rounds
+    max_depth=6,                # Maximum tree depth
+    learning_rate=0.1,          # Step size shrinkage (eta)
+    subsample=0.8,              # Row sampling ratio
+    colsample_bytree=0.8,       # Column sampling ratio
+    reg_alpha=0.0,              # L1 regularization (alpha)
+    reg_lambda=1.0,             # L2 regularization (lambda)
+    gamma=0.0,                  # Minimum loss reduction for split
+    min_child_weight=1,         # Minimum sum of instance weight in child
+    objective='binary:logistic', # Loss function
+    eval_metric='logloss',      # Evaluation metric
+    random_state=42,
+    n_jobs=-1                   # Use all CPU cores
+)
+
+# Train with evaluation set
+eval_set = [(X_train, y_train), (X_test, y_test)]
+xgb_clf.fit(
+    X_train, y_train,
+    eval_set=eval_set,
+    eval_metric='logloss',
+    early_stopping_rounds=10,   # Stop if no improvement for 10 rounds
+    verbose=True
+)
+
+# Predictions
+y_pred = xgb_clf.predict(X_test)
+y_proba = xgb_clf.predict_proba(X_test)[:, 1]
+
+print(f"\nTest Accuracy: {accuracy_score(y_test, y_pred):.4f}")
+print(f"Best iteration: {xgb_clf.best_iteration}")
+print(f"Best score: {xgb_clf.best_score:.4f}")
+
+# ===== Method 2: Using XGBoost native API (DMatrix) =====
+dtrain = xgb.DMatrix(X_train, label=y_train)
+dtest = xgb.DMatrix(X_test, label=y_test)
+
+# Parameters
+params = {
+    'max_depth': 6,
+    'eta': 0.1,                  # Learning rate
+    'objective': 'binary:logistic',
+    'eval_metric': 'logloss',
+    'subsample': 0.8,
+    'colsample_bytree': 0.8,
+    'lambda': 1.0,               # L2 reg
+    'alpha': 0.0,                # L1 reg
+    'gamma': 0.0
+}
+
+# Train
+evals = [(dtrain, 'train'), (dtest, 'test')]
+bst = xgb.train(
+    params,
+    dtrain,
+    num_boost_round=100,
+    evals=evals,
+    early_stopping_rounds=10,
+    verbose_eval=10
+)
+
+# Predict
+y_pred_proba = bst.predict(dtest)
+y_pred = (y_pred_proba >= 0.5).astype(int)
+
+print(f"\nTest Accuracy (native API): {accuracy_score(y_test, y_pred):.4f}")
+
+# Feature importance
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(10, 8))
+xgb.plot_importance(bst, ax=ax, max_num_features=10)
+plt.title('Top 10 Feature Importance')
+plt.tight_layout()
+plt.show()
+</div>
+        </div>
+
+        <!-- LightGBM -->
+        <div class="section">
+            <h3>3. LightGBM (Light Gradient Boosting Machine)</h3>
+
+            <p>LightGBM is Microsoft's gradient boosting framework designed for efficiency and scalability with large datasets.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Innovations</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Leaf-wise growth:</strong> Grows trees leaf-by-leaf (vs level-wise), achieving lower loss</li>
+                    <li><strong>Gradient-based One-Side Sampling (GOSS):</strong> Keeps instances with large gradients, randomly samples small gradients</li>
+                    <li><strong>Exclusive Feature Bundling (EFB):</strong> Bundles mutually exclusive features to reduce dimensionality</li>
+                    <li><strong>Histogram-based learning:</strong> Bins continuous features into discrete bins (faster splits)</li>
+                    <li><strong>Categorical feature support:</strong> Native handling without one-hot encoding</li>
+                    <li><strong>Faster training:</strong> Often 10-20× faster than XGBoost on large datasets</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Leaf-wise vs Level-wise Tree Growth</h4>
+                <p><strong>Level-wise (XGBoost default):</strong> Grows all nodes at the same depth before moving deeper</p>
+                <p><strong>Leaf-wise (LightGBM):</strong> Grows the leaf that reduces loss the most, regardless of level</p>
+                <p style="margin-top: 15px;"><strong>Advantage:</strong> Leaf-wise can achieve better accuracy with fewer trees, but can overfit more easily (require depth limit).</p>
+            </div>
+
+            <div class="code-box">import lightgbm as lgb
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, roc_auc_score
+import numpy as np
+
+# Load data
+data = load_breast_cancer()
+X, y = data.data, data.target
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# ===== Method 1: Using LightGBM sklearn API =====
+lgb_clf = lgb.LGBMClassifier(
+    n_estimators=100,           # Number of boosting rounds
+    max_depth=-1,               # No limit (use num_leaves instead)
+    num_leaves=31,              # Maximum leaves (2^5 - 1)
+    learning_rate=0.1,          # Shrinkage rate
+    subsample=0.8,              # Row sampling (bagging_fraction)
+    colsample_bytree=0.8,       # Column sampling (feature_fraction)
+    reg_alpha=0.0,              # L1 regularization
+    reg_lambda=1.0,             # L2 regularization
+    min_child_samples=20,       # Minimum data in leaf
+    min_split_gain=0.0,         # Minimum loss reduction (min_gain_to_split)
+    objective='binary',         # Task type
+    metric='binary_logloss',    # Evaluation metric
+    random_state=42,
+    n_jobs=-1,
+    verbose=-1
+)
+
+# Train with evaluation
+lgb_clf.fit(
+    X_train, y_train,
+    eval_set=[(X_train, y_train), (X_test, y_test)],
+    eval_metric='binary_logloss',
+    callbacks=[lgb.early_stopping(stopping_rounds=10), lgb.log_evaluation(period=10)]
+)
+
+# Predictions
+y_pred = lgb_clf.predict(X_test)
+y_proba = lgb_clf.predict_proba(X_test)[:, 1]
+
+print(f"\nTest Accuracy: {accuracy_score(y_test, y_pred):.4f}")
+print(f"ROC-AUC: {roc_auc_score(y_test, y_proba):.4f}")
+print(f"Best iteration: {lgb_clf.best_iteration_}")
+
+# ===== Method 2: Using LightGBM native API (Dataset) =====
+train_data = lgb.Dataset(X_train, label=y_train)
+test_data = lgb.Dataset(X_test, label=y_test, reference=train_data)
+
+# Parameters
+params = {
+    'objective': 'binary',
+    'metric': 'binary_logloss',
+    'boosting_type': 'gbdt',     # Gradient Boosting Decision Tree
+    'num_leaves': 31,
+    'learning_rate': 0.1,
+    'feature_fraction': 0.8,     # Column sampling
+    'bagging_fraction': 0.8,     # Row sampling
+    'bagging_freq': 5,           # Bagging frequency
+    'lambda_l1': 0.0,
+    'lambda_l2': 1.0,
+    'min_data_in_leaf': 20,
+    'verbose': -1
+}
+
+# Train
+evals_result = {}
+bst = lgb.train(
+    params,
+    train_data,
+    num_boost_round=100,
+    valid_sets=[train_data, test_data],
+    valid_names=['train', 'test'],
+    callbacks=[
+        lgb.early_stopping(stopping_rounds=10),
+        lgb.log_evaluation(period=10),
+        lgb.record_evaluation(evals_result)
+    ]
+)
+
+# Predict
+y_pred_proba = bst.predict(X_test, num_iteration=bst.best_iteration)
+y_pred = (y_pred_proba >= 0.5).astype(int)
+
+print(f"\nTest Accuracy (native API): {accuracy_score(y_test, y_pred):.4f}")
+
+# Feature importance
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(10, 8))
+lgb.plot_importance(bst, ax=ax, max_num_features=10, importance_type='gain')
+plt.title('Top 10 Feature Importance (Gain)')
+plt.tight_layout()
+plt.show()
+
+# Plot training curves
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.plot(evals_result['train']['binary_logloss'], label='Train')
+ax.plot(evals_result['test']['binary_logloss'], label='Test')
+ax.set_xlabel('Iteration')
+ax.set_ylabel('Log Loss')
+ax.legend()
+ax.set_title('Training Curves')
+plt.show()
+</div>
+        </div>
+
+        <!-- Hyperparameter Tuning -->
+        <div class="section">
+            <h3>4. Hyperparameter Tuning</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Hyperparameters</h4>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">Tree Structure</h5>
+                <ul style="line-height: 1.8;">
+                    <li><strong>max_depth:</strong> Maximum tree depth (3-10 typical, lower = less overfit)</li>
+                    <li><strong>num_leaves (LightGBM):</strong> Maximum leaves (2^max_depth - 1 recommended)</li>
+                    <li><strong>min_child_weight / min_child_samples:</strong> Minimum instances in leaf</li>
+                </ul>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">Learning Rate & Boosting</h5>
+                <ul style="line-height: 1.8;">
+                    <li><strong>learning_rate (eta):</strong> Step size (0.01-0.3, smaller = more trees needed)</li>
+                    <li><strong>n_estimators:</strong> Number of trees (100-1000+, use early stopping)</li>
+                </ul>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">Regularization</h5>
+                <ul style="line-height: 1.8;">
+                    <li><strong>subsample:</strong> Row sampling ratio (0.5-1.0)</li>
+                    <li><strong>colsample_bytree:</strong> Column sampling ratio (0.5-1.0)</li>
+                    <li><strong>reg_alpha (L1):</strong> Lasso regularization (0-1)</li>
+                    <li><strong>reg_lambda (L2):</strong> Ridge regularization (1-100)</li>
+                    <li><strong>gamma / min_split_gain:</strong> Minimum loss reduction for split</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import xgboost as xgb
+from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
+from sklearn.datasets import load_breast_cancer
+from scipy.stats import randint, uniform
+import numpy as np
+
+# Load data
+data = load_breast_cancer()
+X, y = data.data, data.target
+
+# ===== XGBoost Grid Search =====
+param_grid = {
+    'max_depth': [3, 5, 7],
+    'learning_rate': [0.01, 0.1, 0.3],
+    'n_estimators': [100, 200, 300],
+    'subsample': [0.6, 0.8, 1.0],
+    'colsample_bytree': [0.6, 0.8, 1.0],
+    'reg_alpha': [0, 0.1, 1],
+    'reg_lambda': [1, 10, 100]
+}
+
+xgb_clf = xgb.XGBClassifier(random_state=42, n_jobs=-1)
+
+grid_search = GridSearchCV(
+    estimator=xgb_clf,
+    param_grid=param_grid,
+    cv=5,
+    scoring='roc_auc',
+    n_jobs=-1,
+    verbose=1
+)
+
+grid_search.fit(X, y)
+
+print("Best XGBoost parameters:", grid_search.best_params_)
+print("Best CV score:", grid_search.best_score_)
+
+# ===== LightGBM Randomized Search =====
+import lightgbm as lgb
+
+param_dist = {
+    'num_leaves': randint(20, 100),
+    'learning_rate': uniform(0.01, 0.29),
+    'n_estimators': randint(100, 500),
+    'subsample': uniform(0.6, 0.4),
+    'colsample_bytree': uniform(0.6, 0.4),
+    'reg_alpha': uniform(0, 1),
+    'reg_lambda': uniform(1, 99),
+    'min_child_samples': randint(5, 50)
+}
+
+lgb_clf = lgb.LGBMClassifier(random_state=42, n_jobs=-1, verbose=-1)
+
+random_search = RandomizedSearchCV(
+    estimator=lgb_clf,
+    param_distributions=param_dist,
+    n_iter=50,  # Number of random combinations
+    cv=5,
+    scoring='roc_auc',
+    n_jobs=-1,
+    verbose=1,
+    random_state=42
+)
+
+random_search.fit(X, y)
+
+print("\nBest LightGBM parameters:", random_search.best_params_)
+print("Best CV score:", random_search.best_score_)
+
+# ===== Optuna for Advanced Tuning =====
+import optuna
+
+def objective(trial):
+    """Optuna objective function for XGBoost."""
+    params = {
+        'max_depth': trial.suggest_int('max_depth', 3, 10),
+        'learning_rate': trial.suggest_loguniform('learning_rate', 0.01, 0.3),
+        'n_estimators': trial.suggest_int('n_estimators', 50, 500),
+        'subsample': trial.suggest_uniform('subsample', 0.5, 1.0),
+        'colsample_bytree': trial.suggest_uniform('colsample_bytree', 0.5, 1.0),
+        'reg_alpha': trial.suggest_loguniform('reg_alpha', 1e-8, 10.0),
+        'reg_lambda': trial.suggest_loguniform('reg_lambda', 1e-8, 100.0),
+        'gamma': trial.suggest_loguniform('gamma', 1e-8, 10.0),
+        'random_state': 42
+    }
+
+    clf = xgb.XGBClassifier(**params)
+
+    # Cross-validation
+    from sklearn.model_selection import cross_val_score
+    scores = cross_val_score(clf, X, y, cv=5, scoring='roc_auc', n_jobs=-1)
+
+    return scores.mean()
+
+# Run optimization
+study = optuna.create_study(direction='maximize')
+study.optimize(objective, n_trials=50, show_progress_bar=True)
+
+print("\nBest trial (Optuna):")
+print(f"  Value (ROC-AUC): {study.best_trial.value:.4f}")
+print("  Params:")
+for key, value in study.best_trial.params.items():
+    print(f"    {key}: {value}")
+</div>
+        </div>
+
+        <!-- XGBoost vs LightGBM Comparison -->
+        <div class="section">
+            <h3>5. XGBoost vs LightGBM Comparison</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Aspect</th>
+                            <th>XGBoost</th>
+                            <th>LightGBM</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Tree Growth</strong></td>
+                            <td>Level-wise (balanced)</td>
+                            <td>Leaf-wise (asymmetric)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Speed</strong></td>
+                            <td>Fast</td>
+                            <td>Faster (10-20× on large data)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Memory</strong></td>
+                            <td>Moderate</td>
+                            <td>Lower (histogram-based)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Accuracy</strong></td>
+                            <td>Excellent</td>
+                            <td>Excellent (often slightly better)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Small Datasets</strong></td>
+                            <td>Better (more stable)</td>
+                            <td>Can overfit (leaf-wise)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Large Datasets</strong></td>
+                            <td>Good</td>
+                            <td>Excellent (designed for scale)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Categorical Features</strong></td>
+                            <td>Need encoding</td>
+                            <td>Native support</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Missing Values</strong></td>
+                            <td>Native support</td>
+                            <td>Native support</td>
+                        </tr>
+                        <tr>
+                            <td><strong>GPU Support</strong></td>
+                            <td>Yes</td>
+                            <td>Yes</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Best For</strong></td>
+                            <td>General purpose, competitions</td>
+                            <td>Large datasets, speed critical</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Advanced Features -->
+        <div class="section">
+            <h3>6. Advanced Features</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Early Stopping</h4>
+                <p>Stop training when validation metric stops improving, preventing overfitting and saving time.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># XGBoost
+xgb_clf.fit(
+    X_train, y_train,
+    eval_set=[(X_test, y_test)],
+    early_stopping_rounds=10,  # Stop if no improvement for 10 rounds
+    verbose=True
+)
+
+# LightGBM
+lgb_clf.fit(
+    X_train, y_train,
+    eval_set=[(X_test, y_test)],
+    callbacks=[lgb.early_stopping(stopping_rounds=10)]
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Custom Objective Functions</h4>
+                <p>Define custom loss functions for specialized tasks.</p>
+
+                <div class="code-box" style="margin-top: 15px;">import xgboost as xgb
+import numpy as np
+
+def custom_mse(y_true, y_pred):
+    """Custom MSE objective function."""
+    grad = y_pred - y_true  # First derivative
+    hess = np.ones_like(y_true)  # Second derivative
+    return grad, hess
+
+# Use custom objective
+dtrain = xgb.DMatrix(X_train, label=y_train)
+params = {
+    'max_depth': 3,
+    'eta': 0.1
+}
+
+bst = xgb.train(
+    params,
+    dtrain,
+    num_boost_round=100,
+    obj=custom_mse  # Custom objective
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Handling Imbalanced Data</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># Method 1: scale_pos_weight (XGBoost)
+scale_pos_weight = len(y_train[y_train == 0]) / len(y_train[y_train == 1])
+
+xgb_clf = xgb.XGBClassifier(
+    scale_pos_weight=scale_pos_weight,  # Balance classes
+    random_state=42
+)
+
+# Method 2: is_unbalance (LightGBM)
+lgb_clf = lgb.LGBMClassifier(
+    is_unbalance=True,  # Automatically handle imbalance
+    random_state=42
+)
+
+# Method 3: class_weight
+from sklearn.utils.class_weight import compute_sample_weight
+sample_weights = compute_sample_weight('balanced', y_train)
+
+xgb_clf.fit(X_train, y_train, sample_weight=sample_weights)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Feature Importance Types</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import xgboost as xgb
+import matplotlib.pyplot as plt
+
+# Train model
+xgb_clf = xgb.XGBClassifier(n_estimators=100, random_state=42)
+xgb_clf.fit(X_train, y_train)
+
+# Different importance types
+fig, axes = plt.subplots(2, 2, figsize=(15, 12))
+
+# Weight: Number of times feature is used
+xgb.plot_importance(xgb_clf, importance_type='weight', ax=axes[0, 0], max_num_features=10)
+axes[0, 0].set_title('Importance by Weight (Frequency)')
+
+# Gain: Average gain when feature is used
+xgb.plot_importance(xgb_clf, importance_type='gain', ax=axes[0, 1], max_num_features=10)
+axes[0, 1].set_title('Importance by Gain (Average)')
+
+# Cover: Average coverage (samples affected)
+xgb.plot_importance(xgb_clf, importance_type='cover', ax=axes[1, 0], max_num_features=10)
+axes[1, 0].set_title('Importance by Cover (Samples)')
+
+# Total gain: Total gain when feature is used
+xgb.plot_importance(xgb_clf, importance_type='total_gain', ax=axes[1, 1], max_num_features=10)
+axes[1, 1].set_title('Importance by Total Gain')
+
+plt.tight_layout()
+plt.show()
+</div>
+            </div>
+        </div>
+
+        <!-- Practical Tips -->
+        <div class="section">
+            <h3>7. Practical Tips & Best Practices</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Hyperparameter Tuning Strategy</h4>
+                <ol style="line-height: 1.8;">
+                    <li><strong>Start with defaults:</strong> XGBoost/LightGBM work well out-of-the-box</li>
+                    <li><strong>Tune tree structure first:</strong> max_depth, num_leaves, min_child_weight</li>
+                    <li><strong>Then tune learning rate:</strong> Lower learning_rate + more n_estimators (with early stopping)</li>
+                    <li><strong>Add regularization:</strong> subsample, colsample_bytree, reg_alpha, reg_lambda</li>
+                    <li><strong>Fine-tune:</strong> gamma, min_split_gain for final improvements</li>
+                </ol>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Preventing Overfitting</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Reduce max_depth / num_leaves:</strong> Shallower trees = less complexity</li>
+                    <li><strong>Increase min_child_weight / min_child_samples:</strong> More data per leaf</li>
+                    <li><strong>Use subsample & colsample_bytree:</strong> Introduce randomness (0.6-0.8)</li>
+                    <li><strong>Increase reg_alpha / reg_lambda:</strong> L1/L2 regularization</li>
+                    <li><strong>Lower learning_rate:</strong> Smaller steps (0.01-0.1)</li>
+                    <li><strong>Early stopping:</strong> Monitor validation metric</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">When to Use Gradient Boosting</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Structured/tabular data:</strong> Best performance on tables</li>
+                    <li>✅ <strong>Competitions:</strong> Dominates Kaggle leaderboards</li>
+                    <li>✅ <strong>High accuracy needed:</strong> State-of-the-art results</li>
+                    <li>✅ <strong>Mixed feature types:</strong> Numerical + categorical</li>
+                    <li>✅ <strong>Feature importance:</strong> Need interpretability</li>
+                    <li>❌ <strong>Very high-dimensional data:</strong> Deep learning may be better (images, text)</li>
+                    <li>❌ <strong>Real-time inference:</strong> Slower than linear models (but faster than deep learning)</li>
+                    <li>❌ <strong>Simple problems:</strong> May overfit on small, simple datasets</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Complete Example -->
+        <div class="section">
+            <h3>8. Complete End-to-End Example</h3>
+
+            <div class="code-box">import xgboost as xgb
+import lightgbm as lgb
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.metrics import mean_squared_error, r2_score
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Load data
+housing = fetch_california_housing()
+X, y = housing.data, housing.target
+feature_names = housing.feature_names
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# ===== XGBoost =====
+print("=" * 50)
+print("XGBoost Regression")
+print("=" * 50)
+
+xgb_reg = xgb.XGBRegressor(
+    n_estimators=500,
+    max_depth=5,
+    learning_rate=0.05,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    reg_alpha=0.1,
+    reg_lambda=1.0,
+    random_state=42,
+    n_jobs=-1
+)
+
+# Train with early stopping
+xgb_reg.fit(
+    X_train, y_train,
+    eval_set=[(X_train, y_train), (X_test, y_test)],
+    eval_metric='rmse',
+    early_stopping_rounds=50,
+    verbose=False
+)
+
+# Predictions
+y_pred_xgb = xgb_reg.predict(X_test)
+
+# Metrics
+rmse_xgb = np.sqrt(mean_squared_error(y_test, y_pred_xgb))
+r2_xgb = r2_score(y_test, y_pred_xgb)
+
+print(f"Test RMSE: {rmse_xgb:.4f}")
+print(f"Test R²: {r2_xgb:.4f}")
+print(f"Best iteration: {xgb_reg.best_iteration}")
+
+# ===== LightGBM =====
+print("\n" + "=" * 50)
+print("LightGBM Regression")
+print("=" * 50)
+
+lgb_reg = lgb.LGBMRegressor(
+    n_estimators=500,
+    num_leaves=31,
+    learning_rate=0.05,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    reg_alpha=0.1,
+    reg_lambda=1.0,
+    random_state=42,
+    n_jobs=-1,
+    verbose=-1
+)
+
+# Train with early stopping
+lgb_reg.fit(
+    X_train, y_train,
+    eval_set=[(X_test, y_test)],
+    eval_metric='rmse',
+    callbacks=[lgb.early_stopping(stopping_rounds=50), lgb.log_evaluation(period=0)]
+)
+
+# Predictions
+y_pred_lgb = lgb_reg.predict(X_test)
+
+# Metrics
+rmse_lgb = np.sqrt(mean_squared_error(y_test, y_pred_lgb))
+r2_lgb = r2_score(y_test, y_pred_lgb)
+
+print(f"Test RMSE: {rmse_lgb:.4f}")
+print(f"Test R²: {r2_lgb:.4f}")
+print(f"Best iteration: {lgb_reg.best_iteration_}")
+
+# ===== Comparison Plot =====
+fig, axes = plt.subplots(1, 2, figsize=(15, 5))
+
+# Predictions comparison
+axes[0].scatter(y_test, y_pred_xgb, alpha=0.5, label='XGBoost')
+axes[0].scatter(y_test, y_pred_lgb, alpha=0.5, label='LightGBM')
+axes[0].plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], 'k--', lw=2)
+axes[0].set_xlabel('True Values')
+axes[0].set_ylabel('Predictions')
+axes[0].set_title('Predictions vs True Values')
+axes[0].legend()
+
+# Feature importance comparison
+importance_xgb = xgb_reg.feature_importances_
+importance_lgb = lgb_reg.feature_importances_
+
+x = np.arange(len(feature_names))
+width = 0.35
+
+axes[1].barh(x - width/2, importance_xgb, width, label='XGBoost')
+axes[1].barh(x + width/2, importance_lgb, width, label='LightGBM')
+axes[1].set_yticks(x)
+axes[1].set_yticklabels(feature_names)
+axes[1].set_xlabel('Importance')
+axes[1].set_title('Feature Importance Comparison')
+axes[1].legend()
+
+plt.tight_layout()
+plt.show()
+
+# ===== Cross-validation =====
+print("\n" + "=" * 50)
+print("Cross-Validation Comparison")
+print("=" * 50)
+
+cv_scores_xgb = cross_val_score(xgb_reg, X, y, cv=5,
+                                 scoring='neg_root_mean_squared_error', n_jobs=-1)
+cv_scores_lgb = cross_val_score(lgb_reg, X, y, cv=5,
+                                 scoring='neg_root_mean_squared_error', n_jobs=-1)
+
+print(f"XGBoost CV RMSE: {-cv_scores_xgb.mean():.4f} (+/- {cv_scores_xgb.std():.4f})")
+print(f"LightGBM CV RMSE: {-cv_scores_lgb.mean():.4f} (+/- {cv_scores_lgb.std():.4f})")
+</div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎯 Algorithm Comparison</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Gradient Boosting:</strong> Sequential error correction, builds shallow trees iteratively</li>
+                    <li><strong>XGBoost:</strong> General purpose, excellent accuracy, industry standard</li>
+                    <li><strong>LightGBM:</strong> Faster on large datasets, leaf-wise growth, native categorical support</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">⚙️ Quick Start Settings</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>n_estimators:</strong> 100-500 (use early stopping)</li>
+                    <li><strong>learning_rate:</strong> 0.01-0.1 (lower = more trees)</li>
+                    <li><strong>max_depth:</strong> 3-8 (shallow trees)</li>
+                    <li><strong>subsample / colsample:</strong> 0.8 (80% sampling)</li>
+                    <li><strong>Early stopping:</strong> Always use (10-50 rounds)</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> Gradient Boosting (XGBoost/LightGBM) is the king of tabular data. It dominates Kaggle competitions and production systems for structured data!
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fine-tuning Methods - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Fine-tuning Methods</h2>
+            <p>Efficient adaptation of LLMs: LoRA, QLoRA, PEFT, and instruction tuning</p>
+        </div>
+
+        <div class="section">
+            <h3>Overview - Adapting Pre-trained Models</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🎯 Fine-tuning: Specializing Foundation Models</h4>
+                <p><strong>What:</strong> Adapting a pre-trained model to a specific task or domain</p>
+                <p><strong>Why it matters:</strong> Get GPT-4 quality at GPT-3.5 cost for your specific use case</p>
+                <p><strong>Challenge:</strong> LLMs have billions of parameters - full fine-tuning is expensive!</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Fine-tuning Spectrum</h4>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">❌ Full Fine-tuning</h5>
+                        <strong>Method:</strong> Update all model parameters<br><br>
+                        <strong>Cost:</strong> Very high (GPU memory = model size × 4)<br><br>
+                        <strong>Example:</strong> 7B model = 28GB+ memory
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">⚠️ Partial Fine-tuning</h5>
+                        <strong>Method:</strong> Update only some layers<br><br>
+                        <strong>Cost:</strong> Medium<br><br>
+                        <strong>Example:</strong> Fine-tune last 25% of layers
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">✅ PEFT (Parameter-Efficient)</h5>
+                        <strong>Method:</strong> Add small trainable modules<br><br>
+                        <strong>Cost:</strong> Very low (0.1-1% of parameters)<br><br>
+                        <strong>Example:</strong> LoRA, adapters, prefix tuning
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #fff3cd; padding: 15px; border-radius: 6px; margin-top: 20px;">
+                <strong>Key insight:</strong> PEFT methods achieve 90-95% of full fine-tuning performance while training only 0.1-1% of parameters!
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>1. LoRA (Low-Rank Adaptation)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🎨 LoRA - The Most Popular PEFT Method</h4>
+                <p><strong>Key idea:</strong> Model weight updates have low "intrinsic rank"</p>
+                <p><strong>Method:</strong> Instead of updating W, add low-rank decomposition ΔW = BA</p>
+                <p><strong>Impact:</strong> Reduce trainable parameters by 10,000× while maintaining performance!</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">LoRA Mathematics</h4>
+
+            <div class="formula-box">
+                <div class="label">LoRA Decomposition</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$h = W_0 x + \Delta W x = W_0 x + BAx$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong>
+                    $$W_0 \in \mathbb{R}^{d \times k}: \text{Pre-trained weight matrix (frozen)}$$
+                    $$B \in \mathbb{R}^{d \times r}: \text{Down-projection (trainable)}$$
+                    $$A \in \mathbb{R}^{r \times k}: \text{Up-projection (trainable)}$$
+                    $$r \ll \min(d, k): \text{Rank (typically 1-64)}$$
+
+                    <strong>Parameter reduction:</strong>
+                    $$\text{Original parameters: } d \times k$$
+                    $$\text{LoRA parameters: } d \times r + r \times k = r(d + k)$$
+                    $$\text{Reduction ratio: } \frac{d \times k}{r(d + k)}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">LoRA Example Calculation</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example: GPT-3 attention layer</strong><br><br>
+
+                    <strong>Original weight matrix:</strong><br>
+                    W₀: 12,288 × 12,288 (query/key/value projections)<br>
+                    Parameters = 150,994,944 (~151M)<br><br>
+
+                    <strong>With LoRA (rank r=8):</strong><br>
+                    B: 12,288 × 8<br>
+                    A: 8 × 12,288<br>
+                    Parameters = 8 × (12,288 + 12,288) = 196,608 (~197K)<br><br>
+
+                    <strong>Reduction:</strong><br>
+                    151M → 197K = <strong>768× fewer parameters!</strong><br>
+                    Only 0.13% of original parameters need to be trained
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Memory savings:</strong><br>
+                    • Full fine-tuning: Need gradients, optimizer states, activations<br>
+                    • LoRA: Only compute gradients for tiny B and A matrices<br>
+                    • Result: Can fine-tune 7B model on single consumer GPU!
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">LoRA Implementation Details</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">Initialization</h5>
+                        <strong>Matrix A:</strong> Random Gaussian (like Kaiming/He initialization)<br><br>
+                        <strong>Matrix B:</strong> Initialize to zero<br><br>
+                        <strong>Why:</strong> ΔW = BA starts at zero, so training begins from pre-trained weights
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">Scaling Factor</h5>
+                        <strong>Formula:</strong><br>
+                        $$h = W_0 x + \frac{\alpha}{r} BAx$$<br><br>
+                        <strong>α (alpha):</strong> Hyperparameter (often α = r)<br><br>
+                        <strong>Purpose:</strong> Control adaptation strength
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">Which Layers to Apply</h5>
+                        <strong>Common choices:</strong><br>
+                        • Query and Value only (cheaper)<br>
+                        • All attention matrices Q, K, V, O<br>
+                        • Attention + FFN layers (best)<br><br>
+                        <strong>Trade-off:</strong> More layers = better performance but higher cost
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">Rank Selection (r)</h5>
+                        <strong>Typical values:</strong><br>
+                        r = 1-4: Very efficient, might underfit<br>
+                        r = 8-16: Sweet spot for most tasks<br>
+                        r = 32-64: High capacity, diminishing returns<br><br>
+                        <strong>Rule:</strong> Start with r=8, increase if needed
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">LoRA Advantages & Use Cases</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Advantages</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Use Cases</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Massively reduced memory (1-10GB vs 100GB+)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Task-specific adaptation (summarization, Q&A, etc.)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Fast training (hours vs days)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Domain adaptation (medical, legal, code)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Multiple adapters for one base model</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Multi-tenant serving (swap LoRA weights per user)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ No inference overhead (can merge weights)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Personal assistants (one adapter per user)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">✅ Small checkpoint size (MBs vs GBs)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Model versioning and experimentation</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>2. QLoRA (Quantized LoRA)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">💎 QLoRA - Fine-tune 65B models on a single GPU</h4>
+                <p><strong>Innovation:</strong> Combine LoRA with 4-bit quantization</p>
+                <p><strong>Breakthrough:</strong> Fine-tune 65B parameter model on 48GB GPU!</p>
+                <p><strong>Key paper:</strong> "QLoRA: Efficient Finetuning of Quantized LLMs" (2023)</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">QLoRA Key Innovations</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>1. 4-bit NormalFloat (NF4) Quantization</strong><br><br>
+
+                    Traditional quantization:<br>
+                    FP16 → INT8 (8-bit integers)<br><br>
+
+                    QLoRA innovation:<br>
+                    FP16 → <strong>NF4 (4-bit NormalFloat)</strong><br><br>
+
+                    <div style="background: #f5f5f5; padding: 15px; border-radius: 6px; margin-top: 10px;">
+                        <strong>NF4 insight:</strong> Neural network weights follow approximately normal distribution<br>
+                        Design 4-bit format optimized for normal distribution:<br>
+                        • More bins near zero (where most weights are)<br>
+                        • Fewer bins at extremes<br>
+                        • Result: Better preservation of model quality
+                    </div>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>2. Double Quantization</strong><br><br>
+
+                    Quantization requires storing quantization constants (scales)<br><br>
+
+                    QLoRA innovation: <strong>Quantize the quantization constants!</strong><br><br>
+
+                    For 65B model:<br>
+                    • First quantization: 65B params at 4-bit = 32.5 GB<br>
+                    • Quantization constants: ~2 GB (FP32)<br>
+                    • Double quantization: Quantize constants to 8-bit = 0.5 GB<br>
+                    • Total savings: 1.5 GB (significant!)
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>3. Paged Optimizers</strong><br><br>
+
+                    Problem: Optimizer states (Adam) take huge memory<br><br>
+
+                    QLoRA solution:<br>
+                    • Use NVIDIA unified memory<br>
+                    • Page optimizer states to CPU RAM when GPU is full<br>
+                    • Automatically manage transfers<br><br>
+
+                    Result: No out-of-memory errors, slight performance overhead
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">QLoRA Memory Savings</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <table style="width: 100%; border-collapse: collapse; background: white;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Model</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Full Fine-tuning</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">LoRA (16-bit)</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">QLoRA (4-bit)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>7B params</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~120 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~36 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>~9 GB</strong></td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>13B params</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~240 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~66 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>~18 GB</strong></td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>33B params</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~600 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~166 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>~42 GB</strong></td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>65B params</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~1200 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">~320 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>~48 GB</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="background: #d4edda; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>🎉 Result:</strong> 65B model fits on a single A100 (80GB) or even RTX 4090 (24GB with some optimizations)!
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">QLoRA vs LoRA</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Aspect</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">LoRA</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">QLoRA</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Base model precision</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">FP16/BF16</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">NF4 (4-bit)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Memory for 7B model</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~36 GB</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~9 GB</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Training speed</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Faster</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Slower (~20-30% overhead)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Final performance</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Slightly better</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Comparable (95-99% of LoRA)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Best for</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">When you have enough GPU memory</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">When memory is constrained</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>3. PEFT (Parameter-Efficient Fine-Tuning)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🛠️ PEFT - Umbrella of Efficient Methods</h4>
+                <p><strong>What:</strong> Family of techniques for efficient model adaptation</p>
+                <p><strong>Library:</strong> Hugging Face PEFT library unifies these methods</p>
+                <p><strong>Goal:</strong> Achieve full fine-tuning performance with <1% trainable parameters</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">PEFT Methods Comparison</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">LoRA / QLoRA</h5>
+                        <strong>Method:</strong> Low-rank decomposition of weight updates<br><br>
+                        <strong>Trainable params:</strong> 0.1-1%<br><br>
+                        <strong>Performance:</strong> 90-95% of full fine-tuning<br><br>
+                        <strong>Best for:</strong> General purpose, most popular
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">Prefix Tuning</h5>
+                        <strong>Method:</strong> Prepend trainable vectors to each layer<br><br>
+                        <strong>Trainable params:</strong> 0.01-0.1%<br><br>
+                        <strong>Performance:</strong> Good for generation tasks<br><br>
+                        <strong>Drawback:</strong> Reduces effective context window
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">Prompt Tuning</h5>
+                        <strong>Method:</strong> Add trainable tokens to input embedding<br><br>
+                        <strong>Trainable params:</strong> 0.001-0.01%<br><br>
+                        <strong>Performance:</strong> Requires very large models (>10B)<br><br>
+                        <strong>Best for:</strong> Extremely low-resource scenarios
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">Adapters</h5>
+                        <strong>Method:</strong> Insert small bottleneck layers<br><br>
+                        <strong>Trainable params:</strong> 0.5-5%<br><br>
+                        <strong>Performance:</strong> Very good, close to full fine-tuning<br><br>
+                        <strong>Drawback:</strong> Inference latency increase
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #9b59b6;">
+                        <h5 style="color: #9b59b6; margin-top: 0;">(IA)³ - Infused Adapter</h5>
+                        <strong>Method:</strong> Learn element-wise scaling vectors<br><br>
+                        <strong>Trainable params:</strong> 0.01%<br><br>
+                        <strong>Performance:</strong> Competitive with LoRA<br><br>
+                        <strong>Advantage:</strong> No inference latency
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #34495e;">
+                        <h5 style="color: #34495e; margin-top: 0;">BitFit</h5>
+                        <strong>Method:</strong> Only train bias terms<br><br>
+                        <strong>Trainable params:</strong> 0.1%<br><br>
+                        <strong>Performance:</strong> Surprisingly effective<br><br>
+                        <strong>Simplicity:</strong> Easiest to implement
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Adapters Architecture</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div class="formula-box">
+                    <div class="label">Adapter Module</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>Structure (inserted after each transformer layer):</strong><br><br>
+
+                        1. Input: h ∈ ℝ^d (layer output)<br>
+                        2. Down-project: h_down = W_down · h, where W_down ∈ ℝ^(m × d), m ≪ d<br>
+                        3. Non-linearity: h_act = ReLU(h_down)<br>
+                        4. Up-project: h_up = W_up · h_act, where W_up ∈ ℝ^(d × m)<br>
+                        5. Residual: output = h + h_up<br><br>
+
+                        <strong>Parameters:</strong> d × m + m × d = 2md (vs full layer: d²)<br>
+                        <strong>Typical m:</strong> d/16 to d/64 (bottleneck dimension)
+                    </div>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 15px;">
+                    <strong>Example:</strong> Transformer with d=768<br><br>
+
+                    Bottleneck m=64:<br>
+                    Parameters = 2 × 768 × 64 = 98,304<br><br>
+
+                    For 12-layer BERT:<br>
+                    Adapter params = 12 × 98,304 = 1,179,648 (~1.2M)<br>
+                    BERT base params = 110M<br>
+                    Trainable = 1.07% of total
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Choosing a PEFT Method</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Scenario</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Recommended Method</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Why</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">General purpose, balanced</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>LoRA</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Best performance/efficiency trade-off</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">Limited GPU memory</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>QLoRA</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">4-bit quantization saves massive memory</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Generation/completion tasks</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Prefix Tuning</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Works well for autoregressive models</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">Multiple tasks, one model</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Adapters</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Easy to swap between tasks</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Extreme low resource</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>BitFit or Prompt Tuning</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Minimal parameters, fast training</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;">Production inference latency critical</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>LoRA or (IA)³</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Can merge weights, no inference overhead</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>4. Instruction Tuning</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">📚 Instruction Tuning - Teaching Models to Follow Instructions</h4>
+                <p><strong>What:</strong> Fine-tuning on (instruction, output) pairs</p>
+                <p><strong>Goal:</strong> Transform base model into helpful assistant</p>
+                <p><strong>Examples:</strong> ChatGPT, Claude, GPT-4 all use instruction tuning!</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">What is Instruction Tuning?</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Base Model (pre-training only):</strong><br><br>
+
+                    Prompt: "Translate to French: Hello"<br>
+                    Output: "world" or "good morning" or random continuation<br><br>
+
+                    Why? Base model just predicts next tokens from internet text
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Instruction-Tuned Model:</strong><br><br>
+
+                    Prompt: "Translate to French: Hello"<br>
+                    Output: "Bonjour"<br><br>
+
+                    The model learned to follow instructions!
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Instruction Dataset Format</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div class="formula-box">
+                    <div class="label">Instruction Format</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                        <strong>Standard format (Alpaca, Dolly, etc.):</strong><br><br>
+
+                        <strong>Instruction:</strong> [What to do]<br>
+                        <strong>Input:</strong> [Optional context/input]<br>
+                        <strong>Output:</strong> [Expected response]<br><br>
+
+                        <strong>Example 1 (with input):</strong><br>
+                        Instruction: "Summarize the following text"<br>
+                        Input: "Long article about climate change..."<br>
+                        Output: "Climate change is causing..."<br><br>
+
+                        <strong>Example 2 (no input):</strong><br>
+                        Instruction: "Write a poem about the ocean"<br>
+                        Input: ""<br>
+                        Output: "Waves crash upon the shore..."
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Popular Instruction Datasets</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Dataset</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Size</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Source</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Quality</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>FLAN</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~1.8M examples</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">60+ NLP tasks reformatted</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">High (Google curated)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Alpaca</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">52K examples</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">GPT-3.5 generated</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Good (synthetic)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Dolly</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">15K examples</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Human-written (Databricks)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">High (human-curated)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>ShareGPT</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~90K conversations</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Real ChatGPT conversations</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Variable (user-generated)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>OpenOrca</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~4M examples</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">GPT-4/GPT-3.5 generated</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">High (diverse tasks)</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>UltraChat</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~1.5M conversations</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Multi-turn dialogues</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Good (long context)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Instruction Tuning Process</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 1: Prepare Dataset</strong><br><br>
+
+                    Format examples into conversation format:<br><br>
+
+                    <div style="background: #f5f5f5; padding: 15px; border-radius: 6px;">
+                    <pre style="margin: 0;">
+&lt;s&gt;[INST] Translate to French: Hello [/INST]
+Bonjour&lt;/s&gt;</pre>
+                    </div>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 2: Fine-tune with Causal Language Modeling</strong><br><br>
+
+                    Objective: Predict next token, but only compute loss on the response<br><br>
+
+                    <div style="background: #f5f5f5; padding: 15px; border-radius: 6px;">
+                        Loss mask:<br>
+                        Instruction tokens: mask = 0 (don't train)<br>
+                        Response tokens: mask = 1 (train on these)
+                    </div>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 3: Training Configuration</strong><br><br>
+
+                    Typical hyperparameters:<br>
+                    • Learning rate: 1e-5 to 3e-4<br>
+                    • Batch size: 16-128 (with gradient accumulation)<br>
+                    • Epochs: 3-5<br>
+                    • LoRA rank: 8-64<br>
+                    • Max sequence length: 512-2048<br><br>
+
+                    Hardware: 1-8× GPUs depending on model size
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Instruction Tuning vs RLHF</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Aspect</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Instruction Tuning (SFT)</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">RLHF</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Training signal</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Supervised: (input, target output) pairs</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Reinforcement: Human preference rankings</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Complexity</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Simple (standard fine-tuning)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Complex (reward model + PPO)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Data requirement</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">10K-1M instruction-output pairs</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">100K+ preference comparisons</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Training time</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Hours to days</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Days to weeks</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Result</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Follows instructions well</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Aligns with human preferences</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Typical pipeline</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">First step (SFT)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Second step (after SFT)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                <strong>Full Pipeline (like ChatGPT):</strong><br>
+                1. Pre-training (base language model)<br>
+                2. Supervised Fine-tuning (instruction tuning)<br>
+                3. RLHF (alignment with human preferences)<br>
+                4. Optional: Constitutional AI, red-teaming, safety filtering
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>5. Practical Tips & Code Examples</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Using Hugging Face PEFT Library</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example: LoRA Fine-tuning</strong><br><br>
+
+                    <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from peft import LoraConfig, get_peft_model
+
+# Load base model
+model = AutoModelForCausalLM.from_pretrained("meta-llama/Llama-2-7b-hf")
+
+# Configure LoRA
+config = LoraConfig(
+    r=8,                          # Rank
+    lora_alpha=32,                # Scaling factor
+    target_modules=["q_proj", "v_proj"],  # Which layers
+    lora_dropout=0.05,
+    bias="none",
+    task_type="CAUSAL_LM"
+)
+
+# Apply LoRA
+model = get_peft_model(model, config)
+model.print_trainable_parameters()
+# Output: trainable params: 4.2M || all params: 6.7B || trainable%: 0.06%
+
+# Train as normal!
+trainer = Trainer(model=model, ...)
+trainer.train()</pre>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Example: QLoRA Fine-tuning</strong><br><br>
+
+                    <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+from peft import LoraConfig, prepare_model_for_kbit_training
+
+# 4-bit quantization config
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type="nf4",
+    bnb_4bit_compute_dtype=torch.bfloat16,
+    bnb_4bit_use_double_quant=True
+)
+
+# Load model in 4-bit
+model = AutoModelForCausalLM.from_pretrained(
+    "meta-llama/Llama-2-7b-hf",
+    quantization_config=bnb_config
+)
+
+# Prepare for training
+model = prepare_model_for_kbit_training(model)
+
+# Add LoRA
+config = LoraConfig(r=16, lora_alpha=32, ...)
+model = get_peft_model(model, config)
+
+# Train with much less memory!
+trainer.train()</pre>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Common Pitfalls & Solutions</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <table style="width: 100%; border-collapse: collapse; background: white;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Problem</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Solution</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Model outputs gibberish after fine-tuning</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Lower learning rate (try 1e-5), use warmup, check data quality</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;">Out of memory errors</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Use QLoRA, reduce batch size, enable gradient checkpointing</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;">LoRA doesn't improve over base model</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Increase rank (r), target more modules, train longer</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;">Model forgets general knowledge</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Mix in general data, use lower learning rate, fewer epochs</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Slow training speed</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Use Flash Attention 2, larger batch size, bf16 precision</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights & Best Practices</h3>
+            <div class="info-text">
+                <strong>Start with LoRA:</strong>
+                $$\text{Best balance of efficiency and performance}$$
+                $$\text{Use r=8 initially, increase to 16-32 if needed}$$
+
+                <strong>QLoRA for Large Models:</strong>
+                $$\text{Essential for >13B models on consumer GPUs}$$
+                $$\text{4-bit quantization: 4× memory reduction with <5\% performance loss}$$
+
+                <strong>Dataset Quality > Quantity:</strong>
+                $$\text{10K high-quality examples > 100K noisy examples}$$
+                $$\text{Curate, clean, and validate your instruction data}$$
+
+                <strong>Hyperparameter Sweet Spots:</strong>
+                $$\text{Learning rate: 1e-4 to 3e-4 for LoRA}$$
+                $$\text{LoRA rank: 8-16 for most tasks, 32-64 for complex domains}$$
+                $$\text{Epochs: 3-5 (more causes overfitting)}$$
+
+                <strong>Which Modules to Target:</strong>
+                $$\text{Minimum: q\_proj, v\_proj (attention queries and values)}$$
+                $$\text{Better: q\_proj, k\_proj, v\_proj, o\_proj (all attention)}$$
+                $$\text{Best: All attention + FFN layers (highest capacity)}$$
+
+                <strong>Merging LoRA Weights:</strong>
+                $$\text{For deployment: merge LoRA into base model}$$
+                $$\text{W\_final = W\_0 + BA (no inference overhead!)}$$
+
+                <strong>Multi-Adapter Serving:</strong>
+                $$\text{One base model + multiple LoRA adapters}$$
+                $$\text{Swap adapters per request (100ms overhead)}$$
+                $$\text{Great for multi-tenant applications}$$
+
+                <strong>Instruction Tuning Tips:</strong>
+                $$\text{Mix diverse tasks: summarization, Q\&A, reasoning, code}$$
+                $$\text{Include conversational data for chat applications}$$
+                $$\text{Mask instruction tokens in loss (only train on responses)}$$
+
+                <strong>Avoid These Mistakes:</strong>
+                $$\text{❌ Using high learning rate (causes instability)}$$
+                $$\text{❌ Training for too many epochs (catastrophic forgetting)}$$
+                $$\text{❌ Ignoring data formatting (breaks instruction following)}$$
+                $$\text{✅ Start conservative, iterate based on validation metrics}$$
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+</body>
+</html>

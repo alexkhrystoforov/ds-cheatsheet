@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Inference Optimization - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>LLM Inference Optimization</h2>
+            <p>Techniques to make LLM inference faster and cheaper: KV-cache, quantization, pruning, and speculative decoding</p>
+        </div>
+
+        <div class="section">
+            <h3>Overview - The Inference Challenge</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">⚡ LLM Inference Optimization</h4>
+                <p><strong>The Problem:</strong> Large language models are slow and expensive to run</p>
+                <p><strong>The Goal:</strong> Reduce latency, memory usage, and cost while maintaining quality</p>
+                <p><strong>Key Techniques:</strong> KV-cache, quantization, pruning, speculative decoding</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Inference Bottlenecks</h4>
+
+                <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Bottleneck</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Impact</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Solutions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Memory Bandwidth</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Loading weights from VRAM is slow</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Quantization, pruning</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Memory Capacity</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Large models don't fit on single GPU</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Quantization, pruning</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Computation</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Matrix multiplications are expensive</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Quantization, Flash Attention</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;"><strong>Sequential Generation</strong></td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Must generate one token at a time</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">Speculative decoding, KV-cache</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <strong>Typical Inference Breakdown (70B model, 1000 tokens):</strong><br><br>
+                    • Memory access: ~60% of time<br>
+                    • Computation: ~30% of time<br>
+                    • Other overhead: ~10% of time<br><br>
+                    <strong>Key insight:</strong> LLM inference is memory-bound, not compute-bound!
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>1. KV-Cache (Key-Value Cache)</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">💾 KV-Cache - Avoid Redundant Computation</h4>
+                <p><strong>Problem:</strong> During autoregressive generation, we recompute attention for all previous tokens at each step</p>
+                <p><strong>Solution:</strong> Cache the key and value matrices for previously generated tokens</p>
+                <p><strong>Speedup:</strong> 2-10x faster generation, but uses more memory</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">How Transformers Generate Text</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Without KV-Cache (Naive):</strong><br><br>
+                    Step 1: Generate token 1 → Compute attention over [token 1]<br>
+                    Step 2: Generate token 2 → Compute attention over [token 1, token 2]<br>
+                    Step 3: Generate token 3 → Compute attention over [token 1, token 2, token 3]<br>
+                    ...<br><br>
+                    <strong>Problem:</strong> We recompute K, V for token 1 and token 2 at every step!
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>With KV-Cache (Optimized):</strong><br><br>
+                    Step 1: Generate token 1 → Compute K₁, V₁, cache them<br>
+                    Step 2: Generate token 2 → Compute K₂, V₂, use cached K₁, V₁<br>
+                    Step 3: Generate token 3 → Compute K₃, V₃, use cached K₁, K₂, V₁, V₂<br>
+                    ...<br><br>
+                    <strong>Benefit:</strong> Only compute K, V for the new token!
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">KV-Cache Mathematics</h4>
+
+            <div class="formula-box">
+                <div class="label">Self-Attention with KV-Cache</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Standard attention at step } t:$$
+                    $$\text{Attention}(Q_t, K_{1:t}, V_{1:t}) = \text{softmax}\left(\frac{Q_t K_{1:t}^T}{\sqrt{d_k}}\right) V_{1:t}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong>
+                    $$Q_t = \text{Query for new token at position } t$$
+                    $$K_{1:t} = \text{Keys for all tokens } [1, 2, ..., t]$$
+                    $$V_{1:t} = \text{Values for all tokens } [1, 2, ..., t]$$
+
+                    <strong>KV-Cache optimization:</strong>
+                    $$K_{1:t} = [K_{\text{cache}}, K_t] \quad \text{(concatenate cached keys with new key)}$$
+                    $$V_{1:t} = [V_{\text{cache}}, V_t] \quad \text{(concatenate cached values with new value)}$$
+
+                    <strong>Computation saved:</strong>
+                    $$\text{Without cache: Compute } K_{1:t}, V_{1:t} \text{ from scratch (t tokens)}$$
+                    $$\text{With cache: Only compute } K_t, V_t \text{ (1 token)}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Memory Cost of KV-Cache</h4>
+
+            <div class="formula-box">
+                <div class="label">KV-Cache Memory Formula</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Memory}_{\text{KV-cache}} = 2 \times L \times h \times d_{\text{head}} \times s \times b$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong>
+                    $$L = \text{number of layers}$$
+                    $$h = \text{number of attention heads}$$
+                    $$d_{\text{head}} = \text{dimension per head}$$
+                    $$s = \text{sequence length (context + generated tokens)}$$
+                    $$b = \text{batch size}$$
+                    $$2 = \text{factor for both K and V}$$
+
+                    <strong>Example: Llama-2 70B</strong><br>
+                    $L = 80$ layers, $h = 64$ heads, $d_{\text{head}} = 128$, $s = 2048$ tokens, $b = 1$<br>
+                    $$\text{Memory} = 2 \times 80 \times 64 \times 128 \times 2048 \times 2 \text{ bytes (FP16)}$$
+                    $$= 4.3 \text{ GB per sequence!}$$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">KV-Cache Optimization Techniques</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">1. Multi-Query Attention (MQA)</h5>
+                        <strong>Problem:</strong> Each head has separate K, V<br><br>
+                        <strong>Solution:</strong> Share K, V across all heads<br><br>
+                        <strong>Memory saving:</strong> $h$x reduction (e.g., 64x for 64 heads)<br><br>
+                        <strong>Quality impact:</strong> Minimal (~1% degradation)
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">2. Grouped-Query Attention (GQA)</h5>
+                        <strong>Compromise:</strong> Between MQA and full attention<br><br>
+                        <strong>Method:</strong> Group heads, share K, V within groups<br><br>
+                        <strong>Example:</strong> 64 heads → 8 groups of 8 heads<br><br>
+                        <strong>Result:</strong> 8x memory reduction, better quality than MQA
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">3. Paged Attention (vLLM)</h5>
+                        <strong>Problem:</strong> KV-cache fragmentation wastes memory<br><br>
+                        <strong>Solution:</strong> Store KV-cache in fixed-size blocks (like OS paging)<br><br>
+                        <strong>Benefit:</strong> ~2x memory efficiency, enables batching<br><br>
+                        <strong>Used in:</strong> vLLM, TGI (Text Generation Inference)
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">4. KV-Cache Quantization</h5>
+                        <strong>Method:</strong> Store K, V in INT8 instead of FP16<br><br>
+                        <strong>Memory saving:</strong> 2x reduction<br><br>
+                        <strong>Quality impact:</strong> <1% degradation<br><br>
+                        <strong>Total saving:</strong> Combine with GQA for 16x reduction!
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>2. Quantization for Inference</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🔢 Quantization - Reduce Precision, Keep Performance</h4>
+                <p><strong>Idea:</strong> Store weights in lower precision (INT8, INT4) instead of FP16</p>
+                <p><strong>Benefits:</strong> 2-4x memory reduction, 2-4x speedup, lower cost</p>
+                <p><strong>Challenge:</strong> Maintain model quality while reducing precision</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Quantization Levels</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Precision</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Memory per Parameter</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Quality Loss</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>FP32</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">4 bytes</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">None (baseline)</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Training, research</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>FP16/BF16</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">2 bytes</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Negligible</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Standard inference</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>INT8</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">1 byte</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~1-2%</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Production inference</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>INT4</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">0.5 bytes</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~3-5%</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Edge devices, low memory</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>INT3/INT2</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">0.25-0.375 bytes</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">~5-15%</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Extreme compression</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Quantization Mathematics</h4>
+
+            <div class="formula-box">
+                <div class="label">Symmetric Quantization (Zero-Point = 0)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Quantize: } x_q = \text{round}\left(\frac{x}{s}\right)$$
+                    $$\text{Dequantize: } x \approx x_q \times s$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong>
+                    $$x = \text{original FP16 value}$$
+                    $$x_q = \text{quantized INT8/INT4 value}$$
+                    $$s = \text{scale factor} = \frac{\max(|x|)}{2^{b-1} - 1}$$
+                    $$b = \text{number of bits (8 for INT8, 4 for INT4)}$$
+
+                    <strong>Example: Quantize weight 0.523 to INT8</strong><br>
+                    Assume $\max(|x|) = 1.0$, then $s = \frac{1.0}{127} = 0.00787$<br>
+                    $$x_q = \text{round}\left(\frac{0.523}{0.00787}\right) = \text{round}(66.5) = 67$$
+                    $$\text{Dequantized: } 67 \times 0.00787 = 0.527 \quad \text{(error: 0.004)}$$
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">Asymmetric Quantization (With Zero-Point)</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Quantize: } x_q = \text{round}\left(\frac{x}{s} + z\right)$$
+                    $$\text{Dequantize: } x \approx (x_q - z) \times s$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Where:</strong>
+                    $$z = \text{zero-point (offset)}$$
+                    $$s = \frac{\max(x) - \min(x)}{2^b - 1}$$
+
+                    <strong>Better for:</strong> Activations with asymmetric distributions
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Advanced Quantization Techniques</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">1. GPTQ (Post-Training Quantization)</h5>
+                        <strong>Method:</strong> Optimal rounding using Hessian information<br><br>
+                        <strong>Quality:</strong> Best INT4 quantization available<br><br>
+                        <strong>Speed:</strong> 3-4x faster than FP16<br><br>
+                        <strong>Models:</strong> TheBloke GPTQ models on HuggingFace
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">2. AWQ (Activation-Aware Quantization)</h5>
+                        <strong>Key insight:</strong> Protect important weights (based on activations)<br><br>
+                        <strong>Method:</strong> 1% of weights stay FP16, rest are INT4<br><br>
+                        <strong>Quality:</strong> Better than GPTQ for same bits<br><br>
+                        <strong>Use:</strong> TinyLlama, Mistral AWQ models
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">3. SmoothQuant</h5>
+                        <strong>Problem:</strong> Activation outliers hurt quantization<br><br>
+                        <strong>Solution:</strong> Smooth activations by adjusting weights<br><br>
+                        <strong>Benefit:</strong> Enable INT8 quantization for both weights and activations<br><br>
+                        <strong>Speedup:</strong> 2-3x on GPU, 4-5x on CPU
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">4. GGUF/GGML (llama.cpp)</h5>
+                        <strong>Format:</strong> Efficient file format for quantized models<br><br>
+                        <strong>Levels:</strong> Q2_K, Q3_K_S, Q4_K_M, Q5_K_S, Q6_K, Q8_0<br><br>
+                        <strong>Platform:</strong> Optimized for CPU inference<br><br>
+                        <strong>Use case:</strong> Running LLMs on laptops/edge devices
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Memory Savings Example</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Llama-2 70B Model Memory Requirements:</strong></p>
+
+                <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                    <thead style="background: #f5f5f5;">
+                        <tr>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Format</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Memory (Weights Only)</th>
+                            <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">GPU Required</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;">FP32</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">280 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">4x A100 80GB</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;">FP16</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">140 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">2x A100 80GB</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; border: 1px solid #ddd;">INT8</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">70 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">1x A100 80GB</td>
+                        </tr>
+                        <tr style="background: #fafafa;">
+                            <td style="padding: 12px; border: 1px solid #ddd;">INT4 (GPTQ/AWQ)</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">35 GB</td>
+                            <td style="padding: 12px; border: 1px solid #ddd;">1x A100 40GB or 2x RTX 4090</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="background: #d4edda; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Impact:</strong> INT4 quantization reduces hardware requirements from 4 GPUs to 1 GPU!
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>3. Model Pruning</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">✂️ Model Pruning - Remove Unnecessary Parameters</h4>
+                <p><strong>Idea:</strong> Remove weights, neurons, or entire layers that contribute little to output</p>
+                <p><strong>Goal:</strong> Smaller model with similar performance</p>
+                <p><strong>Types:</strong> Unstructured, structured, layer dropping</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Pruning Approaches</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">1. Magnitude Pruning</h5>
+                        <strong>Method:</strong> Remove weights with smallest absolute values<br><br>
+                        <strong>Criterion:</strong>
+                        $$\text{Prune if } |w| < \tau$$
+                        <strong>Sparsity:</strong> Can achieve 50-90% sparsity<br><br>
+                        <strong>Quality:</strong> Moderate degradation (5-10%)
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">2. Structured Pruning</h5>
+                        <strong>Method:</strong> Remove entire neurons, channels, or heads<br><br>
+                        <strong>Benefit:</strong> Actually reduces model size and inference time<br><br>
+                        <strong>Examples:</strong> Remove 20% of attention heads, 30% of FFN neurons<br><br>
+                        <strong>Quality:</strong> Better than unstructured for same sparsity
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">3. Layer Dropping</h5>
+                        <strong>Method:</strong> Remove entire transformer layers<br><br>
+                        <strong>Observation:</strong> Middle layers are often redundant<br><br>
+                        <strong>Example:</strong> 40-layer model → drop every other layer → 20 layers<br><br>
+                        <strong>Speedup:</strong> ~2x with 5-10% quality loss
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">4. Attention Head Pruning</h5>
+                        <strong>Finding:</strong> Many attention heads are redundant<br><br>
+                        <strong>Method:</strong> Measure head importance, remove low-importance heads<br><br>
+                        <strong>Typical:</strong> Can remove 20-40% of heads with <2% degradation<br><br>
+                        <strong>Benefit:</strong> Reduces KV-cache memory
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Pruning + Quantization (Combined)</h4>
+
+            <div class="formula-box">
+                <div class="label">Compression Ratio</div>
+                <div style="font-size: 18px; margin: 15px 0;">
+                    $$\text{Compression} = \text{Sparsity} \times \text{Quantization}$$
+                </div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Example:</strong><br>
+                    70% sparsity (keep 30% of weights) + INT4 quantization (4x reduction)<br>
+                    $$\text{Total compression} = 0.3 \times 0.25 = 0.075 \text{ (13x smaller!)}$$
+
+                    <strong>Result:</strong> 70B model from 140GB → ~11GB
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Pruning Challenges</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <strong>❌ Unstructured pruning:</strong> Creates sparse matrices that are hard to accelerate on GPUs<br>
+                <strong>✅ Solution:</strong> Use 2:4 sparsity pattern (supported by NVIDIA Ampere+)<br><br>
+
+                <strong>❌ Quality degradation:</strong> Aggressive pruning hurts model quality<br>
+                <strong>✅ Solution:</strong> Fine-tune after pruning to recover performance<br><br>
+
+                <strong>❌ Finding optimal pruning ratio:</strong> Different layers have different redundancy<br>
+                <strong>✅ Solution:</strong> Use gradient-based importance metrics (not just magnitude)
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>4. Speculative Decoding</h3>
+
+            <div class="formula-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; margin-bottom: 30px;">
+                <h4 style="color: white; margin-top: 0;">🚀 Speculative Decoding - Generate Multiple Tokens in Parallel</h4>
+                <p><strong>Problem:</strong> Autoregressive generation is inherently sequential (one token at a time)</p>
+                <p><strong>Idea:</strong> Use a small "draft" model to guess multiple tokens, verify with large model</p>
+                <p><strong>Speedup:</strong> 2-3x without any quality loss!</p>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">How Speculative Decoding Works</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 1: Draft Model Generates Candidates</strong><br>
+                    Use a small, fast model (e.g., 7B) to generate $k$ candidate tokens (e.g., $k=5$)<br>
+                    Draft: [token₁, token₂, token₃, token₄, token₅]
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 2: Target Model Verifies in Parallel</strong><br>
+                    Large model (e.g., 70B) processes all $k$ candidates in one forward pass<br>
+                    Computes probabilities: $p(token_i | \text{context})$ for each candidate
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <strong>Step 3: Accept or Reject</strong><br>
+                    Accept tokens where draft and target model agree<br>
+                    If disagreement at position $i$, reject tokens from $i$ onwards<br>
+                    Sample new token from target model at position $i$
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 15px;">
+                    <strong>Key insight:</strong> Verification is fast (parallel forward pass), so we get 2-5 tokens per target model call instead of 1!
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Speculative Decoding Algorithm</h4>
+
+            <div class="formula-box">
+                <div class="label">Speculative Sampling</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>Input:</strong> Context $x$, draft model $M_{\text{draft}}$, target model $M_{\text{target}}$, lookahead $k$<br><br>
+
+                    <strong>Repeat until done:</strong><br>
+                    1. Generate $k$ tokens with draft model:<br>
+                    <span style="margin-left: 20px;">$[y_1, y_2, ..., y_k] \sim M_{\text{draft}}(x)$</span><br><br>
+
+                    2. Verify with target model (single forward pass):<br>
+                    <span style="margin-left: 20px;">$p_{\text{target}}(y_i | x, y_1, ..., y_{i-1})$ for $i = 1, ..., k$</span><br><br>
+
+                    3. For each position $i = 1, ..., k$:<br>
+                    <span style="margin-left: 20px;">Accept $y_i$ with probability:</span><br>
+                    <span style="margin-left: 40px;">$$\alpha_i = \min\left(1, \frac{p_{\text{target}}(y_i)}{p_{\text{draft}}(y_i)}\right)$$</span><br>
+                    <span style="margin-left: 20px;">If rejected, sample from adjusted distribution and stop</span><br><br>
+
+                    4. Accepted tokens = $n$ (typically 2-5)<br>
+                    5. Update context: $x \leftarrow x + [y_1, ..., y_n]$
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Speculative Decoding Variants</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">1. Standard Speculative Decoding</h5>
+                        <strong>Draft model:</strong> Separate smaller model (7B)<br>
+                        <strong>Target model:</strong> Large model (70B)<br>
+                        <strong>Acceptance rate:</strong> 60-80%<br>
+                        <strong>Speedup:</strong> 2-3x
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">2. Self-Speculative Decoding</h5>
+                        <strong>Draft model:</strong> Same model, early exit<br>
+                        <strong>Method:</strong> Exit after layer 10 for draft, run full 40 layers for verify<br>
+                        <strong>Benefit:</strong> No separate model needed<br>
+                        <strong>Speedup:</strong> 1.5-2x
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">3. Medusa (Multi-Head Speculation)</h5>
+                        <strong>Method:</strong> Add multiple prediction heads to model<br>
+                        <strong>Predictions:</strong> Predict next 2-4 tokens simultaneously<br>
+                        <strong>Speedup:</strong> 2-3x<br>
+                        <strong>Drawback:</strong> Requires training extra heads
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #f39c12;">
+                        <h5 style="color: #f39c12; margin-top: 0;">4. Lookahead Decoding</h5>
+                        <strong>Method:</strong> Use n-gram cache to predict tokens<br>
+                        <strong>No draft model:</strong> Uses patterns seen in context<br>
+                        <strong>Benefit:</strong> Zero overhead, no extra model<br>
+                        <strong>Speedup:</strong> 1.5-2x (varies by task)
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">When Speculative Decoding Works Best</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <strong>✅ Best for:</strong><br>
+                • Longer generations (100+ tokens)<br>
+                • Predictable/structured output (code, translations)<br>
+                • Tasks where small model is reasonably good<br>
+                • Batch size = 1 (harder to batch speculative decoding)<br><br>
+
+                <strong>❌ Less effective for:</strong><br>
+                • Very short generations (<20 tokens)<br>
+                • Highly creative/diverse outputs<br>
+                • Tasks where draft model is poor<br>
+                • Large batch sizes (verification overhead)
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Combining All Techniques</h3>
+
+            <div class="formula-box">
+                <div class="label">Optimal Inference Stack</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #333; line-height: 1.8;">
+                    <strong>1. Model Level:</strong><br>
+                    • Weight quantization: INT4 (GPTQ/AWQ) → 4x memory reduction<br>
+                    • Structured pruning: 20% sparsity → 1.2x speedup<br>
+                    • GQA/MQA: Share KV across heads → 8x KV-cache reduction<br><br>
+
+                    <strong>2. Serving Level:</strong><br>
+                    • KV-cache quantization: INT8 → 2x KV memory reduction<br>
+                    • Paged attention (vLLM): → 2x better memory utilization<br>
+                    • Flash Attention 2: → 2x speedup for attention computation<br><br>
+
+                    <strong>3. Generation Level:</strong><br>
+                    • Speculative decoding: → 2-3x generation speedup<br>
+                    • Continuous batching: → Better throughput<br><br>
+
+                    <strong>Total improvement:</strong><br>
+                    Memory: 4 (quant) × 8 (GQA) × 2 (KV-quant) × 2 (paging) = 128x reduction<br>
+                    Speed: 4 (quant) × 1.2 (pruning) × 2 (Flash) × 2.5 (spec) = 24x speedup
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Production Recommendations</h4>
+
+            <table style="width: 100%; border-collapse: collapse; background: white; margin: 20px 0;">
+                <thead style="background: #f5f5f5;">
+                    <tr>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Use Case</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Recommended Techniques</th>
+                        <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Tools</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Cloud Production (GPU)</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">INT4 quant + vLLM + Flash Attention</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">vLLM, TGI, TensorRT-LLM</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Edge Devices (CPU/Mobile)</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">INT4 quant + Pruning + GGUF</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">llama.cpp, ONNX Runtime</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>Low Latency (Real-time)</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Speculative decoding + INT8</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">Custom + Medusa</td>
+                    </tr>
+                    <tr style="background: #fafafa;">
+                        <td style="padding: 12px; border: 1px solid #ddd;"><strong>High Throughput (Batch)</strong></td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">INT4 + Continuous batching + Paged attention</td>
+                        <td style="padding: 12px; border: 1px solid #ddd;">vLLM, TensorRT-LLM</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>Key Insights & Best Practices</h3>
+            <div class="info-text">
+                <strong>Memory is the Bottleneck:</strong>
+                $$\text{LLM inference is memory-bound, not compute-bound}$$
+                $$\text{Focus on reducing memory access: quantization > faster GPUs}$$
+
+                <strong>KV-Cache is Critical:</strong>
+                $$\text{KV-cache can use more memory than model weights for long sequences!}$$
+                $$\text{Use MQA/GQA + KV quantization + Paged Attention}$$
+
+                <strong>Quantization is Low-Hanging Fruit:</strong>
+                $$\text{INT4 with GPTQ/AWQ gives 4x reduction with <5% quality loss}$$
+                $$\text{Almost always worth it for production}$$
+
+                <strong>Pruning Requires Fine-Tuning:</strong>
+                $$\text{Pruning without fine-tuning hurts quality significantly}$$
+                $$\text{Budget time for recovery training}$$
+
+                <strong>Speculative Decoding is Orthogonal:</strong>
+                $$\text{Can combine with quantization, pruning, etc.}$$
+                $$\text{Best for long-form generation, less effective for batching}$$
+
+                <strong>Measure Everything:</strong>
+                $$\text{Profile: Time, memory, throughput, quality}$$
+                $$\text{Trade-offs vary by use case - benchmark your workload}$$
+
+                <strong>Production Serving Tools:</strong>
+                $$\text{vLLM: Best for throughput, continuous batching}$$
+                $$\text{TensorRT-LLM: Fastest single-request latency}$$
+                $$\text{TGI (Text Generation Inference): Good balance}$$
+                $$\text{llama.cpp: Best for CPU/edge deployment}$$
+
+                <strong>The Future:</strong>
+                $$\text{INT4 becoming standard, INT3/INT2 emerging}$$
+                $$\text{Hardware support for sparsity improving (NVIDIA H100+)}$$
+                $$\text{Mixture-of-Experts (MoE) for efficient scaling}$$
+            </div>
+        </div>
+    </main>
+
+    <script src="../../js/components/sidebar.js"></script>
+</body>
+</html>

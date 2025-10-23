@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature Descriptors - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Feature Descriptors</h2>
+            <p>SIFT, SURF, ORB, and feature invariance for robust image matching</p>
+        </div>
+
+        <div class="section">
+            <h3>Overview - Feature Descriptors</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">What are Feature Descriptors?</h4>
+                <p>A <strong>feature descriptor</strong> is a numerical representation of a local image region around a keypoint. It encodes the appearance of the neighborhood in a way that is:</p>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 20px;">
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3498db;">
+                        <h5 style="color: #3498db; margin-top: 0;">🔄 Invariant</h5>
+                        <strong>Rotation:</strong> Robust to image rotation<br><br>
+                        <strong>Scale:</strong> Robust to size changes<br><br>
+                        <strong>Illumination:</strong> Robust to lighting changes
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
+                        <h5 style="color: #2ecc71; margin-top: 0;">🎯 Distinctive</h5>
+                        <strong>Unique:</strong> Different features have different descriptors<br><br>
+                        <strong>Discriminative:</strong> Easy to match correctly<br><br>
+                        <strong>Repeatable:</strong> Same feature detected in different views
+                    </div>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #e74c3c;">
+                        <h5 style="color: #e74c3c; margin-top: 0;">⚡ Efficient</h5>
+                        <strong>Compact:</strong> Low memory footprint<br><br>
+                        <strong>Fast:</strong> Quick to compute and match<br><br>
+                        <strong>Scalable:</strong> Works on large image databases
+                    </div>
+                </div>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 20px;">
+                    <strong>Pipeline:</strong> Detect keypoints (Harris, FAST, DoG) → Compute descriptors (SIFT, ORB) → Match descriptors → RANSAC for outlier rejection
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>1. SIFT (Scale-Invariant Feature Transform)</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Overview</h4>
+            <p><strong>SIFT</strong> (Lowe, 1999/2004) is the gold standard for feature descriptors. It's robust to scale, rotation, illumination, and partial occlusion. Patent expired in 2020.</p>
+
+            <div class="formula-box">
+                <div class="label">SIFT Key Properties</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Descriptor size:</strong> 128 dimensions (4×4 grid of 8-bin histograms)<br>
+                    <strong>Invariances:</strong> Scale, rotation, partial illumination<br>
+                    <strong>Detection:</strong> DoG (Difference of Gaussians) in scale-space<br>
+                    <strong>Speed:</strong> Moderate (relatively slow)<br>
+                    <strong>Patent:</strong> Expired (now free to use)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">SIFT Algorithm Steps</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h5 style="color: #2c3e50; margin-top: 0;">Step 1: Scale-Space Extrema Detection</h5>
+                <p>Build <strong>Gaussian pyramid</strong> and compute <strong>Difference of Gaussians (DoG)</strong>:</p>
+
+                <div class="formula-box">
+                    <div class="label">DoG Scale-Space</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$D(x, y, \sigma) = L(x, y, k\sigma) - L(x, y, \sigma)$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        where $L(x, y, \sigma) = G(x, y, \sigma) * I(x, y)$ is Gaussian-blurred image<br>
+                        $k$ is scale factor (typically $k = 2^{1/s}$ where $s$ = scales per octave)
+                    </div>
+                </div>
+
+                <p>Detect <strong>local extrema</strong> by comparing each pixel with 26 neighbors (8 in current scale + 9 in scale above + 9 in scale below).</p>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">Step 2: Keypoint Localization</h5>
+                <p>Refine keypoint locations using <strong>Taylor expansion</strong> for sub-pixel accuracy and reject low-contrast points and edge responses.</p>
+
+                <div class="formula-box">
+                    <div class="label">Contrast Threshold</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666;">
+                        Reject if $|D(\mathbf{x})| < 0.03$ (low contrast)<br><br>
+                        <strong>Edge rejection:</strong> Use Hessian matrix to reject edge-like features<br>
+                        Ratio of principal curvatures: $\frac{(r+1)^2}{r} < \frac{(\text{Tr}(H))^2}{\text{Det}(H)}$
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">Step 3: Orientation Assignment</h5>
+                <p>Assign <strong>canonical orientation</strong> to achieve rotation invariance:</p>
+
+                <ul>
+                    <li>Compute gradient magnitude and direction in region around keypoint</li>
+                    <li>Create <strong>orientation histogram</strong> (36 bins covering 360°)</li>
+                    <li>Find <strong>dominant orientation</strong> (peak in histogram)</li>
+                    <li>Assign orientation to keypoint (multiple orientations if peaks > 80% of max)</li>
+                </ul>
+
+                <div class="formula-box">
+                    <div class="label">Gradient Computation</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$m(x,y) = \sqrt{(L(x+1,y) - L(x-1,y))^2 + (L(x,y+1) - L(x,y-1))^2}$$
+                        $$\theta(x,y) = \text{atan2}(L(x,y+1) - L(x,y-1), L(x+1,y) - L(x-1,y))$$
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">Step 4: Descriptor Generation</h5>
+                <p>Create <strong>128-dimensional descriptor</strong>:</p>
+
+                <ol>
+                    <li><strong>Rotate patch:</strong> Align to dominant orientation</li>
+                    <li><strong>Sample 16×16 window:</strong> Around keypoint (scaled by σ)</li>
+                    <li><strong>Divide into 4×4 grid:</strong> 16 sub-regions</li>
+                    <li><strong>8-bin orientation histogram:</strong> For each sub-region (8 directions)</li>
+                    <li><strong>Result:</strong> 4×4×8 = 128 dimensions</li>
+                    <li><strong>Normalize:</strong> Unit length for illumination invariance</li>
+                    <li><strong>Clip:</strong> Values > 0.2 to reduce non-linear illumination effects</li>
+                    <li><strong>Re-normalize:</strong> To unit length again</li>
+                </ol>
+
+                <div class="formula-box">
+                    <div class="label">SIFT Descriptor Vector</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666;">
+                        <strong>Dimension:</strong> 128 (4×4 spatial bins × 8 orientation bins)<br>
+                        <strong>Type:</strong> Floating-point values (0-1 after normalization)<br>
+                        <strong>Normalization:</strong> $\mathbf{d} = \frac{\mathbf{d}}{||\mathbf{d}||_2}$
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Python Implementation</h4>
+
+            <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">import cv2
+import numpy as np
+
+# Create SIFT detector
+sift = cv2.SIFT_create()
+
+# Detect and compute in one step
+keypoints, descriptors = sift.detectAndCompute(image, None)
+
+# Draw keypoints
+image_with_keypoints = cv2.drawKeypoints(
+    image, keypoints, None,
+    flags=cv2.DRAW_MATCHES_FLAGS_DRAW_RICH_KEYPOINTS
+)
+
+# Keypoint properties
+for kp in keypoints[:5]:  # First 5 keypoints
+    x, y = kp.pt              # Position
+    size = kp.size            # Scale (diameter)
+    angle = kp.angle          # Orientation (degrees)
+    response = kp.response    # DoG response strength
+    octave = kp.octave        # Scale-space octave
+
+print(f"Detected {len(keypoints)} keypoints")
+print(f"Descriptor shape: {descriptors.shape}")  # (N, 128)
+
+# Parameters (optional)
+sift_custom = cv2.SIFT_create(
+    nfeatures=500,           # Max keypoints (0 = unlimited)
+    nOctaveLayers=3,         # Scales per octave
+    contrastThreshold=0.04,  # Contrast threshold (higher = fewer)
+    edgeThreshold=10,        # Edge threshold (higher = more edges)
+    sigma=1.6                # Gaussian sigma for initial blur
+)</pre>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Advantages & Limitations</h4>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div style="background: #e8f5e9; padding: 20px; border-radius: 8px;">
+                    <h5 style="color: #2e7d32; margin-top: 0;">✅ Advantages</h5>
+                    <ul style="margin-left: 20px;">
+                        <li>Highly <strong>distinctive</strong> (128D)</li>
+                        <li><strong>Scale invariant</strong></li>
+                        <li><strong>Rotation invariant</strong></li>
+                        <li>Robust to <strong>illumination</strong></li>
+                        <li>Partially robust to <strong>affine distortion</strong></li>
+                        <li>Widely used, well-tested</li>
+                    </ul>
+                </div>
+
+                <div style="background: #ffebee; padding: 20px; border-radius: 8px;">
+                    <h5 style="color: #c62828; margin-top: 0;">❌ Limitations</h5>
+                    <ul style="margin-left: 20px;">
+                        <li><strong>Slow</strong> computation</li>
+                        <li>Large <strong>memory</strong> (128 floats)</li>
+                        <li>Not <strong>affine invariant</strong></li>
+                        <li>Not real-time on CPU</li>
+                        <li>Patent (expired 2020)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>2. SURF (Speeded-Up Robust Features)</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Overview</h4>
+            <p><strong>SURF</strong> (Bay et al., 2006) is a faster approximation of SIFT using integral images and Haar wavelets. 3× faster than SIFT with comparable accuracy.</p>
+
+            <div class="formula-box">
+                <div class="label">SURF Key Properties</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Descriptor size:</strong> 64 or 128 dimensions<br>
+                    <strong>Invariances:</strong> Scale, rotation<br>
+                    <strong>Detection:</strong> Fast Hessian detector (blob detection)<br>
+                    <strong>Speed:</strong> Fast (~3× faster than SIFT)<br>
+                    <strong>Patent:</strong> Patented (license required for commercial use)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Key Innovations</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h5 style="color: #2c3e50; margin-top: 0;">1. Integral Images</h5>
+                <p>Pre-compute integral image for <strong>fast box filter</strong> computation:</p>
+
+                <div class="formula-box">
+                    <div class="label">Integral Image</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$I_{\Sigma}(x, y) = \sum_{i=0}^{x} \sum_{j=0}^{y} I(i, j)$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        Sum of any rectangle = 4 lookups (constant time!)<br>
+                        Allows fast computation of Haar-like features
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">2. Fast Hessian Detector</h5>
+                <p>Use <strong>box filters</strong> to approximate Gaussian second derivatives:</p>
+
+                <div class="formula-box">
+                    <div class="label">Hessian Matrix Approximation</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$H = \begin{bmatrix} D_{xx} & D_{xy} \\ D_{xy} & D_{yy} \end{bmatrix}$$
+                        $$\text{Det}(H) = D_{xx}D_{yy} - (0.9 \cdot D_{xy})^2$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        $D_{xx}, D_{yy}, D_{xy}$ approximated with box filters<br>
+                        0.9 factor balances approximation error
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">3. Haar Wavelet Descriptors</h5>
+                <p>Use <strong>Haar wavelets</strong> instead of gradients for descriptor:</p>
+
+                <ul>
+                    <li>Divide region into 4×4 sub-regions (like SIFT)</li>
+                    <li>Compute Haar wavelet responses: $d_x, d_y$ (horizontal/vertical)</li>
+                    <li>For each sub-region: $[\sum d_x, \sum d_y, \sum |d_x|, \sum |d_y|]$ (4 values)</li>
+                    <li>Result: 4×4×4 = <strong>64 dimensions</strong></li>
+                    <li>Extended version: 128 dimensions (split by sign)</li>
+                </ul>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Python Implementation</h4>
+
+            <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">import cv2
+
+# Note: SURF is patented, requires opencv-contrib-python
+# pip install opencv-contrib-python
+
+# Create SURF detector
+surf = cv2.xfeatures2d.SURF_create()
+
+# Detect and compute
+keypoints, descriptors = surf.detectAndCompute(image, None)
+
+print(f"Detected {len(keypoints)} keypoints")
+print(f"Descriptor shape: {descriptors.shape}")  # (N, 64) or (N, 128)
+
+# Parameters
+surf_custom = cv2.xfeatures2d.SURF_create(
+    hessianThreshold=400,  # Higher = fewer keypoints
+    nOctaves=4,            # Number of octaves
+    nOctaveLayers=3,       # Scales per octave
+    extended=False,        # False=64D, True=128D
+    upright=False          # True=no rotation invariance (faster)
+)
+
+# U-SURF (Upright SURF): Skip orientation, faster
+surf_upright = cv2.xfeatures2d.SURF_create(upright=True)</pre>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">SIFT vs SURF Comparison</h4>
+
+            <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">Aspect</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">SIFT</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">SURF</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Speed</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Moderate (baseline)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">~3× faster</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Descriptor size</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">128D (floats)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">64D or 128D (floats)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Detection</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">DoG (Difference of Gaussians)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Fast Hessian (box filters)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Descriptor basis</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Gradient histograms</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Haar wavelets</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Accuracy</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Excellent (gold standard)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Very good (comparable)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Patent status</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Expired (free)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Patented (license needed)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px;"><strong>Best for</strong></td>
+                        <td style="padding: 12px;">Highest accuracy needed</td>
+                        <td style="padding: 12px;">Speed-accuracy trade-off</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>3. ORB (Oriented FAST and Rotated BRIEF)</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Overview</h4>
+            <p><strong>ORB</strong> (Rublee et al., 2011) is a <strong>free, fast alternative</strong> to SIFT/SURF. Combines FAST keypoint detector with BRIEF descriptor, adding orientation and rotation invariance.</p>
+
+            <div class="formula-box">
+                <div class="label">ORB Key Properties</div>
+                <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                    <strong>Descriptor size:</strong> 256 bits (32 bytes)<br>
+                    <strong>Invariances:</strong> Rotation (not scale by default)<br>
+                    <strong>Detection:</strong> oFAST (oriented FAST)<br>
+                    <strong>Speed:</strong> Very fast (~100× faster than SIFT)<br>
+                    <strong>Patent:</strong> Free and open-source<br>
+                    <strong>Type:</strong> Binary descriptor (Hamming distance matching)
+                </div>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">ORB Components</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h5 style="color: #2c3e50; margin-top: 0;">1. oFAST (Oriented FAST)</h5>
+                <p>Extends FAST corner detector with <strong>orientation</strong>:</p>
+
+                <ul>
+                    <li>Detect corners using FAST (compare 16 pixels on circle)</li>
+                    <li>Compute <strong>intensity centroid</strong> for orientation:</li>
+                </ul>
+
+                <div class="formula-box">
+                    <div class="label">Intensity Centroid</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$m_{pq} = \sum_{x,y} x^p y^q I(x,y)$$
+                        $$C = \left(\frac{m_{10}}{m_{00}}, \frac{m_{01}}{m_{00}}\right)$$
+                        $$\theta = \text{atan2}(m_{01}, m_{10})$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        where moments $m_{pq}$ computed in patch around keypoint<br>
+                        $\theta$ = orientation from corner to centroid
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">2. rBRIEF (Rotated BRIEF)</h5>
+                <p><strong>BRIEF</strong> (Binary Robust Independent Elementary Features) creates binary descriptor by comparing pixel intensities:</p>
+
+                <ol>
+                    <li>Select <strong>256 pairs of pixels</strong> in patch (learned pattern)</li>
+                    <li>For each pair $(p, q)$, compare intensities: $\tau(p, q) = \begin{cases} 1 & I(p) < I(q) \\ 0 & \text{otherwise} \end{cases}$</li>
+                    <li>Concatenate 256 bits → 256-bit descriptor</li>
+                </ol>
+
+                <p><strong>Rotation:</strong> Rotate pixel pairs according to keypoint orientation $\theta$:</p>
+
+                <div class="formula-box">
+                    <div class="label">Steered BRIEF</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$S_\theta = R_\theta \cdot S$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        where $S$ = set of binary tests, $R_\theta$ = rotation matrix<br>
+                        Pre-compute rotated patterns for discrete angles (e.g., 12° increments)
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">3. Learning Pixel Pairs</h5>
+                <p>ORB uses <strong>greedy algorithm</strong> to select uncorrelated pairs with high variance:</p>
+
+                <ul>
+                    <li>Start with all possible pairs in 31×31 patch</li>
+                    <li>Select pairs with high variance</li>
+                    <li>Ensure pairs are uncorrelated (decorrelation)</li>
+                    <li>Result: 256 optimal pairs</li>
+                </ul>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Python Implementation</h4>
+
+            <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">import cv2
+import numpy as np
+
+# Create ORB detector
+orb = cv2.ORB_create()
+
+# Detect and compute
+keypoints, descriptors = orb.detectAndCompute(image, None)
+
+print(f"Detected {len(keypoints)} keypoints")
+print(f"Descriptor shape: {descriptors.shape}")  # (N, 32) - 256 bits
+print(f"Descriptor dtype: {descriptors.dtype}")  # uint8 (binary)
+
+# Draw keypoints
+image_with_kp = cv2.drawKeypoints(
+    image, keypoints, None,
+    color=(0, 255, 0),
+    flags=cv2.DRAW_MATCHES_FLAGS_DRAW_RICH_KEYPOINTS
+)
+
+# Parameters
+orb_custom = cv2.ORB_create(
+    nfeatures=500,        # Max keypoints (default 500)
+    scaleFactor=1.2,      # Pyramid decimation ratio (default 1.2)
+    nlevels=8,            # Number of pyramid levels (scale invariance)
+    edgeThreshold=31,     # Border size (default 31)
+    firstLevel=0,         # Level of pyramid to start
+    WTA_K=2,              # Points to compare for BRIEF (2, 3, or 4)
+    scoreType=cv2.ORB_HARRIS_SCORE,  # or cv2.ORB_FAST_SCORE
+    patchSize=31,         # Patch size for descriptor
+    fastThreshold=20      # FAST detection threshold
+)
+
+# ORB with scale invariance (pyramid levels)
+orb_scale = cv2.ORB_create(nlevels=8, scaleFactor=1.2)</pre>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Binary Descriptor Matching</h4>
+
+            <p>ORB uses <strong>Hamming distance</strong> for matching (count different bits):</p>
+
+            <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;"># Match ORB descriptors using Hamming distance
+bf = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
+
+# Match descriptors from two images
+matches = bf.match(descriptors1, descriptors2)
+
+# Sort by distance (best matches first)
+matches = sorted(matches, key=lambda x: x.distance)
+
+# Draw matches
+match_image = cv2.drawMatches(
+    img1, kp1, img2, kp2, matches[:50], None,
+    flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS
+)
+
+# Hamming distance = number of differing bits
+print(f"Best match distance: {matches[0].distance} bits")</pre>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Advantages & Limitations</h4>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div style="background: #e8f5e9; padding: 20px; border-radius: 8px;">
+                    <h5 style="color: #2e7d32; margin-top: 0;">✅ Advantages</h5>
+                    <ul style="margin-left: 20px;">
+                        <li><strong>Very fast</strong> (~100× SIFT)</li>
+                        <li><strong>Compact</strong> (256 bits = 32 bytes)</li>
+                        <li><strong>Free</strong> and open-source</li>
+                        <li><strong>Rotation invariant</strong></li>
+                        <li>Fast <strong>Hamming matching</strong></li>
+                        <li>Low memory footprint</li>
+                        <li>Real-time capable</li>
+                    </ul>
+                </div>
+
+                <div style="background: #ffebee; padding: 20px; border-radius: 8px;">
+                    <h5 style="color: #c62828; margin-top: 0;">❌ Limitations</h5>
+                    <ul style="margin-left: 20px;">
+                        <li>Less <strong>distinctive</strong> than SIFT</li>
+                        <li>Sensitive to <strong>noise</strong></li>
+                        <li>Not fully <strong>scale invariant</strong> (needs pyramid)</li>
+                        <li>Binary → less precise matching</li>
+                        <li>Lower accuracy than SIFT/SURF</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>4. Feature Invariance</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Types of Invariance</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h5 style="color: #2c3e50; margin-top: 0;">1. Rotation Invariance</h5>
+                <p>Feature remains same under image rotation:</p>
+
+                <ul>
+                    <li><strong>SIFT:</strong> Compute dominant orientation, rotate descriptor accordingly</li>
+                    <li><strong>SURF:</strong> Use Haar wavelet orientation</li>
+                    <li><strong>ORB:</strong> Intensity centroid orientation + rotated BRIEF</li>
+                </ul>
+
+                <div class="formula-box">
+                    <div class="label">Achieving Rotation Invariance</div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666;">
+                        <strong>Step 1:</strong> Detect canonical orientation $\theta$ (dominant gradient direction)<br>
+                        <strong>Step 2:</strong> Rotate patch to align with canonical direction<br>
+                        <strong>Step 3:</strong> Compute descriptor on aligned patch<br>
+                        <strong>Result:</strong> Same descriptor regardless of image rotation
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">2. Scale Invariance</h5>
+                <p>Feature remains same under size changes:</p>
+
+                <ul>
+                    <li><strong>SIFT:</strong> DoG pyramid, detect at multiple scales</li>
+                    <li><strong>SURF:</strong> Fast Hessian at multiple scales (box filters)</li>
+                    <li><strong>ORB:</strong> Image pyramid (default 8 levels with scale factor 1.2)</li>
+                </ul>
+
+                <div class="formula-box">
+                    <div class="label">Scale-Space Pyramid</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$L_i = G(\sigma_i) * I$$
+                        $$\sigma_i = \sigma_0 \cdot k^i$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        Build pyramid: $I_0, I_1 = I_0/2, I_2 = I_1/2, ...$<br>
+                        Detect features at each level<br>
+                        Descriptor size normalized by scale
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">3. Illumination Invariance</h5>
+                <p>Robust to lighting changes:</p>
+
+                <ul>
+                    <li><strong>Normalization:</strong> Normalize descriptor to unit length</li>
+                    <li><strong>Gradients:</strong> Use gradients instead of raw intensities</li>
+                    <li><strong>Clipping:</strong> Cap large values (SIFT clips at 0.2, re-normalizes)</li>
+                    <li><strong>Histogram:</strong> Gradient histograms are relatively illumination-invariant</li>
+                </ul>
+
+                <div class="formula-box">
+                    <div class="label">Illumination Model</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$I'(x,y) = a \cdot I(x,y) + b$$
+                    </div>
+                    <div style="font-family: -apple-system, sans-serif; font-size: 14px; color: #666; margin-top: 10px;">
+                        $a$ = multiplicative change (contrast)<br>
+                        $b$ = additive change (brightness)<br>
+                        Normalization removes $a$, gradients remove $b$
+                    </div>
+                </div>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">4. Affine Invariance</h5>
+                <p>Robust to affine transformations (rotation + scale + shear + translation):</p>
+
+                <ul>
+                    <li><strong>Limited:</strong> SIFT/SURF/ORB are NOT fully affine invariant</li>
+                    <li><strong>Partial:</strong> Handle moderate viewpoint changes (~30°)</li>
+                    <li><strong>Extensions:</strong> ASIFT (Affine-SIFT) simulates multiple viewpoints</li>
+                    <li><strong>Modern:</strong> Learned features (SuperPoint, etc.) can learn affine invariance</li>
+                </ul>
+
+                <h5 style="color: #2c3e50; margin-top: 25px;">5. Blur Invariance</h5>
+                <p>Partial robustness to blur:</p>
+
+                <ul>
+                    <li><strong>Scale-space:</strong> Natural blur tolerance from Gaussian pyramid</li>
+                    <li><strong>Limitation:</strong> Severe blur destroys features</li>
+                    <li><strong>Solution:</strong> Deblur image first or use blur-invariant features</li>
+                </ul>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Invariance Summary</h4>
+
+            <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">Invariance Type</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">SIFT</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">SURF</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">ORB</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Rotation</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Yes</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Yes</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Yes</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Scale</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Yes</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Yes</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⚠️ Partial (pyramid)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Illumination</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Good</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Good</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⚠️ Moderate</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Affine</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⚠️ Partial</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⚠️ Partial</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">❌ No</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px;"><strong>Blur</strong></td>
+                        <td style="padding: 12px;">⚠️ Moderate</td>
+                        <td style="padding: 12px;">⚠️ Moderate</td>
+                        <td style="padding: 12px;">❌ Poor</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h3>5. Comparison & Selection Guide</h3>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Overall Comparison</h4>
+
+            <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">Feature</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">SIFT</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">SURF</th>
+                        <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ff6b35;">ORB</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Speed</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Moderate (baseline)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">~3× faster</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">~100× faster</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Accuracy</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⭐⭐⭐⭐⭐ Excellent</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⭐⭐⭐⭐ Very Good</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⭐⭐⭐ Good</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Descriptor size</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">128 floats (512 bytes)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">64 floats (256 bytes)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">256 bits (32 bytes)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Memory</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">High</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Medium</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Low</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Matching</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">L2 distance (slow)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">L2 distance (slow)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Hamming (fast)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Patent</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Expired (free)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Patented</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">Free</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;"><strong>Real-time</strong></td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">❌ No (CPU)</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">⚠️ Maybe</td>
+                        <td style="padding: 12px; border-bottom: 1px solid #e0e0e0;">✅ Yes</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 12px;"><strong>Best use case</strong></td>
+                        <td style="padding: 12px;">Accuracy critical</td>
+                        <td style="padding: 12px;">Speed-accuracy balance</td>
+                        <td style="padding: 12px;">Real-time, mobile</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Selection Guide</h4>
+
+            <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;"># Decision tree for descriptor selection
+
+if accuracy_critical and speed_ok:
+    use_sift()  # Best accuracy, patent-free
+
+elif need_real_time or mobile_device:
+    use_orb()   # Fast, compact, free
+
+elif speed_accuracy_balance and have_license:
+    use_surf()  # 3× faster than SIFT, good accuracy
+
+elif large_scale_database:
+    use_orb()   # Compact binary, fast Hamming matching
+
+elif partial_occlusion or clutter:
+    use_sift()  # Most robust
+
+elif embedded_system:
+    use_orb()   # Low memory, fast</pre>
+            </div>
+
+            <h4 style="margin-top: 30px; color: #2c3e50;">Modern Alternatives</h4>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <p><strong>Learned Descriptors</strong> (recent developments):</p>
+
+                <ul>
+                    <li><strong>SuperPoint:</strong> CNN-based detector + descriptor, self-supervised learning</li>
+                    <li><strong>D2-Net:</strong> Joint detection and description, trained end-to-end</li>
+                    <li><strong>R2D2:</strong> Reliable and repeatable detector, learnable descriptors</li>
+                    <li><strong>LoFTR:</strong> Detector-free matching with transformers</li>
+                    <li><strong>Advantages:</strong> Better invariance, learned from data</li>
+                    <li><strong>Disadvantages:</strong> Require GPU, larger models, less interpretable</li>
+                </ul>
+
+                <div style="background: #e8f4f8; padding: 15px; border-radius: 6px; margin-top: 20px;">
+                    <strong>Note:</strong> For most applications, ORB (real-time) or SIFT (accuracy) are still excellent choices. Learned methods excel in challenging scenarios (large viewpoint changes, extreme lighting).
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Summary</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Key Takeaways</h4>
+
+                <ul>
+                    <li><strong>SIFT:</strong> Gold standard, 128D float, DoG detection, gradient histograms, excellent accuracy, patent-free</li>
+                    <li><strong>SURF:</strong> Faster SIFT approximation, 64D float, Fast Hessian, Haar wavelets, ~3× speedup, patented</li>
+                    <li><strong>ORB:</strong> Fast binary descriptor, 256 bits, oFAST + rBRIEF, ~100× faster, free, real-time capable</li>
+                    <li><strong>Invariances:</strong> Rotation (all), Scale (SIFT/SURF best), Illumination (normalize + gradients)</li>
+                    <li><strong>Trade-off:</strong> Accuracy vs Speed vs Memory</li>
+                </ul>
+
+                <h4 style="margin-top: 30px; color: #2c3e50;">Quick Reference</h4>
+
+                <div style="background: white; padding: 20px; border-radius: 8px; margin: 15px 0;">
+                    <pre style="background: #f5f5f5; padding: 15px; border-radius: 6px; overflow-x: auto;">import cv2
+
+# SIFT (highest accuracy)
+sift = cv2.SIFT_create()
+kp, desc = sift.detectAndCompute(image, None)  # (N, 128) float32
+
+# SURF (speed-accuracy balance) - requires opencv-contrib
+surf = cv2.xfeatures2d.SURF_create()
+kp, desc = surf.detectAndCompute(image, None)  # (N, 64) float32
+
+# ORB (fastest, real-time)
+orb = cv2.ORB_create()
+kp, desc = orb.detectAndCompute(image, None)   # (N, 32) uint8
+
+# Matching
+bf_l2 = cv2.BFMatcher(cv2.NORM_L2)      # For SIFT/SURF
+bf_ham = cv2.BFMatcher(cv2.NORM_HAMMING) # For ORB
+matches = bf_l2.match(desc1, desc2)</pre>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

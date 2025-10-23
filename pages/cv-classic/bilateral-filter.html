@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bilateral Filter - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <div class="main-content">
+        <h1>Bilateral Filter</h1>
+        <p class="subtitle">Edge-preserving smoothing with spatial and intensity kernels</p>
+
+        <!-- Introduction -->
+        <div class="gradient-box">
+            <h2>📖 Overview</h2>
+            <p>The <strong>bilateral filter</strong> is a <strong>non-linear, edge-preserving</strong> smoothing technique that combines <strong>spatial</strong> and <strong>intensity</strong> information. Unlike Gaussian filters that blur edges, bilateral filters smooth regions while maintaining sharp boundaries.</p>
+
+            <div class="formula-box">
+                <strong>Key Idea:</strong><br>
+                <strong>Gaussian:</strong> Weight based on <em>spatial distance</em> only → blurs edges<br>
+                <strong>Bilateral:</strong> Weight based on <em>spatial distance</em> AND <em>intensity difference</em> → preserves edges
+            </div>
+
+            <h3>Why Bilateral?</h3>
+            <ul>
+                <li><strong>Edge preservation:</strong> Smooths while keeping sharp transitions</li>
+                <li><strong>Noise reduction:</strong> Effective against Gaussian noise without blurring</li>
+                <li><strong>Detail preservation:</strong> Maintains texture in homogeneous regions</li>
+                <li><strong>Non-linear:</strong> Adapts to local image structure</li>
+            </ul>
+        </div>
+
+        <!-- Mathematical Definition -->
+        <div class="gradient-box">
+            <h2>🔬 Mathematical Formulation</h2>
+
+            <h3>Complete Formula</h3>
+            <div class="formula-box">
+                $I_{\text{filtered}}(x) = \frac{1}{W_p} \sum_{x_i \in \Omega} I(x_i) \cdot f_r(\|I(x_i) - I(x)\|) \cdot f_s(\|x_i - x\|)$<br><br>
+
+                where:<br>
+                • $x$ = center pixel position<br>
+                • $x_i$ = neighboring pixel position<br>
+                • $\Omega$ = spatial neighborhood (kernel window)<br>
+                • $f_s$ = <strong>spatial kernel</strong> (Gaussian based on distance)<br>
+                • $f_r$ = <strong>range/intensity kernel</strong> (Gaussian based on intensity)<br>
+                • $W_p$ = normalization factor
+            </div>
+
+            <h3>Component Kernels</h3>
+
+            <h4>1. Spatial Kernel (Geometric Closeness)</h4>
+            <p>Same as Gaussian blur - weight decreases with spatial distance:</p>
+            <div class="formula-box">
+                $f_s(\|x_i - x\|) = \exp\left(-\frac{\|x_i - x\|^2}{2\sigma_s^2}\right)$<br><br>
+
+                In 2D:<br>
+                $f_s(x, y) = \exp\left(-\frac{x^2 + y^2}{2\sigma_s^2}\right)$<br><br>
+
+                • $\sigma_s$ = <strong>spatial sigma</strong> (controls spatial extent)<br>
+                • Larger $\sigma_s$ → larger neighborhood, more smoothing
+            </div>
+
+            <h4>2. Range/Intensity Kernel (Photometric Similarity)</h4>
+            <p>NEW component - weight decreases with intensity difference:</p>
+            <div class="formula-box">
+                $f_r(\|I(x_i) - I(x)\|) = \exp\left(-\frac{\|I(x_i) - I(x)\|^2}{2\sigma_r^2}\right)$<br><br>
+
+                • $\sigma_r$ = <strong>range/intensity sigma</strong> (controls intensity tolerance)<br>
+                • Larger $\sigma_r$ → more tolerance, acts more like Gaussian<br>
+                • Smaller $\sigma_r$ → stricter, stronger edge preservation
+            </div>
+
+            <h4>3. Normalization Factor</h4>
+            <p>Ensures weights sum to 1:</p>
+            <div class="formula-box">
+                $W_p = \sum_{x_i \in \Omega} f_r(\|I(x_i) - I(x)\|) \cdot f_s(\|x_i - x\|)$
+            </div>
+
+            <h3>Complete Example (1D)</h3>
+            <div class="code-box">
+# Input: [100, 102, 105, 200, 198]  (edge at index 3)
+# Center pixel: index 2, value = 105
+# σ_s = 1.0, σ_r = 10.0
+
+Pixel 0 (value=100):
+  - Spatial distance: 2 → f_s = exp(-(2²)/(2·1²)) = 0.135
+  - Intensity diff: |100-105|=5 → f_r = exp(-(5²)/(2·10²)) = 0.882
+  - Weight: 0.135 × 0.882 = 0.119
+
+Pixel 1 (value=102):
+  - Spatial distance: 1 → f_s = exp(-(1²)/(2·1²)) = 0.607
+  - Intensity diff: |102-105|=3 → f_r = exp(-(3²)/(2·10²)) = 0.956
+  - Weight: 0.607 × 0.956 = 0.580
+
+Pixel 2 (value=105, CENTER):
+  - Spatial distance: 0 → f_s = 1.0
+  - Intensity diff: 0 → f_r = 1.0
+  - Weight: 1.0
+
+Pixel 3 (value=200, EDGE!):
+  - Spatial distance: 1 → f_s = 0.607
+  - Intensity diff: |200-105|=95 → f_r = exp(-(95²)/(2·10²)) = 0.00004
+  - Weight: 0.607 × 0.00004 ≈ 0.000 ← ALMOST ZERO!
+
+Pixel 4 (value=198):
+  - Spatial distance: 2 → f_s = 0.135
+  - Intensity diff: |198-105|=93 → f_r ≈ 0.00005
+  - Weight: ≈ 0.000
+
+Result: Edge pixel (200) contributes almost nothing!
+Output ≈ weighted average of [100, 102, 105] only
+            </div>
+        </div>
+
+        <!-- How It Works -->
+        <div class="gradient-box">
+            <h2>⚙️ How Bilateral Filter Works</h2>
+
+            <h3>Key Insight</h3>
+            <p>The bilateral filter implements a simple but powerful rule:</p>
+            <div class="formula-box">
+                <strong>"Only average pixels that are:</strong><br>
+                1. Spatially close (controlled by $\sigma_s$)<br>
+                2. <em>AND</em> have similar intensity (controlled by $\sigma_r$)"
+            </div>
+
+            <h3>Three Scenarios</h3>
+
+            <h4>Scenario 1: Smooth Region (No Edges)</h4>
+            <div class="code-box">
+# All neighbors have similar intensity
+Neighborhood: [98, 100, 99, 102, 101, 100, 103, 99, 100]
+Center: 100
+
+• Spatial weights: vary by distance (Gaussian)
+• Intensity weights: ALL HIGH (similar values)
+• Result: Acts like Gaussian blur → smooth averaging
+            </div>
+
+            <h4>Scenario 2: Near Edge (Intensity Discontinuity)</h4>
+            <div class="code-box">
+# Strong intensity difference across edge
+Neighborhood: [10, 12, 15,     200, 205, 198,     14, 11, 13]
+              [background]     [object]           [background]
+Center: 15 (background)
+
+• Spatial weights: all neighbors considered
+• Intensity weights:
+  - Background pixels (10-15): HIGH weight
+  - Object pixels (198-205): NEAR ZERO weight
+• Result: Only background pixels averaged → edge preserved!
+            </div>
+
+            <h4>Scenario 3: Texture Region</h4>
+            <div class="code-box">
+# Moderate intensity variation (texture)
+Neighborhood: [80, 92, 88, 95, 90, 85, 93, 87, 91]
+Center: 90
+
+• If σ_r is moderate (e.g., 20):
+  - All weights reasonably high
+  - Slight smoothing preserves texture
+• If σ_r is small (e.g., 5):
+  - Only very similar pixels weighted
+  - Texture mostly preserved
+            </div>
+        </div>
+
+        <!-- Python Implementation -->
+        <div class="gradient-box">
+            <h2>💻 Python Implementation</h2>
+
+            <h3>Method 1: OpenCV (Recommended)</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Basic bilateral filter
+# d: diameter of pixel neighborhood (use 5, 7, 9)
+# sigmaColor: σ_r (intensity sigma, typically 50-150)
+# sigmaSpace: σ_s (spatial sigma, typically 50-150)
+filtered = cv2.bilateralFilter(image, d=9, sigmaColor=75, sigmaSpace=75)
+
+# Common parameter combinations:
+
+# 1. Light smoothing, strong edge preservation
+filtered = cv2.bilateralFilter(image, d=5, sigmaColor=50, sigmaSpace=50)
+
+# 2. Medium smoothing (balanced)
+filtered = cv2.bilateralFilter(image, d=9, sigmaColor=75, sigmaSpace=75)
+
+# 3. Strong smoothing, still preserves edges
+filtered = cv2.bilateralFilter(image, d=15, sigmaColor=150, sigmaSpace=150)
+
+# 4. Stylized/cartoon effect (large sigmaColor)
+filtered = cv2.bilateralFilter(image, d=9, sigmaColor=200, sigmaSpace=75)
+
+# 5. Detail preservation (small sigmaColor)
+filtered = cv2.bilateralFilter(image, d=9, sigmaColor=25, sigmaSpace=75)
+            </div>
+
+            <h3>Method 2: Manual Implementation</h3>
+            <div class="code-box">
+def bilateral_filter_manual(image, d=5, sigma_color=75, sigma_space=75):
+    """
+    Manual bilateral filter implementation
+
+    Args:
+        image: input grayscale image
+        d: diameter of pixel neighborhood
+        sigma_color: σ_r (range/intensity sigma)
+        sigma_space: σ_s (spatial sigma)
+    """
+    radius = d // 2
+    height, width = image.shape
+    output = np.zeros_like(image, dtype=np.float64)
+
+    # Pad image to handle borders
+    padded = np.pad(image, radius, mode='edge')
+
+    # Pre-compute spatial Gaussian kernel
+    spatial_kernel = np.zeros((d, d))
+    for i in range(d):
+        for j in range(d):
+            x = i - radius
+            y = j - radius
+            spatial_kernel[i, j] = np.exp(-(x**2 + y**2) / (2 * sigma_space**2))
+
+    # Process each pixel
+    for i in range(height):
+        for j in range(width):
+            # Extract neighborhood
+            neighborhood = padded[i:i+d, j:j+d].astype(np.float64)
+            center_intensity = image[i, j]
+
+            # Compute intensity differences
+            intensity_diff = neighborhood - center_intensity
+
+            # Compute range/intensity kernel
+            range_kernel = np.exp(-(intensity_diff**2) / (2 * sigma_color**2))
+
+            # Combined kernel (element-wise multiplication)
+            bilateral_kernel = spatial_kernel * range_kernel
+
+            # Normalize
+            kernel_sum = np.sum(bilateral_kernel)
+            if kernel_sum > 0:
+                bilateral_kernel /= kernel_sum
+
+            # Apply filter
+            output[i, j] = np.sum(neighborhood * bilateral_kernel)
+
+    return output.astype(image.dtype)
+
+# Usage
+filtered = bilateral_filter_manual(image, d=9, sigma_color=75, sigma_space=75)
+            </div>
+
+            <h3>Method 3: Vectorized (Faster)</h3>
+            <div class="code-box">
+def bilateral_filter_vectorized(image, d=5, sigma_color=75, sigma_space=75):
+    """Faster vectorized implementation using scipy"""
+    from scipy.ndimage import convolve
+
+    radius = d // 2
+    output = np.zeros_like(image, dtype=np.float64)
+
+    # Create meshgrid for spatial kernel
+    x, y = np.meshgrid(np.arange(-radius, radius+1),
+                       np.arange(-radius, radius+1))
+    spatial_kernel = np.exp(-(x**2 + y**2) / (2 * sigma_space**2))
+
+    # Process (simplified version)
+    padded = np.pad(image, radius, mode='edge')
+
+    for i in range(image.shape[0]):
+        for j in range(image.shape[1]):
+            neighborhood = padded[i:i+d, j:j+d]
+            intensity_diff = neighborhood.astype(float) - image[i, j]
+            range_kernel = np.exp(-(intensity_diff**2) / (2 * sigma_color**2))
+            combined = spatial_kernel * range_kernel
+            combined /= np.sum(combined)
+            output[i, j] = np.sum(neighborhood * combined)
+
+    return output.astype(image.dtype)
+            </div>
+
+            <h3>Color Image Processing</h3>
+            <div class="code-box">
+# For color (RGB) images, OpenCV automatically handles all channels
+color_filtered = cv2.bilateralFilter(color_image, d=9,
+                                     sigmaColor=75, sigmaSpace=75)
+
+# Manual per-channel processing
+def bilateral_filter_color(image, d=9, sigma_color=75, sigma_space=75):
+    """Apply bilateral filter to each channel separately"""
+    channels = cv2.split(image)
+    filtered_channels = []
+
+    for channel in channels:
+        filtered = cv2.bilateralFilter(channel, d, sigma_color, sigma_space)
+        filtered_channels.append(filtered)
+
+    return cv2.merge(filtered_channels)
+
+# Alternative: Filter in different color space
+# Convert to LAB, filter L channel only
+lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+l_channel = lab[:, :, 0]
+l_filtered = cv2.bilateralFilter(l_channel, d=9,
+                                 sigmaColor=75, sigmaSpace=75)
+lab[:, :, 0] = l_filtered
+result = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+            </div>
+        </div>
+
+        <!-- Parameter Selection -->
+        <div class="gradient-box">
+            <h2>🎛️ Parameter Selection Guide</h2>
+
+            <h3>Three Parameters to Tune</h3>
+
+            <h4>1. Diameter (d)</h4>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Value</th>
+                        <th>Effect</th>
+                        <th>Use Case</th>
+                    </tr>
+                    <tr>
+                        <td>d = 3-5</td>
+                        <td>Small neighborhood, subtle smoothing</td>
+                        <td>Light noise reduction, detail preservation</td>
+                    </tr>
+                    <tr>
+                        <td>d = 7-9</td>
+                        <td>Medium neighborhood, balanced</td>
+                        <td>General purpose smoothing</td>
+                    </tr>
+                    <tr>
+                        <td>d = 11-15</td>
+                        <td>Large neighborhood, strong smoothing</td>
+                        <td>Heavy noise, stylization effects</td>
+                    </tr>
+                </table>
+            </div>
+            <p><strong>Note:</strong> Larger d is MUCH slower! Computational cost grows as O(d²)</p>
+
+            <h4>2. Sigma Color (σ_r) - Range/Intensity</h4>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Value</th>
+                        <th>Effect</th>
+                        <th>Use Case</th>
+                    </tr>
+                    <tr>
+                        <td>σ_r = 10-30</td>
+                        <td>Very strict, minimal smoothing</td>
+                        <td>Maximum edge preservation, light denoising</td>
+                    </tr>
+                    <tr>
+                        <td>σ_r = 50-75</td>
+                        <td>Moderate tolerance, balanced</td>
+                        <td>General noise reduction</td>
+                    </tr>
+                    <tr>
+                        <td>σ_r = 100-150</td>
+                        <td>High tolerance, more smoothing</td>
+                        <td>Strong noise, gradient smoothing</td>
+                    </tr>
+                    <tr>
+                        <td>σ_r = 200+</td>
+                        <td>Very permissive, cartoon effect</td>
+                        <td>Stylization, artistic effects</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h4>3. Sigma Space (σ_s) - Spatial</h4>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Value</th>
+                        <th>Effect</th>
+                        <th>Use Case</th>
+                    </tr>
+                    <tr>
+                        <td>σ_s = 25-50</td>
+                        <td>Tight spatial weighting</td>
+                        <td>Local smoothing only</td>
+                    </tr>
+                    <tr>
+                        <td>σ_s = 75-100</td>
+                        <td>Medium spatial extent</td>
+                        <td>General purpose (balanced)</td>
+                    </tr>
+                    <tr>
+                        <td>σ_s = 150+</td>
+                        <td>Wide spatial influence</td>
+                        <td>Large-scale smoothing</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Common Parameter Recipes</h3>
+            <div class="code-box">
+# 1. Photo retouching (skin smoothing)
+smooth_skin = cv2.bilateralFilter(image, d=9, sigmaColor=75, sigmaSpace=75)
+
+# 2. Strong noise reduction (medical imaging)
+denoised = cv2.bilateralFilter(image, d=9, sigmaColor=100, sigmaSpace=100)
+
+# 3. Cartoon/painting effect
+cartoon = cv2.bilateralFilter(image, d=9, sigmaColor=200, sigmaSpace=150)
+
+# 4. HDR tone mapping (preserve details)
+hdr = cv2.bilateralFilter(image, d=7, sigmaColor=50, sigmaSpace=50)
+
+# 5. Edge-aware upsampling
+upsampled = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+refined = cv2.bilateralFilter(upsampled, d=5, sigmaColor=30, sigmaSpace=30)
+
+# 6. Pre-processing for segmentation (simplify regions)
+simplified = cv2.bilateralFilter(image, d=15, sigmaColor=150, sigmaSpace=150)
+
+# Rule of thumb: Start with equal sigmas
+# σ_color = σ_space = 75, d = 9
+# Then adjust based on results
+            </div>
+
+            <h3>Interactive Parameter Tuning</h3>
+            <div class="code-box">
+def tune_bilateral_params(image):
+    """Interactive parameter tuning with trackbars"""
+    import cv2
+
+    window_name = 'Bilateral Filter Tuning'
+    cv2.namedWindow(window_name)
+
+    # Create trackbars
+    cv2.createTrackbar('d', window_name, 9, 20, lambda x: None)
+    cv2.createTrackbar('sigmaColor', window_name, 75, 200, lambda x: None)
+    cv2.createTrackbar('sigmaSpace', window_name, 75, 200, lambda x: None)
+
+    while True:
+        # Get current positions
+        d = cv2.getTrackbarPos('d', window_name)
+        if d % 2 == 0:  # Must be odd
+            d += 1
+        sigma_color = cv2.getTrackbarPos('sigmaColor', window_name)
+        sigma_space = cv2.getTrackbarPos('sigmaSpace', window_name)
+
+        # Apply filter
+        if d > 0:
+            filtered = cv2.bilateralFilter(image, d, sigma_color, sigma_space)
+            # Show side-by-side
+            combined = np.hstack([image, filtered])
+            cv2.imshow(window_name, combined)
+
+        # Exit on ESC
+        if cv2.waitKey(1) & 0xFF == 27:
+            break
+
+    cv2.destroyAllWindows()
+    return d, sigma_color, sigma_space
+
+# Usage
+# d, sc, ss = tune_bilateral_params(image)
+            </div>
+        </div>
+
+        <!-- Comparison with Other Filters -->
+        <div class="gradient-box">
+            <h2>⚖️ Comparison with Other Filters</h2>
+
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Filter</th>
+                        <th>Edge Preservation</th>
+                        <th>Smoothing</th>
+                        <th>Speed</th>
+                        <th>Best For</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Gaussian</strong></td>
+                        <td>❌ Poor</td>
+                        <td>⭐⭐⭐ Excellent</td>
+                        <td>⚡⚡⚡ Fast</td>
+                        <td>Gaussian noise, pre-processing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Median</strong></td>
+                        <td>✅ Good</td>
+                        <td>⭐⭐ Moderate</td>
+                        <td>⚡⚡ Moderate</td>
+                        <td>Salt-and-pepper noise</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Bilateral</strong></td>
+                        <td>✅✅ Excellent</td>
+                        <td>⭐⭐⭐ Excellent</td>
+                        <td>⚡ Slow</td>
+                        <td>Edge-aware smoothing, detail preservation</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Guided Filter</strong></td>
+                        <td>✅✅ Excellent</td>
+                        <td>⭐⭐⭐ Excellent</td>
+                        <td>⚡⚡ Faster than bilateral</td>
+                        <td>Real-time edge-aware filtering</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Visual Comparison</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Create comparison
+original = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Apply different filters
+gaussian = cv2.GaussianBlur(original, (9, 9), sigma=2.0)
+median = cv2.medianBlur(original, 9)
+bilateral = cv2.bilateralFilter(original, d=9, sigmaColor=75, sigmaSpace=75)
+
+# Display
+fig, axes = plt.subplots(2, 2, figsize=(12, 12))
+axes[0, 0].imshow(original, cmap='gray')
+axes[0, 0].set_title('Original')
+axes[0, 1].imshow(gaussian, cmap='gray')
+axes[0, 1].set_title('Gaussian (blurred edges)')
+axes[1, 0].imshow(median, cmap='gray')
+axes[1, 0].set_title('Median (preserved edges)')
+axes[1, 1].imshow(bilateral, cmap='gray')
+axes[1, 1].set_title('Bilateral (smooth + sharp edges)')
+plt.show()
+            </div>
+        </div>
+
+        <!-- Applications -->
+        <div class="gradient-box">
+            <h2>🎯 Applications</h2>
+
+            <h3>1. Skin Smoothing (Portrait Retouching)</h3>
+            <div class="code-box">
+def smooth_skin(image, d=9, sigma_color=75, sigma_space=75):
+    """
+    Professional skin smoothing while preserving features
+    """
+    # Apply bilateral filter
+    smooth = cv2.bilateralFilter(image, d, sigma_color, sigma_space)
+
+    # Optional: Blend with original to control effect strength
+    alpha = 0.7  # 70% filtered, 30% original
+    result = cv2.addWeighted(smooth, alpha, image, 1-alpha, 0)
+
+    return result
+
+# For color portraits
+portrait_smooth = smooth_skin(portrait_rgb, d=9,
+                               sigma_color=75, sigma_space=75)
+            </div>
+
+            <h3>2. HDR Tone Mapping</h3>
+            <div class="code-box">
+def simple_hdr_tonemap(image):
+    """
+    Edge-preserving tone mapping using bilateral filter
+    """
+    # Convert to float
+    img_float = image.astype(np.float32) / 255.0
+
+    # Extract base (low-frequency) layer with bilateral
+    base = cv2.bilateralFilter(img_float, d=9,
+                               sigmaColor=0.1, sigmaSpace=0.1)
+
+    # Extract detail (high-frequency) layer
+    detail = img_float - base
+
+    # Compress base (tone mapping)
+    base_compressed = np.log1p(base) / np.log1p(1.0)
+
+    # Recombine with amplified details
+    result = base_compressed + detail * 1.5
+
+    # Clip and convert back
+    result = np.clip(result * 255, 0, 255).astype(np.uint8)
+    return result
+            </div>
+
+            <h3>3. Cartoon Effect / Stylization</h3>
+            <div class="code-box">
+def cartoonify(image):
+    """
+    Create cartoon effect using bilateral filter + edge detection
+    """
+    # 1. Edge-preserving smoothing (strong)
+    smooth = cv2.bilateralFilter(image, d=9, sigmaColor=250, sigmaSpace=250)
+
+    # 2. Detect edges
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    edges = cv2.adaptiveThreshold(
+        cv2.medianBlur(gray, 7), 255,
+        cv2.ADAPTIVE_THRESH_MEAN_C,
+        cv2.THRESH_BINARY, blockSize=9, C=2
+    )
+
+    # 3. Combine smooth color with black edges
+    edges_colored = cv2.cvtColor(edges, cv2.COLOR_GRAY2BGR)
+    cartoon = cv2.bitwise_and(smooth, edges_colored)
+
+    return cartoon
+
+cartoon = cartoonify(image)
+            </div>
+
+            <h3>4. Depth Map / Stereo Vision Enhancement</h3>
+            <div class="code-box">
+def refine_depth_map(depth_map, reference_image):
+    """
+    Edge-aware depth map refinement using reference image
+    Joint bilateral filtering
+    """
+    # Use reference image intensities for range kernel
+    # This preserves edges from the reference image
+
+    # Simple approach: bilateral filter on depth map
+    refined = cv2.bilateralFilter(depth_map.astype(np.float32),
+                                   d=9, sigmaColor=30, sigmaSpace=30)
+
+    return refined.astype(depth_map.dtype)
+            </div>
+
+            <h3>5. Flash/No-Flash Denoising</h3>
+            <div class="code-box">
+def denoise_with_flash(noisy_no_flash, clean_flash):
+    """
+    Denoise no-flash image using flash image as guide
+    Joint bilateral filtering concept
+    """
+    # Use flash image structure to guide denoising
+    # This is simplified - real joint bilateral uses both images
+
+    # Convert to grayscale for guidance
+    flash_gray = cv2.cvtColor(clean_flash, cv2.COLOR_BGR2GRAY)
+
+    # Apply strong bilateral to no-flash image
+    denoised = cv2.bilateralFilter(noisy_no_flash, d=9,
+                                    sigmaColor=150, sigmaSpace=150)
+
+    return denoised
+            </div>
+
+            <h3>6. Pre-processing for Segmentation</h3>
+            <div class="code-box">
+def prepare_for_segmentation(image):
+    """
+    Simplify image regions while preserving boundaries
+    """
+    # Strong bilateral filtering to create piecewise-constant regions
+    simplified = cv2.bilateralFilter(image, d=15,
+                                     sigmaColor=150, sigmaSpace=150)
+
+    # Optional: Iterate multiple times for stronger effect
+    for _ in range(2):
+        simplified = cv2.bilateralFilter(simplified, d=9,
+                                         sigmaColor=100, sigmaSpace=100)
+
+    return simplified
+
+# Makes segmentation easier by reducing gradients within regions
+            </div>
+        </div>
+
+        <!-- Variants and Extensions -->
+        <div class="gradient-box">
+            <h2>🔧 Variants and Extensions</h2>
+
+            <h3>1. Joint Bilateral Filter</h3>
+            <p>Use a separate <strong>guidance image</strong> for the range kernel:</p>
+            <div class="formula-box">
+                $I_{\text{filtered}}(x) = \frac{1}{W_p} \sum_{x_i \in \Omega} I(x_i) \cdot f_r(\|G(x_i) - G(x)\|) \cdot f_s(\|x_i - x\|)$<br><br>
+
+                where $G$ is the guidance image (can be different from $I$)
+            </div>
+            <div class="code-box">
+# OpenCV doesn't have built-in joint bilateral, but we can implement:
+def joint_bilateral_filter(image, guide, d=9, sigma_color=75, sigma_space=75):
+    """
+    Bilateral filter using separate guidance image
+    """
+    radius = d // 2
+    output = np.zeros_like(image, dtype=np.float64)
+
+    for i in range(image.shape[0]):
+        for j in range(image.shape[1]):
+            # ... (similar to manual implementation)
+            # Key difference: use guide image for intensity differences
+            center_intensity = guide[i, j]  # From guide!
+            # ... compute weights based on guide
+            # ... apply to image
+            pass
+
+    return output
+
+# Use case: Denoise depth map using RGB image as guide
+            </div>
+
+            <h3>2. Fast Bilateral Filter</h3>
+            <p>Approximations for real-time performance:</p>
+            <div class="code-box">
+# 1. Quantized bilateral (Paris & Durand)
+# - Downsample to lower resolution
+# - Apply bilateral filter
+# - Upsample with interpolation
+
+# 2. Separable bilateral approximation
+# - Not truly separable, but can approximate
+
+# 3. Bilateral grid
+# - 3D grid (x, y, intensity)
+# - Fast lookup table approach
+
+# OpenCV doesn't implement these, but they exist in research
+            </div>
+
+            <h3>3. Recursive Bilateral Filter</h3>
+            <p>Apply bilateral filter multiple times:</p>
+            <div class="code-box">
+def recursive_bilateral(image, iterations=3, d=9,
+                       sigma_color=75, sigma_space=75):
+    """
+    Apply bilateral filter recursively for stronger effect
+    """
+    result = image.copy()
+    for i in range(iterations):
+        result = cv2.bilateralFilter(result, d, sigma_color, sigma_space)
+        print(f"Iteration {i+1}/{iterations}")
+    return result
+
+# Progressively smooths while maintaining edges
+# Used for extreme denoising or stylization
+            </div>
+
+            <h3>4. Adaptive Bilateral Filter</h3>
+            <p>Adjust parameters based on local image statistics:</p>
+            <div class="code-box">
+def adaptive_bilateral(image):
+    """
+    Vary sigma_color based on local variance
+    High variance regions (edges) → small sigma_color
+    Low variance regions (smooth) → large sigma_color
+    """
+    # Compute local variance
+    local_var = cv2.Laplacian(image, cv2.CV_64F).var()
+
+    # Adjust sigma_color inversely with variance
+    if local_var > 100:  # High variance (edges)
+        sigma_color = 50
+    else:  # Low variance (smooth regions)
+        sigma_color = 150
+
+    return cv2.bilateralFilter(image, d=9,
+                               sigmaColor=sigma_color, sigmaSpace=75)
+            </div>
+        </div>
+
+        <!-- Performance Considerations -->
+        <div class="gradient-box">
+            <h2>⚡ Performance and Limitations</h2>
+
+            <h3>Computational Complexity</h3>
+            <div class="formula-box">
+                <strong>Time Complexity:</strong> $O(d^2 \cdot W \cdot H)$<br><br>
+
+                where:<br>
+                • $d$ = kernel diameter<br>
+                • $W$ = image width<br>
+                • $H$ = image height<br><br>
+
+                <strong>Example:</strong> 512×512 image with d=9<br>
+                Operations: 9² × 512 × 512 = 21,233,664 kernel computations!
+            </div>
+
+            <h3>Performance Tips</h3>
+            <ul>
+                <li><strong>Use smallest d necessary:</strong> d=9 is usually sufficient</li>
+                <li><strong>Process smaller images:</strong> Downsample → bilateral → upsample</li>
+                <li><strong>Use GPU:</strong> CUDA implementations are much faster</li>
+                <li><strong>Consider alternatives:</strong> Guided filter is faster with similar results</li>
+                <li><strong>Grayscale first:</strong> Process luminance channel only for speed</li>
+            </ul>
+
+            <h3>Benchmark</h3>
+            <div class="code-box">
+import time
+import cv2
+
+image = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)  # 512×512
+
+# Test different diameters
+for d in [3, 5, 7, 9, 11, 15]:
+    start = time.time()
+    filtered = cv2.bilateralFilter(image, d, 75, 75)
+    elapsed = time.time() - start
+    print(f"d={d}: {elapsed:.3f}s")
+
+# Typical results:
+# d=3:  0.008s
+# d=5:  0.015s
+# d=7:  0.025s
+# d=9:  0.040s
+# d=11: 0.062s
+# d=15: 0.120s
+# Time increases quadratically with d!
+            </div>
+
+            <h3>Limitations</h3>
+            <ul>
+                <li><strong>Slow:</strong> Not suitable for real-time without GPU</li>
+                <li><strong>Parameter sensitive:</strong> Requires tuning for each image</li>
+                <li><strong>Gradient reversal:</strong> Can create false edges in some cases</li>
+                <li><strong>Texture loss:</strong> High sigma_color can over-smooth textures</li>
+                <li><strong>Memory:</strong> Large kernels require significant memory</li>
+            </ul>
+
+            <h3>When NOT to Use Bilateral Filter</h3>
+            <div class="code-box">
+# 1. Real-time video processing (too slow)
+#    → Use guided filter or GPU-accelerated version
+
+# 2. Salt-and-pepper noise (median is better)
+#    → Use median filter instead
+
+# 3. When edges should be blurred (e.g., motion blur simulation)
+#    → Use Gaussian filter
+
+# 4. Extreme performance constraints
+#    → Use box filter or integral image techniques
+
+# 5. When you need exact separability
+#    → Bilateral is NOT separable
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="gradient-box">
+            <h2>📋 Summary</h2>
+
+            <h3>Key Concepts</h3>
+            <ul>
+                <li><strong>Bilateral filter:</strong> Non-linear edge-preserving smoothing filter</li>
+                <li><strong>Two kernels:</strong> Spatial (geometric) + Range (intensity)</li>
+                <li><strong>Edge preservation:</strong> Pixels across edges get near-zero weight</li>
+                <li><strong>Parameters:</strong> d (diameter), σ_s (spatial), σ_r (intensity/color)</li>
+                <li><strong>Applications:</strong> Denoising, HDR, stylization, skin smoothing</li>
+            </ul>
+
+            <h3>Formulas to Remember</h3>
+            <div class="formula-box">
+                <strong>Bilateral Filter:</strong><br>
+                $I_{\text{filtered}}(x) = \frac{1}{W_p} \sum_{x_i \in \Omega} I(x_i) \cdot f_r(\|I(x_i) - I(x)\|) \cdot f_s(\|x_i - x\|)$<br><br>
+
+                <strong>Spatial Kernel:</strong><br>
+                $f_s = \exp\left(-\frac{\text{distance}^2}{2\sigma_s^2}\right)$<br><br>
+
+                <strong>Range Kernel:</strong><br>
+                $f_r = \exp\left(-\frac{\text{intensity\_diff}^2}{2\sigma_r^2}\right)$
+            </div>
+
+            <h3>Quick Reference</h3>
+            <div class="code-box">
+# Basic usage (balanced parameters)
+filtered = cv2.bilateralFilter(image, d=9, sigmaColor=75, sigmaSpace=75)
+
+# Light smoothing
+filtered = cv2.bilateralFilter(image, d=5, sigmaColor=50, sigmaSpace=50)
+
+# Strong smoothing
+filtered = cv2.bilateralFilter(image, d=15, sigmaColor=150, sigmaSpace=150)
+
+# Cartoon effect
+cartoon = cv2.bilateralFilter(image, d=9, sigmaColor=250, sigmaSpace=250)
+
+# Parameter selection tips:
+# - Start with σ_color = σ_space = 75
+# - Increase for more smoothing, decrease for more detail
+# - Keep d ≤ 9 for reasonable speed
+# - Process grayscale for 3× faster execution
+            </div>
+        </div>
+    </div>
+</body>
+</html>

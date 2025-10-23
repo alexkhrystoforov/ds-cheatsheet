@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CI/CD for ML - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>CI/CD for Machine Learning</h2>
+            <p>Model versioning, automated testing, and deployment pipelines</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is CI/CD for ML?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                CI/CD (Continuous Integration/Continuous Deployment) for Machine Learning extends traditional software CI/CD practices to handle the unique challenges of ML systems. Unlike traditional software, ML systems involve not just code, but also data, models, hyperparameters, and experiments. ML CI/CD encompasses automated testing of data quality, model performance validation, model versioning and registry, reproducible training pipelines, and automated deployment to production. This ensures reliable, reproducible, and scalable ML systems in production.
+            </p>
+        </div>
+
+        <!-- ML vs Traditional CI/CD -->
+        <div class="section">
+            <h3>ML CI/CD vs Traditional CI/CD</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Aspect</th>
+                            <th>Traditional Software CI/CD</th>
+                            <th>ML CI/CD</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Artifacts</strong></td>
+                            <td>Code only</td>
+                            <td>Code + Data + Models + Hyperparameters</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Testing</strong></td>
+                            <td>Unit tests, integration tests</td>
+                            <td>+ Data validation, model performance tests, drift detection</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Deployment</strong></td>
+                            <td>Deploy code</td>
+                            <td>Deploy model + serving infrastructure</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Monitoring</strong></td>
+                            <td>System metrics (CPU, memory)</td>
+                            <td>+ Model metrics (accuracy, latency), data drift, concept drift</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Rollback</strong></td>
+                            <td>Revert code</td>
+                            <td>Revert to previous model version</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Versioning</strong></td>
+                            <td>Git (code)</td>
+                            <td>Git (code) + DVC (data) + Model Registry (models)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Model Versioning -->
+        <div class="section">
+            <h3>1. Model Versioning</h3>
+
+            <p>Model versioning tracks different iterations of trained models, enabling reproducibility, comparison, and rollback.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">What to Version</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Model artifacts:</strong> Trained model weights/parameters</li>
+                    <li><strong>Code:</strong> Training scripts, preprocessing, inference code</li>
+                    <li><strong>Data:</strong> Training/validation datasets (or pointers/hashes)</li>
+                    <li><strong>Hyperparameters:</strong> All configuration used for training</li>
+                    <li><strong>Dependencies:</strong> Library versions (requirements.txt, conda env)</li>
+                    <li><strong>Metadata:</strong> Metrics, training time, hardware used</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">MLflow Model Registry</h4>
+                <p>MLflow is a popular open-source platform for managing the ML lifecycle, including model versioning.</p>
+
+                <div class="code-box" style="margin-top: 15px;">import mlflow
+import mlflow.sklearn
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+
+# Set tracking URI (can be local or remote server)
+mlflow.set_tracking_uri("http://localhost:5000")
+
+# Set experiment
+mlflow.set_experiment("iris-classification")
+
+# Load data
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Start MLflow run
+with mlflow.start_run(run_name="random-forest-v1"):
+    # Hyperparameters
+    params = {
+        'n_estimators': 100,
+        'max_depth': 5,
+        'random_state': 42
+    }
+
+    # Log hyperparameters
+    mlflow.log_params(params)
+
+    # Train model
+    model = RandomForestClassifier(**params)
+    model.fit(X_train, y_train)
+
+    # Evaluate
+    y_pred = model.predict(X_test)
+    accuracy = accuracy_score(y_test, y_pred)
+
+    # Log metrics
+    mlflow.log_metric("accuracy", accuracy)
+    mlflow.log_metric("n_samples_train", len(X_train))
+    mlflow.log_metric("n_samples_test", len(X_test))
+
+    # Log model
+    mlflow.sklearn.log_model(
+        model,
+        "model",
+        registered_model_name="iris-classifier"  # Register in Model Registry
+    )
+
+    # Log additional artifacts
+    import matplotlib.pyplot as plt
+    from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+
+    cm = confusion_matrix(y_test, y_pred)
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+    disp.plot()
+    plt.savefig("confusion_matrix.png")
+    mlflow.log_artifact("confusion_matrix.png")
+
+    print(f"Run ID: {mlflow.active_run().info.run_id}")
+    print(f"Model URI: runs:/{mlflow.active_run().info.run_id}/model")
+
+# ===== Load and Use Versioned Model =====
+
+# Method 1: Load by run ID
+run_id = "your-run-id-here"
+loaded_model = mlflow.sklearn.load_model(f"runs:/{run_id}/model")
+
+# Method 2: Load from Model Registry by version
+model_version = 1
+loaded_model = mlflow.pyfunc.load_model(f"models:/iris-classifier/{model_version}")
+
+# Method 3: Load from Model Registry by stage
+loaded_model = mlflow.pyfunc.load_model("models:/iris-classifier/Production")
+
+# Make predictions
+predictions = loaded_model.predict(X_test)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Model Registry Stages</h4>
+                <p>Promote models through stages as they're validated:</p>
+
+                <div class="code-box" style="margin-top: 15px;">from mlflow.tracking import MlflowClient
+
+client = MlflowClient()
+
+# Get model version
+model_name = "iris-classifier"
+model_version = 1
+
+# Transition model to Staging
+client.transition_model_version_stage(
+    name=model_name,
+    version=model_version,
+    stage="Staging"
+)
+
+# After validation, promote to Production
+client.transition_model_version_stage(
+    name=model_name,
+    version=model_version,
+    stage="Production",
+    archive_existing_versions=True  # Archive previous production models
+)
+
+# Archive old versions
+client.transition_model_version_stage(
+    name=model_name,
+    version=model_version,
+    stage="Archived"
+)
+
+# Add description/tags
+client.update_model_version(
+    name=model_name,
+    version=model_version,
+    description="Random Forest model with 95% accuracy on validation set"
+)
+
+client.set_model_version_tag(
+    name=model_name,
+    version=model_version,
+    key="validation_status",
+    value="approved"
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">DVC (Data Version Control)</h4>
+                <p>Version large datasets and model files alongside code using Git.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># Initialize DVC in Git repo
+dvc init
+
+# Add data to DVC tracking
+dvc add data/train.csv
+dvc add models/model.pkl
+
+# DVC creates .dvc files (metadata) that are committed to Git
+git add data/train.csv.dvc models/model.pkl.dvc .gitignore
+git commit -m "Add dataset and model to DVC"
+
+# Configure remote storage (S3, GCS, Azure, etc.)
+dvc remote add -d myremote s3://mybucket/dvcstore
+git add .dvc/config
+git commit -m "Configure DVC remote"
+
+# Push data to remote storage
+dvc push
+
+# ===== Pull data on another machine =====
+git clone <repo-url>
+dvc pull  # Downloads data from remote storage
+
+# ===== Create new version =====
+# After retraining model
+dvc add models/model.pkl
+git add models/model.pkl.dvc
+git commit -m "Update model - improved accuracy to 96%"
+git tag -a v2.0 -m "Model version 2.0"
+dvc push
+git push --tags
+</div>
+            </div>
+        </div>
+
+        <!-- Automated Testing -->
+        <div class="section">
+            <h3>2. Automated Testing for ML</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Types of ML Tests</h4>
+                <ol style="line-height: 1.8;">
+                    <li><strong>Data validation:</strong> Schema, distribution, quality checks</li>
+                    <li><strong>Model validation:</strong> Performance metrics, inference tests</li>
+                    <li><strong>Integration tests:</strong> End-to-end pipeline tests</li>
+                    <li><strong>Infrastructure tests:</strong> Deployment configuration</li>
+                </ol>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">1. Data Validation with Great Expectations</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import great_expectations as ge
+import pandas as pd
+
+# Load data as Great Expectations DataFrame
+df = ge.read_csv("data/train.csv")
+
+# ===== Define Expectations (tests) =====
+
+# Schema validation
+df.expect_table_columns_to_match_ordered_list([
+    "feature1", "feature2", "feature3", "target"
+])
+
+# Data type validation
+df.expect_column_values_to_be_of_type("feature1", "float")
+df.expect_column_values_to_be_of_type("target", "int")
+
+# Range validation
+df.expect_column_values_to_be_between("feature1", min_value=0, max_value=100)
+
+# Uniqueness
+df.expect_column_values_to_be_unique("id")
+
+# Missing values
+df.expect_column_values_to_not_be_null("target")
+
+# Distribution checks
+df.expect_column_mean_to_be_between("feature1", min_value=40, max_value=60)
+df.expect_column_stdev_to_be_between("feature1", min_value=5, max_value=20)
+
+# Categorical values
+df.expect_column_values_to_be_in_set("category", ["A", "B", "C"])
+
+# Custom validation
+df.expect_column_values_to_match_regex("email", r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+
+# ===== Save Expectations Suite =====
+df.save_expectation_suite("data/expectations.json")
+
+# ===== Validate New Data =====
+new_df = ge.read_csv("data/new_batch.csv")
+results = new_df.validate(expectation_suite="data/expectations.json")
+
+if results["success"]:
+    print("✅ Data validation passed!")
+else:
+    print("❌ Data validation failed!")
+    for result in results["results"]:
+        if not result["success"]:
+            print(f"Failed: {result['expectation_config']['expectation_type']}")
+
+# ===== Integration with pytest =====
+# tests/test_data_validation.py
+import pytest
+import great_expectations as ge
+
+def test_data_schema():
+    df = ge.read_csv("data/train.csv")
+    result = df.expect_table_columns_to_match_ordered_list([
+        "feature1", "feature2", "feature3", "target"
+    ])
+    assert result["success"], "Schema validation failed"
+
+def test_no_missing_values():
+    df = ge.read_csv("data/train.csv")
+    result = df.expect_column_values_to_not_be_null("target")
+    assert result["success"], "Target column has missing values"
+
+def test_feature_range():
+    df = ge.read_csv("data/train.csv")
+    result = df.expect_column_values_to_be_between("feature1", min_value=0, max_value=100)
+    assert result["success"], "Feature1 out of expected range"
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">2. Model Testing</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># tests/test_model.py
+import pytest
+import pickle
+import numpy as np
+from sklearn.metrics import accuracy_score, f1_score
+
+@pytest.fixture
+def model():
+    """Load trained model."""
+    with open("models/model.pkl", "rb") as f:
+        return pickle.load(f)
+
+@pytest.fixture
+def test_data():
+    """Load test dataset."""
+    X = np.load("data/X_test.npy")
+    y = np.load("data/y_test.npy")
+    return X, y
+
+def test_model_accuracy(model, test_data):
+    """Test model meets minimum accuracy threshold."""
+    X_test, y_test = test_data
+    y_pred = model.predict(X_test)
+    accuracy = accuracy_score(y_test, y_pred)
+
+    MIN_ACCURACY = 0.85
+    assert accuracy >= MIN_ACCURACY, f"Accuracy {accuracy:.3f} below threshold {MIN_ACCURACY}"
+
+def test_model_f1_score(model, test_data):
+    """Test model F1 score."""
+    X_test, y_test = test_data
+    y_pred = model.predict(X_test)
+    f1 = f1_score(y_test, y_pred, average='weighted')
+
+    MIN_F1 = 0.80
+    assert f1 >= MIN_F1, f"F1 score {f1:.3f} below threshold {MIN_F1}"
+
+def test_model_inference_shape(model):
+    """Test model output shape."""
+    X_sample = np.random.randn(10, 20)  # 10 samples, 20 features
+    predictions = model.predict(X_sample)
+
+    assert predictions.shape == (10,), f"Expected shape (10,), got {predictions.shape}"
+
+def test_model_inference_speed(model, test_data):
+    """Test inference latency."""
+    import time
+
+    X_test, _ = test_data
+
+    start = time.time()
+    _ = model.predict(X_test[:100])  # Predict on 100 samples
+    elapsed = time.time() - start
+
+    latency_per_sample = elapsed / 100 * 1000  # ms
+    MAX_LATENCY = 10  # ms
+
+    assert latency_per_sample < MAX_LATENCY, \
+        f"Latency {latency_per_sample:.2f}ms exceeds {MAX_LATENCY}ms"
+
+def test_model_prediction_probabilities(model, test_data):
+    """Test probability outputs are valid."""
+    X_test, _ = test_data
+
+    if hasattr(model, 'predict_proba'):
+        proba = model.predict_proba(X_test[:10])
+
+        # Probabilities should sum to 1
+        assert np.allclose(proba.sum(axis=1), 1.0), "Probabilities don't sum to 1"
+
+        # Probabilities should be in [0, 1]
+        assert np.all((proba >= 0) & (proba <= 1)), "Invalid probability values"
+
+def test_model_deterministic(model):
+    """Test model gives same predictions for same input."""
+    X_sample = np.random.randn(5, 20)
+
+    pred1 = model.predict(X_sample)
+    pred2 = model.predict(X_sample)
+
+    assert np.array_equal(pred1, pred2), "Model predictions are non-deterministic"
+
+def test_no_model_degradation(model, test_data):
+    """Compare against baseline model performance."""
+    X_test, y_test = test_data
+    y_pred = model.predict(X_test)
+    current_accuracy = accuracy_score(y_test, y_pred)
+
+    # Load baseline accuracy from previous version
+    BASELINE_ACCURACY = 0.87  # From model registry or config
+    TOLERANCE = 0.02  # Allow 2% degradation
+
+    assert current_accuracy >= BASELINE_ACCURACY - TOLERANCE, \
+        f"Model degradation: {current_accuracy:.3f} vs baseline {BASELINE_ACCURACY:.3f}"
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">3. Integration Tests</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># tests/test_pipeline.py
+import pytest
+from src.pipeline import DataPreprocessor, ModelTrainer, ModelEvaluator
+
+def test_end_to_end_pipeline():
+    """Test complete training pipeline."""
+    # Load data
+    from sklearn.datasets import load_iris
+    X, y = load_iris(return_X_y=True)
+
+    # Preprocess
+    preprocessor = DataPreprocessor()
+    X_processed = preprocessor.fit_transform(X)
+
+    assert X_processed.shape == X.shape, "Preprocessing changed data shape"
+
+    # Train
+    trainer = ModelTrainer()
+    model = trainer.train(X_processed, y)
+
+    assert model is not None, "Training failed"
+
+    # Evaluate
+    evaluator = ModelEvaluator()
+    metrics = evaluator.evaluate(model, X_processed, y)
+
+    assert 'accuracy' in metrics, "Missing accuracy metric"
+    assert metrics['accuracy'] > 0.8, "Model performance too low"
+
+def test_prediction_pipeline():
+    """Test inference pipeline."""
+    import pickle
+    import numpy as np
+    from src.pipeline import predict
+
+    # Load model
+    with open("models/model.pkl", "rb") as f:
+        model = pickle.load(f)
+
+    # Test data
+    X_sample = np.random.randn(1, 4)  # Single sample
+
+    # Run prediction pipeline
+    result = predict(model, X_sample)
+
+    assert 'prediction' in result, "Missing prediction in output"
+    assert 'confidence' in result, "Missing confidence in output"
+    assert 0 <= result['confidence'] <= 1, "Invalid confidence value"
+</div>
+            </div>
+        </div>
+
+        <!-- Deployment Pipelines -->
+        <div class="section">
+            <h3>3. Deployment Pipelines</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">GitHub Actions CI/CD Pipeline</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># .github/workflows/ml-pipeline.yml
+name: ML Training and Deployment Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  PYTHON_VERSION: '3.9'
+  MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+
+jobs:
+  # ===== Job 1: Data Validation =====
+  data-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run data validation tests
+        run: |
+          pytest tests/test_data_validation.py -v
+
+      - name: Validate data schema with Great Expectations
+        run: |
+          python scripts/validate_data.py
+
+  # ===== Job 2: Model Training =====
+  train-model:
+    runs-on: ubuntu-latest
+    needs: data-validation
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Download data from DVC
+        run: |
+          dvc pull
+
+      - name: Train model
+        run: |
+          python src/train.py --experiment-name "ci-cd-pipeline"
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: model
+          path: models/
+
+  # ===== Job 3: Model Testing =====
+  test-model:
+    runs-on: ubuntu-latest
+    needs: train-model
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Download model artifacts
+        uses: actions/download-artifact@v3
+        with:
+          name: model
+          path: models/
+
+      - name: Run model tests
+        run: |
+          pytest tests/test_model.py -v
+
+      - name: Run integration tests
+        run: |
+          pytest tests/test_pipeline.py -v
+
+  # ===== Job 4: Deploy to Staging =====
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: test-model
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Download model artifacts
+        uses: actions/download-artifact@v3
+        with:
+          name: model
+          path: models/
+
+      - name: Deploy to staging
+        run: |
+          # Promote model to Staging in MLflow
+          python scripts/promote_model.py --stage Staging
+
+      - name: Test staging endpoint
+        run: |
+          python tests/test_staging_endpoint.py
+
+  # ===== Job 5: Deploy to Production (manual approval) =====
+  deploy-production:
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://api.production.example.com
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Download model artifacts
+        uses: actions/download-artifact@v3
+        with:
+          name: model
+          path: models/
+
+      - name: Deploy to production
+        run: |
+          python scripts/promote_model.py --stage Production
+
+      - name: Update serving endpoint
+        run: |
+          # Update model serving (e.g., SageMaker, Vertex AI, etc.)
+          python scripts/update_endpoint.py --model-version ${{ github.sha }}
+
+      - name: Run smoke tests
+        run: |
+          python tests/test_production_endpoint.py
+
+      - name: Send deployment notification
+        run: |
+          echo "Model deployed to production successfully!"
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">GitLab CI/CD Pipeline</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># .gitlab-ci.yml
+stages:
+  - validate
+  - train
+  - test
+  - deploy-staging
+  - deploy-production
+
+variables:
+  PYTHON_VERSION: "3.9"
+  MLFLOW_TRACKING_URI: $MLFLOW_TRACKING_URI
+
+# ===== Data Validation Stage =====
+data-validation:
+  stage: validate
+  image: python:3.9
+  script:
+    - pip install -r requirements.txt
+    - pytest tests/test_data_validation.py -v
+    - python scripts/validate_data.py
+  artifacts:
+    reports:
+      junit: test-results.xml
+
+# ===== Training Stage =====
+train-model:
+  stage: train
+  image: python:3.9
+  script:
+    - pip install -r requirements.txt
+    - dvc pull
+    - python src/train.py --experiment-name "gitlab-ci"
+  artifacts:
+    paths:
+      - models/
+    expire_in: 30 days
+
+# ===== Testing Stage =====
+test-model:
+  stage: test
+  image: python:3.9
+  dependencies:
+    - train-model
+  script:
+    - pip install -r requirements.txt
+    - pytest tests/test_model.py -v
+    - pytest tests/test_pipeline.py -v
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+
+# ===== Deploy to Staging =====
+deploy-staging:
+  stage: deploy-staging
+  image: python:3.9
+  dependencies:
+    - train-model
+  script:
+    - pip install -r requirements.txt
+    - python scripts/promote_model.py --stage Staging
+    - python tests/test_staging_endpoint.py
+  only:
+    - main
+  environment:
+    name: staging
+    url: https://api.staging.example.com
+
+# ===== Deploy to Production =====
+deploy-production:
+  stage: deploy-production
+  image: python:3.9
+  dependencies:
+    - train-model
+  script:
+    - pip install -r requirements.txt
+    - python scripts/promote_model.py --stage Production
+    - python scripts/update_endpoint.py
+    - python tests/test_production_endpoint.py
+  only:
+    - main
+  when: manual  # Require manual approval
+  environment:
+    name: production
+    url: https://api.production.example.com
+</div>
+            </div>
+        </div>
+
+        <!-- Model Deployment Strategies -->
+        <div class="section">
+            <h3>4. Model Deployment Strategies</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">1. Blue-Green Deployment</h4>
+                <p>Maintain two identical production environments (Blue and Green). Deploy new model to inactive environment, test, then switch traffic.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># scripts/blue_green_deploy.py
+import boto3
+
+def blue_green_deploy(new_model_version):
+    """Deploy new model using blue-green strategy."""
+    client = boto3.client('sagemaker')
+
+    # Current production endpoint (Blue)
+    blue_endpoint = "iris-classifier-blue"
+    green_endpoint = "iris-classifier-green"
+
+    # Deploy new model to Green endpoint
+    print(f"Deploying model version {new_model_version} to {green_endpoint}")
+    client.update_endpoint(
+        EndpointName=green_endpoint,
+        EndpointConfigName=f"config-{new_model_version}"
+    )
+
+    # Wait for deployment
+    waiter = client.get_waiter('endpoint_in_service')
+    waiter.wait(EndpointName=green_endpoint)
+
+    # Run validation tests on Green
+    validation_passed = run_validation_tests(green_endpoint)
+
+    if validation_passed:
+        # Switch load balancer to Green
+        print("Switching traffic to Green endpoint")
+        switch_traffic(from_endpoint=blue_endpoint, to_endpoint=green_endpoint)
+
+        # Keep Blue as backup for quick rollback
+        print("Deployment successful. Blue endpoint kept for rollback.")
+    else:
+        print("Validation failed. Keeping Blue endpoint active.")
+        # Delete Green deployment
+        client.delete_endpoint(EndpointName=green_endpoint)
+
+def rollback():
+    """Quick rollback to Blue endpoint."""
+    print("Rolling back to Blue endpoint")
+    switch_traffic(from_endpoint="iris-classifier-green",
+                   to_endpoint="iris-classifier-blue")
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">2. Canary Deployment</h4>
+                <p>Gradually roll out new model to small percentage of traffic, monitor, then increase if successful.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># scripts/canary_deploy.py
+import boto3
+import time
+
+def canary_deploy(new_model_version, stages=[10, 25, 50, 100]):
+    """Deploy new model using canary strategy."""
+    client = boto3.client('sagemaker')
+
+    endpoint_name = "iris-classifier"
+    old_variant = "variant-v1"
+    new_variant = "variant-v2"
+
+    # Create endpoint config with both variants
+    print(f"Starting canary deployment: {stages}% stages")
+
+    for traffic_percent in stages:
+        print(f"\nRouting {traffic_percent}% traffic to new model...")
+
+        # Update endpoint with new traffic distribution
+        client.update_endpoint_weights_and_capacities(
+            EndpointName=endpoint_name,
+            DesiredWeightsAndCapacities=[
+                {
+                    'VariantName': old_variant,
+                    'DesiredWeight': 100 - traffic_percent
+                },
+                {
+                    'VariantName': new_variant,
+                    'DesiredWeight': traffic_percent
+                }
+            ]
+        )
+
+        # Monitor for 10 minutes
+        print(f"Monitoring metrics for 10 minutes...")
+        time.sleep(600)
+
+        # Check metrics
+        metrics_ok = check_canary_metrics(endpoint_name, new_variant)
+
+        if not metrics_ok:
+            print("❌ Metrics degraded. Rolling back!")
+            rollback_canary(endpoint_name, old_variant)
+            return False
+
+        print(f"✅ Metrics OK at {traffic_percent}% traffic")
+
+    print("\n🎉 Canary deployment successful!")
+    return True
+
+def check_canary_metrics(endpoint_name, variant_name):
+    """Check if canary metrics are within acceptable bounds."""
+    cloudwatch = boto3.client('cloudwatch')
+
+    # Check error rate
+    error_rate = get_metric(cloudwatch, endpoint_name, variant_name, 'ModelInvocation4XXErrors')
+    if error_rate > 0.01:  # 1% threshold
+        return False
+
+    # Check latency
+    latency = get_metric(cloudwatch, endpoint_name, variant_name, 'ModelLatency')
+    if latency > 100:  # 100ms threshold
+        return False
+
+    return True
+
+def rollback_canary(endpoint_name, old_variant):
+    """Rollback canary deployment."""
+    client = boto3.client('sagemaker')
+    client.update_endpoint_weights_and_capacities(
+        EndpointName=endpoint_name,
+        DesiredWeightsAndCapacities=[
+            {
+                'VariantName': old_variant,
+                'DesiredWeight': 100
+            }
+        ]
+    )
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">3. Shadow Deployment</h4>
+                <p>Deploy new model alongside production model, send same traffic to both, but only serve production model's predictions. Compare performance.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># scripts/shadow_deploy.py
+import asyncio
+import logging
+
+async def shadow_prediction(request_data):
+    """Make predictions from both production and shadow models."""
+
+    # Call production model (serve this result)
+    prod_future = asyncio.create_task(
+        call_model(request_data, endpoint="production-model")
+    )
+
+    # Call shadow model (log but don't serve)
+    shadow_future = asyncio.create_task(
+        call_model(request_data, endpoint="shadow-model")
+    )
+
+    # Wait for production prediction
+    prod_prediction = await prod_future
+
+    # Log shadow prediction (non-blocking)
+    asyncio.create_task(log_shadow_comparison(request_data, prod_future, shadow_future))
+
+    # Return production prediction immediately
+    return prod_prediction
+
+async def log_shadow_comparison(request_data, prod_future, shadow_future):
+    """Compare and log predictions from both models."""
+    try:
+        prod_pred = await prod_future
+        shadow_pred = await shadow_future
+
+        # Compare predictions
+        comparison = {
+            'request_id': request_data['id'],
+            'production_prediction': prod_pred,
+            'shadow_prediction': shadow_pred,
+            'match': prod_pred == shadow_pred,
+            'timestamp': datetime.now().isoformat()
+        }
+
+        # Log to metrics system (e.g., CloudWatch, Datadog)
+        log_metrics(comparison)
+
+        # If predictions differ significantly, flag for review
+        if not predictions_similar(prod_pred, shadow_pred):
+            alert_team(comparison)
+
+    except Exception as e:
+        logging.error(f"Shadow comparison failed: {e}")
+
+def analyze_shadow_performance():
+    """Analyze shadow model performance from logs."""
+    # Aggregate metrics
+    metrics = {
+        'agreement_rate': calculate_agreement_rate(),
+        'shadow_latency': get_average_latency('shadow-model'),
+        'shadow_error_rate': get_error_rate('shadow-model')
+    }
+
+    # Decide whether to promote shadow to production
+    if metrics['agreement_rate'] > 0.95 and metrics['shadow_error_rate'] < 0.01:
+        print("✅ Shadow model performing well. Ready for promotion.")
+        return True
+    else:
+        print("❌ Shadow model needs improvement.")
+        return False
+</div>
+            </div>
+        </div>
+
+        <!-- Best Practices -->
+        <div class="section">
+            <h3>5. Best Practices</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Model Versioning Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Semantic versioning:</strong> Use MAJOR.MINOR.PATCH (e.g., 2.1.3)</li>
+                    <li>✅ <strong>Immutable artifacts:</strong> Never modify published models</li>
+                    <li>✅ <strong>Complete metadata:</strong> Log all hyperparameters, metrics, dependencies</li>
+                    <li>✅ <strong>Reproducibility:</strong> Pin exact versions of all dependencies</li>
+                    <li>✅ <strong>Data lineage:</strong> Track which data version trained which model</li>
+                    <li>✅ <strong>Experiment tracking:</strong> Log all experiments, even failed ones</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Testing Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Automated tests in CI:</strong> Run on every commit</li>
+                    <li>✅ <strong>Test pyramid:</strong> Many unit tests, fewer integration, few E2E</li>
+                    <li>✅ <strong>Performance baselines:</strong> Test against previous model version</li>
+                    <li>✅ <strong>Edge cases:</strong> Test with outliers, missing data, adversarial inputs</li>
+                    <li>✅ <strong>Data drift detection:</strong> Monitor distribution changes</li>
+                    <li>✅ <strong>Model monitoring:</strong> Track metrics in production continuously</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Deployment Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Gradual rollout:</strong> Use canary or blue-green deployment</li>
+                    <li>✅ <strong>Automated rollback:</strong> Auto-revert if metrics degrade</li>
+                    <li>✅ <strong>Health checks:</strong> Liveness and readiness probes</li>
+                    <li>✅ <strong>A/B testing:</strong> Compare new vs old model with real traffic</li>
+                    <li>✅ <strong>Feature flags:</strong> Toggle models without redeployment</li>
+                    <li>✅ <strong>Observability:</strong> Comprehensive logging and monitoring</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Tools Comparison -->
+        <div class="section">
+            <h3>6. MLOps Tools Comparison</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tool</th>
+                            <th>Purpose</th>
+                            <th>Key Features</th>
+                            <th>Best For</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>MLflow</strong></td>
+                            <td>Experiment tracking, model registry</td>
+                            <td>Open-source, framework-agnostic, model serving</td>
+                            <td>General ML lifecycle management</td>
+                        </tr>
+                        <tr>
+                            <td><strong>DVC</strong></td>
+                            <td>Data/model versioning</td>
+                            <td>Git-like for data, remote storage, pipelines</td>
+                            <td>Version control for data science</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Weights & Biases</strong></td>
+                            <td>Experiment tracking, collaboration</td>
+                            <td>Beautiful UI, hyperparameter optimization, reports</td>
+                            <td>Research teams, deep learning</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Kubeflow</strong></td>
+                            <td>ML pipelines on Kubernetes</td>
+                            <td>Scalable, cloud-native, orchestration</td>
+                            <td>Large-scale production ML</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Great Expectations</strong></td>
+                            <td>Data validation</td>
+                            <td>Data quality tests, profiling, documentation</td>
+                            <td>Data pipelines, governance</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Evidently</strong></td>
+                            <td>Model monitoring, drift detection</td>
+                            <td>Data/model drift, performance monitoring</td>
+                            <td>Production monitoring</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎯 Core Components</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Model Versioning:</strong> MLflow Model Registry + DVC for data</li>
+                    <li><strong>Automated Testing:</strong> Data validation + Model tests + Integration tests</li>
+                    <li><strong>CI/CD Pipeline:</strong> GitHub Actions / GitLab CI with automated deployment</li>
+                    <li><strong>Deployment Strategies:</strong> Blue-Green, Canary, Shadow deployment</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">⚡ Essential Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>Version everything: code, data, models, configs</li>
+                    <li>Test everything: data quality, model performance, infrastructure</li>
+                    <li>Deploy gradually: canary deployments, monitor metrics</li>
+                    <li>Enable quick rollback: keep previous versions ready</li>
+                    <li>Monitor continuously: track drift, performance, errors</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> ML systems are never "done" - they require continuous monitoring, testing, and iteration. Good CI/CD practices make this sustainable!
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

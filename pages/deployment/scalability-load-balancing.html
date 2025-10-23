@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scalability & Load Balancing - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Scalability & Load Balancing</h2>
+            <p>Horizontal scaling, caching strategies, and load balancing for ML systems</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What is Scalability in ML Systems?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                Scalability in machine learning systems refers to the ability to handle increasing workloads by adding resources. Unlike traditional web applications, ML systems face unique challenges: large model sizes, computationally expensive inference, GPU resource management, and the need to maintain low latency under high throughput. Effective scalability combines horizontal scaling (adding more instances), intelligent caching (reducing redundant computation), and load balancing (distributing requests efficiently) to serve predictions reliably at scale.
+            </p>
+        </div>
+
+        <!-- Scaling Strategies -->
+        <div class="section">
+            <h3>Scaling Strategies: Vertical vs Horizontal</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Aspect</th>
+                            <th>Vertical Scaling (Scale Up)</th>
+                            <th>Horizontal Scaling (Scale Out)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Definition</strong></td>
+                            <td>Add more resources to existing server</td>
+                            <td>Add more servers/instances</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Implementation</strong></td>
+                            <td>Upgrade CPU, RAM, GPU</td>
+                            <td>Deploy multiple replicas</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Limits</strong></td>
+                            <td>Hardware limits (finite)</td>
+                            <td>Nearly unlimited (add more instances)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Cost</strong></td>
+                            <td>Expensive (high-end hardware)</td>
+                            <td>Linear scaling cost</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Downtime</strong></td>
+                            <td>Usually requires downtime</td>
+                            <td>Zero downtime (rolling deployment)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Fault Tolerance</strong></td>
+                            <td>Single point of failure</td>
+                            <td>High availability (redundancy)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Best For</strong></td>
+                            <td>Large models, GPU workloads</td>
+                            <td>High throughput, availability</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 Best Practice:</strong> Combine both strategies - use vertical scaling to fit models in memory/GPU, then horizontal scaling to handle traffic.
+            </div>
+        </div>
+
+        <!-- Horizontal Scaling -->
+        <div class="section">
+            <h3>1. Horizontal Scaling for ML Models</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Kubernetes-based Horizontal Scaling</h4>
+                <p>Kubernetes provides automatic horizontal pod autoscaling (HPA) based on metrics like CPU, memory, or custom metrics (request rate, inference latency).</p>
+
+                <div class="code-box" style="margin-top: 15px;"># deployment.yaml - Kubernetes Deployment for ML Model
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-model-deployment
+  labels:
+    app: ml-model
+spec:
+  replicas: 3  # Initial number of replicas
+  selector:
+    matchLabels:
+      app: ml-model
+  template:
+    metadata:
+      labels:
+        app: ml-model
+    spec:
+      containers:
+      - name: model-server
+        image: your-registry/ml-model:v1.0
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1000m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        env:
+        - name: MODEL_PATH
+          value: "/models/model.pkl"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+
+---
+# hpa.yaml - Horizontal Pod Autoscaler
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ml-model-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ml-model-deployment
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  # CPU-based scaling
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  # Memory-based scaling
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  # Custom metric: requests per second
+  - type: Pods
+    pods:
+      metric:
+        name: http_requests_per_second
+      target:
+        type: AverageValue
+        averageValue: "1000"
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300  # Wait 5 min before scaling down
+      policies:
+      - type: Percent
+        value: 50
+        periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0  # Scale up immediately
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+      - type: Pods
+        value: 4
+        periodSeconds: 15
+      selectPolicy: Max
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">AWS Auto Scaling for SageMaker</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import boto3
+
+# Configure auto scaling for SageMaker endpoint
+client = boto3.client('application-autoscaling')
+
+# Register scalable target
+client.register_scalable_target(
+    ServiceNamespace='sagemaker',
+    ResourceId=f'endpoint/my-ml-model/variant/AllTraffic',
+    ScalableDimension='sagemaker:variant:DesiredInstanceCount',
+    MinCapacity=2,
+    MaxCapacity=10
+)
+
+# Define target tracking scaling policy
+client.put_scaling_policy(
+    PolicyName='TargetTrackingScaling',
+    ServiceNamespace='sagemaker',
+    ResourceId=f'endpoint/my-ml-model/variant/AllTraffic',
+    ScalableDimension='sagemaker:variant:DesiredInstanceCount',
+    PolicyType='TargetTrackingScaling',
+    TargetTrackingScalingPolicyConfiguration={
+        'TargetValue': 70.0,  # Target 70% invocations per instance
+        'PredefinedMetricSpecification': {
+            'PredefinedMetricType': 'SageMakerVariantInvocationsPerInstance'
+        },
+        'ScaleInCooldown': 300,   # 5 minutes
+        'ScaleOutCooldown': 60    # 1 minute
+    }
+)
+
+# Alternative: Scale based on custom CloudWatch metric
+client.put_scaling_policy(
+    PolicyName='CustomMetricScaling',
+    ServiceNamespace='sagemaker',
+    ResourceId=f'endpoint/my-ml-model/variant/AllTraffic',
+    ScalableDimension='sagemaker:variant:DesiredInstanceCount',
+    PolicyType='TargetTrackingScaling',
+    TargetTrackingScalingPolicyConfiguration={
+        'TargetValue': 100.0,  # Target latency in ms
+        'CustomizedMetricSpecification': {
+            'MetricName': 'ModelLatency',
+            'Namespace': 'AWS/SageMaker',
+            'Statistic': 'Average',
+            'Dimensions': [
+                {
+                    'Name': 'EndpointName',
+                    'Value': 'my-ml-model'
+                },
+                {
+                    'Name': 'VariantName',
+                    'Value': 'AllTraffic'
+                }
+            ]
+        },
+        'ScaleInCooldown': 600,
+        'ScaleOutCooldown': 60
+    }
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Docker Swarm / Docker Compose Scaling</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># docker-compose.yml
+version: '3.8'
+services:
+  ml-model:
+    image: ml-model:latest
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+    ports:
+      - "8080:8080"
+    environment:
+      - MODEL_PATH=/models/model.pkl
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# Scale manually
+# docker-compose up --scale ml-model=5
+
+# Docker Swarm auto-scaling (example script)
+#!/bin/bash
+# auto_scale.sh
+
+SERVICE_NAME="ml-model"
+MIN_REPLICAS=2
+MAX_REPLICAS=10
+CPU_THRESHOLD=70
+
+while true; do
+  # Get current CPU usage
+  CPU_USAGE=$(docker stats --no-stream --format "{{.CPUPerc}}" ${SERVICE_NAME} | sed 's/%//')
+  CURRENT_REPLICAS=$(docker service ls --filter name=${SERVICE_NAME} --format "{{.Replicas}}" | cut -d'/' -f1)
+
+  if (( $(echo "$CPU_USAGE > $CPU_THRESHOLD" | bc -l) )); then
+    NEW_REPLICAS=$((CURRENT_REPLICAS + 1))
+    if [ $NEW_REPLICAS -le $MAX_REPLICAS ]; then
+      docker service scale ${SERVICE_NAME}=${NEW_REPLICAS}
+      echo "Scaled up to ${NEW_REPLICAS} replicas"
+    fi
+  elif (( $(echo "$CPU_USAGE < 30" | bc -l) )); then
+    NEW_REPLICAS=$((CURRENT_REPLICAS - 1))
+    if [ $NEW_REPLICAS -ge $MIN_REPLICAS ]; then
+      docker service scale ${SERVICE_NAME}=${NEW_REPLICAS}
+      echo "Scaled down to ${NEW_REPLICAS} replicas"
+    fi
+  fi
+
+  sleep 30
+done
+</div>
+            </div>
+        </div>
+
+        <!-- Load Balancing -->
+        <div class="section">
+            <h3>2. Load Balancing Strategies</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Load Balancing Algorithms</h4>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">1. Round Robin</h5>
+                <p>Distribute requests sequentially across instances. Simple but doesn't account for instance load.</p>
+                <div class="code-box" style="margin: 10px 0;">Request 1 → Instance A
+Request 2 → Instance B
+Request 3 → Instance C
+Request 4 → Instance A (cycle repeats)
+</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">2. Least Connections</h5>
+                <p>Route to instance with fewest active connections. Good for long-running requests (batch inference).</p>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">3. Weighted Round Robin</h5>
+                <p>Assign weights to instances based on capacity (e.g., GPU instances get more traffic than CPU).</p>
+                <div class="code-box" style="margin: 10px 0;">Instance A (GPU): weight 3 → receives 60% traffic
+Instance B (CPU): weight 2 → receives 40% traffic
+</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">4. IP Hash / Session Affinity</h5>
+                <p>Route same user/IP to same instance. Useful when instance has cached user-specific data.</p>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">5. Least Response Time</h5>
+                <p>Route to instance with lowest average response time. Best for ML inference with varying latency.</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">NGINX Load Balancer Configuration</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># nginx.conf - Load Balancer for ML Model Servers
+
+upstream ml_model_backend {
+    # Load balancing algorithm
+    least_conn;  # Use least connections algorithm
+
+    # Backend servers
+    server model-instance-1:8080 weight=3;  # GPU instance (higher weight)
+    server model-instance-2:8080 weight=3;  # GPU instance
+    server model-instance-3:8080 weight=1;  # CPU instance (lower weight)
+
+    # Health checks
+    keepalive 32;
+}
+
+server {
+    listen 80;
+    server_name api.ml-service.com;
+
+    # Connection timeout
+    proxy_connect_timeout 75s;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+
+    # Client body size (for large input data)
+    client_max_body_size 100M;
+
+    # Enable gzip compression
+    gzip on;
+    gzip_types application/json;
+
+    location /predict {
+        # Load balancer
+        proxy_pass http://ml_model_backend;
+
+        # Headers
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        # Retry logic
+        proxy_next_upstream error timeout invalid_header http_500 http_502 http_503;
+        proxy_next_upstream_tries 2;
+
+        # Rate limiting (100 requests per second per IP)
+        limit_req zone=api_limit burst=20 nodelay;
+    }
+
+    location /health {
+        # Health check endpoint
+        proxy_pass http://ml_model_backend/health;
+        access_log off;
+    }
+
+    # Rate limit zone definition
+    limit_req_zone $binary_remote_addr zone=api_limit:10m rate=100r/s;
+}
+
+# Advanced: Sticky sessions (session affinity)
+upstream ml_model_backend_sticky {
+    ip_hash;  # Route same IP to same backend
+
+    server model-instance-1:8080;
+    server model-instance-2:8080;
+    server model-instance-3:8080;
+}
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">HAProxy Load Balancer</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># haproxy.cfg - High-performance load balancer
+
+global
+    maxconn 4096
+    log /dev/log local0
+    log /dev/log local1 notice
+
+defaults
+    mode http
+    log global
+    option httplog
+    option dontlognull
+    timeout connect 5000ms
+    timeout client 300000ms
+    timeout server 300000ms
+
+# Frontend (entry point)
+frontend ml_api
+    bind *:80
+    default_backend ml_model_servers
+
+    # Rate limiting (ACL)
+    stick-table type ip size 100k expire 30s store http_req_rate(10s)
+    http-request track-sc0 src
+    http-request deny if { sc_http_req_rate(0) gt 100 }
+
+# Backend (model servers)
+backend ml_model_servers
+    balance leastconn  # Least connections algorithm
+
+    # Health check
+    option httpchk GET /health
+    http-check expect status 200
+
+    # Servers with health checks
+    server model1 10.0.1.10:8080 check inter 5s fall 3 rise 2 weight 3
+    server model2 10.0.1.11:8080 check inter 5s fall 3 rise 2 weight 3
+    server model3 10.0.1.12:8080 check inter 5s fall 3 rise 2 weight 1
+
+    # Retry on failure
+    retries 2
+    option redispatch
+
+# Statistics page
+listen stats
+    bind *:8404
+    stats enable
+    stats uri /stats
+    stats refresh 5s
+    stats admin if TRUE
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">AWS Application Load Balancer (ALB)</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import boto3
+
+elbv2 = boto3.client('elbv2')
+ec2 = boto3.client('ec2')
+
+# Create Application Load Balancer
+response = elbv2.create_load_balancer(
+    Name='ml-model-alb',
+    Subnets=['subnet-12345', 'subnet-67890'],  # Multiple AZs for HA
+    SecurityGroups=['sg-12345'],
+    Scheme='internet-facing',
+    Type='application',
+    IpAddressType='ipv4',
+    Tags=[{'Key': 'Name', 'Value': 'ML-Model-ALB'}]
+)
+
+alb_arn = response['LoadBalancers'][0]['LoadBalancerArn']
+
+# Create Target Group
+target_group = elbv2.create_target_group(
+    Name='ml-model-targets',
+    Protocol='HTTP',
+    Port=8080,
+    VpcId='vpc-12345',
+    HealthCheckEnabled=True,
+    HealthCheckProtocol='HTTP',
+    HealthCheckPath='/health',
+    HealthCheckIntervalSeconds=30,
+    HealthCheckTimeoutSeconds=5,
+    HealthyThresholdCount=2,
+    UnhealthyThresholdCount=3,
+    Matcher={'HttpCode': '200'},
+    TargetType='instance'
+)
+
+tg_arn = target_group['TargetGroups'][0]['TargetGroupArn']
+
+# Register targets (EC2 instances running model servers)
+elbv2.register_targets(
+    TargetGroupArn=tg_arn,
+    Targets=[
+        {'Id': 'i-instance1', 'Port': 8080},
+        {'Id': 'i-instance2', 'Port': 8080},
+        {'Id': 'i-instance3', 'Port': 8080}
+    ]
+)
+
+# Create Listener
+elbv2.create_listener(
+    LoadBalancerArn=alb_arn,
+    Protocol='HTTP',
+    Port=80,
+    DefaultActions=[
+        {
+            'Type': 'forward',
+            'TargetGroupArn': tg_arn
+        }
+    ]
+)
+
+# Add path-based routing (optional)
+elbv2.create_rule(
+    ListenerArn='listener-arn',
+    Conditions=[
+        {
+            'Field': 'path-pattern',
+            'Values': ['/predict/*']
+        }
+    ],
+    Priority=1,
+    Actions=[
+        {
+            'Type': 'forward',
+            'TargetGroupArn': tg_arn
+        }
+    ]
+)
+</div>
+            </div>
+        </div>
+
+        <!-- Caching Strategies -->
+        <div class="section">
+            <h3>3. Caching Strategies for ML Systems</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Types of Caching in ML</h4>
+                <ol style="line-height: 1.8;">
+                    <li><strong>Prediction caching:</strong> Cache model predictions for identical inputs</li>
+                    <li><strong>Feature caching:</strong> Cache computed features (expensive transformations)</li>
+                    <li><strong>Model caching:</strong> Cache loaded models in memory</li>
+                    <li><strong>Embedding caching:</strong> Cache vector embeddings (NLP, recommender systems)</li>
+                </ol>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Redis Prediction Caching</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import redis
+import pickle
+import hashlib
+import json
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+# Redis connection
+redis_client = redis.Redis(
+    host='localhost',
+    port=6379,
+    db=0,
+    decode_responses=False  # Store binary data
+)
+
+# Model (loaded once)
+import joblib
+model = joblib.load("model.pkl")
+
+class PredictionRequest(BaseModel):
+    features: list
+
+def generate_cache_key(features):
+    """Generate deterministic cache key from features."""
+    # Convert features to JSON string and hash
+    features_str = json.dumps(features, sort_keys=True)
+    cache_key = hashlib.md5(features_str.encode()).hexdigest()
+    return f"prediction:{cache_key}"
+
+@app.post("/predict")
+async def predict(request: PredictionRequest):
+    """Predict with caching."""
+    features = request.features
+    cache_key = generate_cache_key(features)
+
+    # Check cache
+    cached_prediction = redis_client.get(cache_key)
+
+    if cached_prediction:
+        # Cache hit
+        prediction = pickle.loads(cached_prediction)
+        return {
+            "prediction": prediction,
+            "cache_hit": True
+        }
+
+    # Cache miss - compute prediction
+    import numpy as np
+    features_array = np.array(features).reshape(1, -1)
+    prediction = model.predict(features_array)[0]
+
+    # Store in cache with TTL (1 hour)
+    redis_client.setex(
+        cache_key,
+        3600,  # TTL in seconds
+        pickle.dumps(prediction)
+    )
+
+    return {
+        "prediction": float(prediction),
+        "cache_hit": False
+    }
+
+@app.post("/predict_batch")
+async def predict_batch(requests: list[PredictionRequest]):
+    """Batch prediction with pipeline caching."""
+    cache_keys = [generate_cache_key(req.features) for req in requests]
+
+    # Multi-get from cache
+    cached_predictions = redis_client.mget(cache_keys)
+
+    results = []
+    uncached_indices = []
+    uncached_features = []
+
+    for i, (cached, req) in enumerate(zip(cached_predictions, requests)):
+        if cached:
+            results.append({
+                "prediction": pickle.loads(cached),
+                "cache_hit": True
+            })
+        else:
+            uncached_indices.append(i)
+            uncached_features.append(req.features)
+            results.append(None)  # Placeholder
+
+    # Batch predict uncached
+    if uncached_features:
+        import numpy as np
+        features_array = np.array(uncached_features)
+        predictions = model.predict(features_array)
+
+        # Store in cache and update results
+        pipeline = redis_client.pipeline()
+        for idx, pred in zip(uncached_indices, predictions):
+            cache_key = cache_keys[idx]
+            pipeline.setex(cache_key, 3600, pickle.dumps(pred))
+            results[idx] = {
+                "prediction": float(pred),
+                "cache_hit": False
+            }
+        pipeline.execute()
+
+    return {"results": results}
+
+# Cache statistics endpoint
+@app.get("/cache_stats")
+async def cache_stats():
+    """Get cache statistics."""
+    info = redis_client.info('stats')
+    return {
+        "keyspace_hits": info.get('keyspace_hits', 0),
+        "keyspace_misses": info.get('keyspace_misses', 0),
+        "hit_rate": info.get('keyspace_hits', 0) /
+                   (info.get('keyspace_hits', 0) + info.get('keyspace_misses', 1)) * 100
+    }
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Feature Store Caching with Feast</h4>
+
+                <div class="code-box" style="margin-top: 15px;">from feast import FeatureStore, Entity, Feature, FeatureView, FileSource
+from feast.value_type import ValueType
+from datetime import timedelta
+import pandas as pd
+
+# Initialize feature store
+store = FeatureStore(repo_path=".")
+
+# Define entity
+user = Entity(
+    name="user_id",
+    value_type=ValueType.INT64,
+    description="User ID"
+)
+
+# Define feature view with caching
+user_features = FeatureView(
+    name="user_features",
+    entities=["user_id"],
+    ttl=timedelta(hours=1),  # Cache TTL
+    features=[
+        Feature(name="age", dtype=ValueType.INT64),
+        Feature(name="country", dtype=ValueType.STRING),
+        Feature(name="account_age_days", dtype=ValueType.INT64)
+    ],
+    online=True,  # Enable online serving with caching
+    source=FileSource(
+        path="data/user_features.parquet",
+        event_timestamp_column="timestamp"
+    )
+)
+
+# Get online features (cached)
+features = store.get_online_features(
+    features=[
+        "user_features:age",
+        "user_features:country",
+        "user_features:account_age_days"
+    ],
+    entity_rows=[
+        {"user_id": 1001},
+        {"user_id": 1002}
+    ]
+).to_dict()
+
+# Materialize features to online store (Redis)
+store.materialize_incremental(end_date=datetime.now())
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Model Warm-up and Preloading</h4>
+
+                <div class="code-box" style="margin-top: 15px;">import time
+import numpy as np
+from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup and shutdown events."""
+    # Startup: Load and warm up model
+    print("Loading model...")
+    global model
+    model = load_model("model.pkl")
+
+    # Warm-up: Run dummy predictions to load into GPU/cache
+    print("Warming up model...")
+    dummy_input = np.random.randn(10, 20)  # Batch of 10 samples
+    for _ in range(5):
+        _ = model.predict(dummy_input)
+
+    print("Model ready!")
+    yield
+
+    # Shutdown: Cleanup
+    print("Shutting down...")
+
+app = FastAPI(lifespan=lifespan)
+
+# LRU cache for frequently used models
+from functools import lru_cache
+
+@lru_cache(maxsize=10)
+def get_model(model_version: str):
+    """Cache multiple model versions in memory."""
+    return load_model(f"models/{model_version}/model.pkl")
+
+@app.post("/predict/{model_version}")
+async def predict(model_version: str, features: list):
+    """Use cached model."""
+    model = get_model(model_version)
+    prediction = model.predict(np.array(features).reshape(1, -1))
+    return {"prediction": float(prediction[0])}
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">CDN Caching for Static Predictions</h4>
+                <p>For batch predictions or frequently queried items (e.g., popular product recommendations), cache at CDN level.</p>
+
+                <div class="code-box" style="margin-top: 15px;"># CloudFront distribution configuration (AWS)
+import boto3
+
+cloudfront = boto3.client('cloudfront')
+
+# Create distribution with caching rules
+distribution_config = {
+    'CallerReference': str(time.time()),
+    'Comment': 'ML API with caching',
+    'DefaultCacheBehavior': {
+        'TargetOriginId': 'ml-api-origin',
+        'ViewerProtocolPolicy': 'redirect-to-https',
+        'AllowedMethods': {
+            'Quantity': 7,
+            'Items': ['GET', 'HEAD', 'OPTIONS', 'PUT', 'POST', 'PATCH', 'DELETE']
+        },
+        'CachedMethods': {
+            'Quantity': 2,
+            'Items': ['GET', 'HEAD']
+        },
+        'Compress': True,
+        'ForwardedValues': {
+            'QueryString': True,
+            'Cookies': {'Forward': 'none'},
+            'Headers': {
+                'Quantity': 1,
+                'Items': ['Accept']
+            }
+        },
+        'MinTTL': 0,
+        'DefaultTTL': 3600,     # 1 hour
+        'MaxTTL': 86400         # 24 hours
+    },
+    'CacheBehaviors': {
+        'Quantity': 1,
+        'Items': [
+            {
+                'PathPattern': '/predict/batch/*',
+                'TargetOriginId': 'ml-api-origin',
+                'ViewerProtocolPolicy': 'https-only',
+                'MinTTL': 3600,     # Cache batch predictions longer
+                'DefaultTTL': 86400,
+                'MaxTTL': 604800    # 7 days
+            }
+        ]
+    },
+    'Origins': {
+        'Quantity': 1,
+        'Items': [
+            {
+                'Id': 'ml-api-origin',
+                'DomainName': 'api.ml-service.com',
+                'CustomOriginConfig': {
+                    'HTTPPort': 80,
+                    'HTTPSPort': 443,
+                    'OriginProtocolPolicy': 'https-only'
+                }
+            }
+        ]
+    },
+    'Enabled': True
+}
+
+# Set cache headers in API response
+from fastapi import Response
+
+@app.get("/predict/batch/{item_id}")
+async def batch_predict(item_id: int, response: Response):
+    """Cacheable batch prediction endpoint."""
+    prediction = get_cached_prediction(item_id)
+
+    # Set cache headers for CDN
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    response.headers["ETag"] = generate_etag(item_id)
+
+    return {"prediction": prediction}
+</div>
+            </div>
+        </div>
+
+        <!-- Performance Optimization -->
+        <div class="section">
+            <h3>4. Performance Optimization Techniques</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Batch Inference</h4>
+                <p>Group multiple requests and process together for better GPU utilization.</p>
+
+                <div class="code-box" style="margin-top: 15px;">import asyncio
+import numpy as np
+from collections import deque
+from fastapi import FastAPI, BackgroundTasks
+
+app = FastAPI()
+
+# Batch queue
+batch_queue = deque()
+batch_lock = asyncio.Lock()
+BATCH_SIZE = 32
+BATCH_TIMEOUT = 0.1  # 100ms
+
+async def batch_processor():
+    """Background task to process batches."""
+    while True:
+        await asyncio.sleep(BATCH_TIMEOUT)
+
+        async with batch_lock:
+            if len(batch_queue) == 0:
+                continue
+
+            # Collect batch
+            batch_items = []
+            while batch_queue and len(batch_items) < BATCH_SIZE:
+                batch_items.append(batch_queue.popleft())
+
+        if batch_items:
+            # Extract features and futures
+            features = [item['features'] for item in batch_items]
+            futures = [item['future'] for item in batch_items]
+
+            # Batch predict
+            features_array = np.array(features)
+            predictions = model.predict(features_array)
+
+            # Set results
+            for future, prediction in zip(futures, predictions):
+                future.set_result(prediction)
+
+# Start background processor
+@app.on_event("startup")
+async def startup():
+    asyncio.create_task(batch_processor())
+
+@app.post("/predict")
+async def predict(features: list):
+    """Add to batch queue and wait for result."""
+    # Create future for this request
+    loop = asyncio.get_event_loop()
+    future = loop.create_future()
+
+    # Add to queue
+    async with batch_lock:
+        batch_queue.append({
+            'features': features,
+            'future': future
+        })
+
+    # Wait for batch processing
+    prediction = await future
+
+    return {"prediction": float(prediction)}
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Model Quantization & Compression</h4>
+                <p>Reduce model size and inference time (see Model Quantization page for details).</p>
+                <ul style="line-height: 1.8;">
+                    <li><strong>INT8 quantization:</strong> 4× smaller, 2-4× faster</li>
+                    <li><strong>Model pruning:</strong> Remove unimportant weights</li>
+                    <li><strong>Knowledge distillation:</strong> Train smaller model from large model</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Connection Pooling</h4>
+
+                <div class="code-box" style="margin-top: 15px;">from fastapi import FastAPI
+import httpx
+from sqlalchemy import create_engine
+from sqlalchemy.pool import QueuePool
+
+app = FastAPI()
+
+# HTTP connection pool for external API calls
+http_client = httpx.AsyncClient(
+    limits=httpx.Limits(
+        max_keepalive_connections=20,
+        max_connections=100
+    ),
+    timeout=httpx.Timeout(30.0)
+)
+
+# Database connection pool
+engine = create_engine(
+    'postgresql://user:pass@localhost/db',
+    poolclass=QueuePool,
+    pool_size=20,
+    max_overflow=10,
+    pool_pre_ping=True  # Verify connections before use
+)
+
+@app.on_event("shutdown")
+async def shutdown():
+    await http_client.aclose()
+    engine.dispose()
+</div>
+            </div>
+        </div>
+
+        <!-- Monitoring & Observability -->
+        <div class="section">
+            <h3>5. Monitoring & Observability</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Prometheus Metrics</h4>
+
+                <div class="code-box" style="margin-top: 15px;">from fastapi import FastAPI
+from prometheus_client import Counter, Histogram, Gauge, make_asgi_app
+import time
+
+app = FastAPI()
+
+# Metrics
+request_count = Counter(
+    'ml_predictions_total',
+    'Total number of predictions',
+    ['model_version', 'status']
+)
+
+request_latency = Histogram(
+    'ml_prediction_latency_seconds',
+    'Prediction latency in seconds',
+    ['model_version'],
+    buckets=[0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0]
+)
+
+active_requests = Gauge(
+    'ml_active_requests',
+    'Number of active prediction requests'
+)
+
+cache_hit_rate = Gauge(
+    'ml_cache_hit_rate',
+    'Percentage of cache hits'
+)
+
+@app.post("/predict")
+async def predict(features: list, model_version: str = "v1"):
+    """Prediction with metrics."""
+    active_requests.inc()
+    start_time = time.time()
+
+    try:
+        # Prediction logic
+        prediction = model.predict(features)
+
+        # Record success
+        request_count.labels(model_version=model_version, status='success').inc()
+
+        return {"prediction": prediction}
+
+    except Exception as e:
+        # Record failure
+        request_count.labels(model_version=model_version, status='error').inc()
+        raise
+
+    finally:
+        # Record latency
+        latency = time.time() - start_time
+        request_latency.labels(model_version=model_version).observe(latency)
+        active_requests.dec()
+
+# Mount Prometheus metrics endpoint
+metrics_app = make_asgi_app()
+app.mount("/metrics", metrics_app)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Grafana Dashboard Query Examples</h4>
+
+                <div class="code-box" style="margin-top: 15px;"># Request rate (requests per second)
+rate(ml_predictions_total[5m])
+
+# Average latency
+rate(ml_prediction_latency_seconds_sum[5m]) / rate(ml_prediction_latency_seconds_count[5m])
+
+# P95 latency
+histogram_quantile(0.95, rate(ml_prediction_latency_seconds_bucket[5m]))
+
+# Error rate
+sum(rate(ml_predictions_total{status="error"}[5m])) / sum(rate(ml_predictions_total[5m]))
+
+# Cache hit rate
+ml_cache_hit_rate
+
+# Active concurrent requests
+ml_active_requests
+</div>
+            </div>
+        </div>
+
+        <!-- Best Practices -->
+        <div class="section">
+            <h3>6. Best Practices</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Scalability Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Stateless services:</strong> Store state externally (Redis, DB)</li>
+                    <li>✅ <strong>Health checks:</strong> Implement /health and /ready endpoints</li>
+                    <li>✅ <strong>Graceful shutdown:</strong> Finish in-flight requests before stopping</li>
+                    <li>✅ <strong>Resource limits:</strong> Set CPU/memory limits and requests</li>
+                    <li>✅ <strong>Autoscaling metrics:</strong> Use appropriate metrics (latency > CPU for ML)</li>
+                    <li>✅ <strong>Multi-zone deployment:</strong> Deploy across availability zones</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Load Balancing Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Choose right algorithm:</strong> Least connections for ML (variable latency)</li>
+                    <li>✅ <strong>Health checks:</strong> Remove unhealthy instances from rotation</li>
+                    <li>✅ <strong>Connection draining:</strong> Allow time for active connections to finish</li>
+                    <li>✅ <strong>Retry logic:</strong> Retry failed requests with backoff</li>
+                    <li>✅ <strong>Timeout tuning:</strong> Set appropriate timeouts for ML inference</li>
+                    <li>✅ <strong>SSL termination:</strong> Handle SSL at load balancer level</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Caching Best Practices</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Cache deterministic outputs:</strong> Only cache when input → output is deterministic</li>
+                    <li>✅ <strong>TTL tuning:</strong> Balance freshness vs hit rate</li>
+                    <li>✅ <strong>Cache warming:</strong> Pre-populate cache for common queries</li>
+                    <li>✅ <strong>Eviction policies:</strong> LRU for prediction cache, LFU for popular items</li>
+                    <li>✅ <strong>Cache stampede prevention:</strong> Use locking to prevent thundering herd</li>
+                    <li>✅ <strong>Monitor hit rate:</strong> Aim for >70% cache hit rate</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎯 Scaling Strategy</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Horizontal scaling:</strong> Kubernetes HPA, AWS Auto Scaling, Docker Swarm</li>
+                    <li><strong>Metrics:</strong> Use latency and request rate (not just CPU)</li>
+                    <li><strong>Autoscaling:</strong> Scale up fast, scale down slow</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">⚖️ Load Balancing</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Algorithm:</strong> Least connections or least response time for ML</li>
+                    <li><strong>Tools:</strong> NGINX, HAProxy, AWS ALB, Kubernetes Ingress</li>
+                    <li><strong>Health checks:</strong> Essential for removing failed instances</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">💾 Caching</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Prediction caching:</strong> Redis with deterministic cache keys</li>
+                    <li><strong>Batch operations:</strong> Use pipeline/multi-get for efficiency</li>
+                    <li><strong>TTL:</strong> Balance freshness (short TTL) vs performance (long TTL)</li>
+                    <li><strong>Model preloading:</strong> Warm up models on startup</li>
+                </ul>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> The best scalability solution combines horizontal scaling for capacity, load balancing for distribution, and caching for efficiency!
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gaussian & Median Filters - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <div class="main-content">
+        <h1>Gaussian & Median Filters</h1>
+        <p class="subtitle">Noise reduction and smoothing techniques for image processing</p>
+
+        <!-- Introduction -->
+        <div class="gradient-box">
+            <h2>📖 Overview</h2>
+            <p><strong>Gaussian and Median filters</strong> are fundamental techniques for <strong>noise reduction</strong> and <strong>image smoothing</strong>. While both remove noise, they handle different noise types and have distinct characteristics:</p>
+            <ul>
+                <li><strong>Gaussian Filter:</strong> Linear filter, excellent for Gaussian noise, smooth gradual transitions</li>
+                <li><strong>Median Filter:</strong> Non-linear filter, excellent for salt-and-pepper noise, preserves edges better</li>
+            </ul>
+        </div>
+
+        <!-- Gaussian Filter -->
+        <div class="gradient-box">
+            <h2>🌊 Gaussian Filter</h2>
+
+            <h3>Definition</h3>
+            <p>A <strong>Gaussian filter</strong> is a linear low-pass filter that uses weights from the Gaussian (normal) distribution. It performs <strong>weighted averaging</strong> where nearby pixels have more influence than distant ones.</p>
+
+            <div class="formula-box">
+                <strong>2D Gaussian Function:</strong><br><br>
+                $G(x, y) = \frac{1}{2\pi\sigma^2} e^{-\frac{x^2 + y^2}{2\sigma^2}}$<br><br>
+                where $\sigma$ is the standard deviation (controls spread/blur amount)
+            </div>
+
+            <h3>Properties</h3>
+            <ul>
+                <li><strong>Smoothing:</strong> Reduces high-frequency noise (Gaussian noise)</li>
+                <li><strong>Weighted averaging:</strong> Center pixel has highest weight, decreases with distance</li>
+                <li><strong>Separable:</strong> Can be decomposed into 1D horizontal and vertical passes</li>
+                <li><strong>Isotropic:</strong> Same blur in all directions (circular symmetry)</li>
+                <li><strong>Parameter σ:</strong> Larger σ → more blur, smaller σ → less blur</li>
+            </ul>
+
+            <h3>Kernel Size Selection</h3>
+            <p>Kernel size should capture ~99.7% of the Gaussian distribution (±3σ rule):</p>
+            <div class="formula-box">
+                <strong>Kernel Size:</strong> $\text{size} = 2 \cdot \lceil 3\sigma \rceil + 1$<br><br>
+                Examples:<br>
+                • $\sigma = 1.0$ → size = 7×7<br>
+                • $\sigma = 2.0$ → size = 13×13<br>
+                • $\sigma = 0.5$ → size = 5×5
+            </div>
+
+            <h3>Example Kernels</h3>
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>σ Value</th>
+                        <th>Kernel Size</th>
+                        <th>3×3 Approximation</th>
+                    </tr>
+                    <tr>
+                        <td>σ ≈ 0.8</td>
+                        <td>3×3</td>
+                        <td>$\frac{1}{16}\begin{bmatrix} 1 & 2 & 1 \\ 2 & 4 & 2 \\ 1 & 2 & 1 \end{bmatrix}$</td>
+                    </tr>
+                    <tr>
+                        <td>σ ≈ 1.0</td>
+                        <td>5×5</td>
+                        <td>$\frac{1}{273}\begin{bmatrix} 1 & 4 & 7 & 4 & 1 \\ 4 & 16 & 26 & 16 & 4 \\ 7 & 26 & 41 & 26 & 7 \\ 4 & 16 & 26 & 16 & 4 \\ 1 & 4 & 7 & 4 & 1 \end{bmatrix}$</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+
+# Method 1: Using GaussianBlur (recommended)
+# kernel_size must be odd: (3,3), (5,5), (7,7), etc.
+# sigmaX = 0 means calculate from kernel size
+blurred = cv2.GaussianBlur(image, (5, 5), sigmaX=1.0)
+
+# Method 2: Automatic kernel size based on sigma
+sigma = 2.0
+kernel_size = 2 * int(3 * sigma) + 1  # e.g., 13 for sigma=2.0
+blurred = cv2.GaussianBlur(image, (kernel_size, kernel_size), sigmaX=sigma)
+
+# Method 3: Manual kernel generation
+def create_gaussian_kernel(size, sigma):
+    """Create 2D Gaussian kernel manually"""
+    ax = np.arange(-size // 2 + 1., size // 2 + 1.)
+    xx, yy = np.meshgrid(ax, ax)
+    kernel = np.exp(-(xx**2 + yy**2) / (2. * sigma**2))
+    return kernel / np.sum(kernel)  # Normalize
+
+kernel = create_gaussian_kernel(5, 1.0)
+blurred = cv2.filter2D(image, -1, kernel)
+
+# Method 4: Separable filtering (faster for large kernels)
+# Gaussian is separable: G(x,y) = G(x) * G(y)
+kernel_1d = cv2.getGaussianKernel(5, sigma=1.0)
+blurred = cv2.sepFilter2D(image, -1, kernel_1d, kernel_1d)
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Gaussian noise removal:</strong> Camera sensor noise, thermal noise</li>
+                <li><strong>Pre-processing:</strong> Before edge detection (Canny uses Gaussian)</li>
+                <li><strong>Image pyramids:</strong> Multi-scale representations</li>
+                <li><strong>Blurring/Smoothing:</strong> Reduce detail, create bokeh effect</li>
+            </ul>
+        </div>
+
+        <!-- Median Filter -->
+        <div class="gradient-box">
+            <h2>📊 Median Filter</h2>
+
+            <h3>Definition</h3>
+            <p>A <strong>median filter</strong> is a <strong>non-linear</strong> filter that replaces each pixel with the <strong>median value</strong> of its neighborhood. It's particularly effective at removing <strong>salt-and-pepper noise</strong> while preserving edges.</p>
+
+            <div class="formula-box">
+                <strong>Median Operation:</strong><br><br>
+                $I_{\text{filtered}}(x, y) = \text{median}\{I(x+i, y+j) \mid (i,j) \in N\}$<br><br>
+                where $N$ is the neighborhood (typically 3×3, 5×5, etc.)
+            </div>
+
+            <h3>Example: 3×3 Median Filter</h3>
+            <div class="code-box">
+# Input neighborhood (with salt-and-pepper noise)
+Neighborhood = [
+    [120, 255, 122],  # 255 = salt noise (white)
+    [118, 125, 119],
+    [  0, 121, 123]   # 0 = pepper noise (black)
+]
+
+# Flatten and sort: [0, 118, 119, 120, 121, 122, 123, 125, 255]
+# Median (middle value, index 4): 121
+# Output pixel = 121
+
+# Noisy outliers (0, 255) are ignored!
+# Edge information (sharp transitions) preserved
+            </div>
+
+            <h3>Properties</h3>
+            <ul>
+                <li><strong>Non-linear:</strong> Cannot be expressed as convolution</li>
+                <li><strong>Edge-preserving:</strong> Does not blur edges like Gaussian</li>
+                <li><strong>Outlier removal:</strong> Extremely effective against impulse noise</li>
+                <li><strong>Computational cost:</strong> Slower than linear filters (requires sorting)</li>
+                <li><strong>No new values:</strong> Output always comes from input pixels</li>
+            </ul>
+
+            <h3>Python Implementation</h3>
+            <div class="code-box">
+import cv2
+import numpy as np
+from scipy.ndimage import median_filter
+
+# Method 1: OpenCV medianBlur (optimized, kernel size must be odd)
+denoised = cv2.medianBlur(image, ksize=5)  # 5×5 window
+
+# Method 2: SciPy median_filter (more flexible)
+denoised = median_filter(image, size=5)
+
+# Method 3: Manual implementation (for understanding)
+def manual_median_filter(image, kernel_size=3):
+    """Apply median filter manually"""
+    pad = kernel_size // 2
+    padded = np.pad(image, pad, mode='edge')
+    output = np.zeros_like(image)
+
+    for i in range(image.shape[0]):
+        for j in range(image.shape[1]):
+            # Extract neighborhood
+            neighborhood = padded[i:i+kernel_size, j:j+kernel_size]
+            # Calculate median
+            output[i, j] = np.median(neighborhood)
+
+    return output.astype(image.dtype)
+
+denoised = manual_median_filter(image, kernel_size=5)
+
+# Adaptive median filter (variable window size)
+def adaptive_median_filter(image, max_window=7):
+    """Median filter that adapts window size"""
+    output = image.copy()
+    for window_size in range(3, max_window+1, 2):
+        mask = (output == 0) | (output == 255)  # Salt-and-pepper pixels
+        if not mask.any():
+            break
+        output = cv2.medianBlur(output, window_size)
+    return output
+            </div>
+
+            <h3>Use Cases</h3>
+            <ul>
+                <li><strong>Salt-and-pepper noise:</strong> Random black/white pixels (impulse noise)</li>
+                <li><strong>Edge preservation:</strong> When you need smoothing without blurring edges</li>
+                <li><strong>Outlier removal:</strong> Dead pixels, transmission errors</li>
+                <li><strong>Image cleaning:</strong> Scan artifacts, dust spots</li>
+            </ul>
+        </div>
+
+        <!-- Comparison -->
+        <div class="gradient-box">
+            <h2>⚖️ Gaussian vs Median Filter</h2>
+
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Gaussian Filter</th>
+                        <th>Median Filter</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Type</strong></td>
+                        <td>Linear (convolution)</td>
+                        <td>Non-linear (rank-based)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Operation</strong></td>
+                        <td>Weighted average</td>
+                        <td>Median (middle value)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Best for</strong></td>
+                        <td>Gaussian noise (normal distribution)</td>
+                        <td>Salt-and-pepper noise (impulse)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Edge preservation</strong></td>
+                        <td>Poor (blurs edges)</td>
+                        <td>Excellent (preserves edges)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Smoothing</strong></td>
+                        <td>Smooth gradual transitions</td>
+                        <td>Maintains sharp transitions</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Computational cost</strong></td>
+                        <td>Fast (especially separable)</td>
+                        <td>Slower (requires sorting)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>New pixel values</strong></td>
+                        <td>Yes (weighted combinations)</td>
+                        <td>No (always existing values)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Separable</strong></td>
+                        <td>Yes (2D → two 1D passes)</td>
+                        <td>No</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Parametric</strong></td>
+                        <td>σ controls blur amount</td>
+                        <td>Only kernel size</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Typical use</strong></td>
+                        <td>Pre-processing, multi-scale</td>
+                        <td>Denoising, cleaning</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>When to Use Which?</h3>
+            <div class="code-box">
+# Decision flowchart:
+
+if noise_type == "salt_and_pepper":
+    # Use MEDIAN filter
+    filtered = cv2.medianBlur(image, 5)
+
+elif noise_type == "gaussian" or need_smooth_blur:
+    # Use GAUSSIAN filter
+    filtered = cv2.GaussianBlur(image, (5, 5), sigma=1.0)
+
+elif need_edge_preservation:
+    # Use MEDIAN or Bilateral (next topic!)
+    filtered = cv2.medianBlur(image, 5)
+
+elif preprocessing_for_edge_detection:
+    # Use GAUSSIAN (Canny uses this internally)
+    filtered = cv2.GaussianBlur(image, (5, 5), sigma=1.4)
+
+elif mixed_noise:
+    # Combine both: Median first, then Gaussian
+    temp = cv2.medianBlur(image, 3)
+    filtered = cv2.GaussianBlur(temp, (3, 3), sigma=0.8)
+            </div>
+        </div>
+
+        <!-- Noise Types -->
+        <div class="gradient-box">
+            <h2>🔊 Common Noise Types</h2>
+
+            <h3>1. Gaussian Noise</h3>
+            <p><strong>Characteristics:</strong> Additive noise from normal distribution, affects all pixels</p>
+            <div class="formula-box">
+                $I_{\text{noisy}}(x, y) = I(x, y) + N(0, \sigma^2)$<br><br>
+                where $N(0, \sigma^2)$ is Gaussian noise with mean 0 and variance $\sigma^2$
+            </div>
+            <p><strong>Sources:</strong> Camera sensor noise, thermal noise, electronic circuit noise</p>
+            <p><strong>Best filter:</strong> Gaussian filter</p>
+            <div class="code-box">
+# Add Gaussian noise
+noise = np.random.normal(0, 25, image.shape)
+noisy_image = np.clip(image + noise, 0, 255).astype(np.uint8)
+
+# Remove with Gaussian filter
+denoised = cv2.GaussianBlur(noisy_image, (5, 5), sigma=1.0)
+            </div>
+
+            <h3>2. Salt-and-Pepper Noise (Impulse Noise)</h3>
+            <p><strong>Characteristics:</strong> Random pixels set to min (0, pepper) or max (255, salt) values</p>
+            <div class="formula-box">
+                $I_{\text{noisy}}(x, y) = \begin{cases}
+                0 & \text{with probability } p/2 \\
+                255 & \text{with probability } p/2 \\
+                I(x, y) & \text{with probability } 1-p
+                \end{cases}$
+            </div>
+            <p><strong>Sources:</strong> Transmission errors, dead pixels, analog-to-digital conversion errors</p>
+            <p><strong>Best filter:</strong> Median filter</p>
+            <div class="code-box">
+# Add salt-and-pepper noise
+def add_salt_pepper_noise(image, prob=0.05):
+    output = image.copy()
+    # Salt (white)
+    salt_mask = np.random.random(image.shape) < prob/2
+    output[salt_mask] = 255
+    # Pepper (black)
+    pepper_mask = np.random.random(image.shape) < prob/2
+    output[pepper_mask] = 0
+    return output
+
+noisy_image = add_salt_pepper_noise(image, prob=0.05)
+
+# Remove with median filter
+denoised = cv2.medianBlur(noisy_image, 5)
+            </div>
+
+            <h3>3. Speckle Noise</h3>
+            <p><strong>Characteristics:</strong> Multiplicative noise, granular pattern</p>
+            <div class="formula-box">
+                $I_{\text{noisy}}(x, y) = I(x, y) \cdot (1 + N(0, \sigma^2))$
+            </div>
+            <p><strong>Sources:</strong> Ultrasound imaging, SAR (Synthetic Aperture Radar), laser imaging</p>
+            <p><strong>Best filter:</strong> Combination of filters or specialized filters (Lee, Frost)</p>
+            <div class="code-box">
+# Add speckle noise
+noise = np.random.normal(0, 0.1, image.shape)
+noisy_image = image * (1 + noise)
+noisy_image = np.clip(noisy_image, 0, 255).astype(np.uint8)
+
+# Remove with median or Gaussian
+denoised = cv2.medianBlur(noisy_image, 5)
+            </div>
+        </div>
+
+        <!-- Advanced Techniques -->
+        <div class="gradient-box">
+            <h2>🎯 Advanced Filtering Strategies</h2>
+
+            <h3>1. Cascaded Filtering</h3>
+            <p>Combine multiple filters for better results with mixed noise:</p>
+            <div class="code-box">
+# Strategy: Median first (remove impulse), then Gaussian (smooth)
+step1 = cv2.medianBlur(noisy_image, 3)
+step2 = cv2.GaussianBlur(step1, (3, 3), sigma=0.8)
+
+# Or: Multiple median passes with increasing window
+result = cv2.medianBlur(noisy_image, 3)
+result = cv2.medianBlur(result, 5)
+            </div>
+
+            <h3>2. Weighted Median Filter</h3>
+            <p>Median filter where center pixel has more weight:</p>
+            <div class="code-box">
+def weighted_median_filter(image, kernel_size=3, center_weight=3):
+    """Center pixel appears multiple times in sorting"""
+    from scipy.ndimage import median_filter
+
+    pad = kernel_size // 2
+    padded = np.pad(image, pad, mode='edge')
+    output = np.zeros_like(image)
+
+    for i in range(image.shape[0]):
+        for j in range(image.shape[1]):
+            neighborhood = padded[i:i+kernel_size, j:j+kernel_size].flatten()
+            # Add center pixel multiple times
+            center_idx = len(neighborhood) // 2
+            weighted = np.append(neighborhood,
+                                [neighborhood[center_idx]] * (center_weight-1))
+            output[i, j] = np.median(weighted)
+
+    return output.astype(image.dtype)
+            </div>
+
+            <h3>3. Multi-Scale Gaussian</h3>
+            <p>Apply Gaussian blur at multiple scales (used in SIFT, image pyramids):</p>
+            <div class="code-box">
+# Gaussian pyramid
+def gaussian_pyramid(image, levels=4):
+    pyramid = [image]
+    for i in range(levels - 1):
+        # Blur and downsample
+        blurred = cv2.GaussianBlur(pyramid[-1], (5, 5), sigma=1.0)
+        downsampled = cv2.pyrDown(blurred)
+        pyramid.append(downsampled)
+    return pyramid
+
+# Laplacian pyramid (difference of Gaussians)
+def laplacian_pyramid(image, levels=4):
+    gauss_pyramid = gaussian_pyramid(image, levels)
+    laplacian = []
+    for i in range(levels - 1):
+        # Upsample and subtract
+        upsampled = cv2.pyrUp(gauss_pyramid[i + 1])
+        # Ensure same size
+        upsampled = cv2.resize(upsampled,
+                              (gauss_pyramid[i].shape[1], gauss_pyramid[i].shape[0]))
+        lap = cv2.subtract(gauss_pyramid[i], upsampled)
+        laplacian.append(lap)
+    laplacian.append(gauss_pyramid[-1])
+    return laplacian
+            </div>
+
+            <h3>4. Anisotropic Diffusion (Preview)</h3>
+            <p>Advanced technique that smooths while preserving edges (related to bilateral filter in next topic):</p>
+            <div class="code-box">
+# Perona-Malik diffusion (iterative edge-preserving smoothing)
+# This is a preview - bilateral filter is simpler and more practical
+def anisotropic_diffusion(image, iterations=10, kappa=50, gamma=0.1):
+    """
+    Edge-preserving smoothing via diffusion
+    - iterations: number of diffusion steps
+    - kappa: edge sensitivity threshold
+    - gamma: diffusion rate (0-0.25 for stability)
+    """
+    img = image.astype(np.float32)
+
+    for _ in range(iterations):
+        # Calculate gradients in 4 directions
+        nabla_N = np.roll(img, 1, axis=0) - img
+        nabla_S = np.roll(img, -1, axis=0) - img
+        nabla_E = np.roll(img, -1, axis=1) - img
+        nabla_W = np.roll(img, 1, axis=1) - img
+
+        # Diffusion coefficients (smaller at edges)
+        c_N = np.exp(-(nabla_N/kappa)**2)
+        c_S = np.exp(-(nabla_S/kappa)**2)
+        c_E = np.exp(-(nabla_E/kappa)**2)
+        c_W = np.exp(-(nabla_W/kappa)**2)
+
+        # Update
+        img += gamma * (c_N*nabla_N + c_S*nabla_S + c_E*nabla_E + c_W*nabla_W)
+
+    return np.clip(img, 0, 255).astype(np.uint8)
+            </div>
+        </div>
+
+        <!-- Performance Comparison -->
+        <div class="gradient-box">
+            <h2>⚡ Performance Comparison</h2>
+
+            <div class="comparison-table">
+                <table>
+                    <tr>
+                        <th>Filter</th>
+                        <th>Complexity (n×n kernel)</th>
+                        <th>Relative Speed</th>
+                        <th>Notes</th>
+                    </tr>
+                    <tr>
+                        <td>Gaussian (separable)</td>
+                        <td>O(2n) per pixel</td>
+                        <td>⚡⚡⚡ Fastest</td>
+                        <td>Highly optimized in libraries</td>
+                    </tr>
+                    <tr>
+                        <td>Gaussian (direct)</td>
+                        <td>O(n²) per pixel</td>
+                        <td>⚡⚡ Fast</td>
+                        <td>Use separable version instead</td>
+                    </tr>
+                    <tr>
+                        <td>Median (basic)</td>
+                        <td>O(n² log n²) per pixel</td>
+                        <td>⚡ Moderate</td>
+                        <td>Sorting required</td>
+                    </tr>
+                    <tr>
+                        <td>Median (optimized)</td>
+                        <td>O(n²) per pixel</td>
+                        <td>⚡⚡ Fast</td>
+                        <td>Histogram-based or moving window</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>Benchmark Example (512×512 image)</h3>
+            <div class="code-box">
+import cv2
+import time
+
+image = cv2.imread('image.jpg', cv2.IMREAD_GRAYSCALE)
+
+# Gaussian filter (5×5)
+start = time.time()
+for _ in range(100):
+    result = cv2.GaussianBlur(image, (5, 5), sigma=1.0)
+gaussian_time = time.time() - start
+print(f"Gaussian: {gaussian_time:.3f}s")
+
+# Median filter (5×5)
+start = time.time()
+for _ in range(100):
+    result = cv2.medianBlur(image, 5)
+median_time = time.time() - start
+print(f"Median: {median_time:.3f}s")
+
+# Typical results:
+# Gaussian: 0.045s (100 iterations)
+# Median: 0.180s (100 iterations)
+# Median is ~4× slower for same kernel size
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="gradient-box">
+            <h2>📋 Summary</h2>
+
+            <h3>Key Takeaways</h3>
+            <ul>
+                <li><strong>Gaussian Filter:</strong> Linear, weighted average, best for Gaussian noise, blurs edges</li>
+                <li><strong>Median Filter:</strong> Non-linear, rank-based, best for salt-and-pepper noise, preserves edges</li>
+                <li><strong>Parameter selection:</strong> Gaussian uses σ, Median uses kernel size</li>
+                <li><strong>Separability:</strong> Gaussian is separable (faster), Median is not</li>
+                <li><strong>Noise matching:</strong> Choose filter based on noise type</li>
+                <li><strong>Cascading:</strong> Can combine filters for better results</li>
+            </ul>
+
+            <h3>Quick Reference</h3>
+            <div class="code-box">
+# Gaussian blur (smooth, remove Gaussian noise)
+blurred = cv2.GaussianBlur(image, (5, 5), sigmaX=1.0)
+
+# Median filter (remove salt-and-pepper, preserve edges)
+denoised = cv2.medianBlur(image, ksize=5)
+
+# Combined approach (mixed noise)
+step1 = cv2.medianBlur(noisy_image, 3)      # Remove impulse
+step2 = cv2.GaussianBlur(step1, (3, 3), 0.8) # Smooth
+
+# Adaptive sigma based on kernel size
+kernel_size = 7
+sigma = kernel_size / 6.0  # Rule of thumb
+blurred = cv2.GaussianBlur(image, (kernel_size, kernel_size), sigma)
+            </div>
+        </div>
+    </div>
+</body>
+</html>

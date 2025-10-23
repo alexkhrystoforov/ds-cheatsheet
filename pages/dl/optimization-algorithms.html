@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimization Algorithms - Data Science Cheatsheet</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <!-- Sidebar will be injected here -->
+    <script src="../../js/components/sidebar.js"></script>
+
+    <main class="main-content">
+        <div class="content-header">
+            <h2>Optimization Algorithms</h2>
+            <p>SGD, Momentum, Adam, RMSprop, and adaptive learning rate methods</p>
+        </div>
+
+        <!-- Overview -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: white;">What are Optimization Algorithms?</h3>
+            <p style="margin: 0; line-height: 1.8; font-size: 16px;">
+                Optimization algorithms are methods for finding the parameters (weights) of a neural network that minimize the loss function. They determine how the network learns from data by iteratively updating weights in the direction that reduces error. The choice of optimizer significantly impacts training speed, convergence quality, and final model performance. Modern optimizers use adaptive learning rates and momentum to navigate complex loss landscapes efficiently.
+            </p>
+        </div>
+
+        <!-- The Optimization Problem -->
+        <div class="section">
+            <h3>The Optimization Problem</h3>
+
+            <p>In deep learning, we aim to minimize a loss function \( \mathcal{L}(\theta) \) over the training data:</p>
+
+            <div class="formula-box">
+                <div class="label">Objective Function</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$\theta^* = \arg\min_{\theta} \mathcal{L}(\theta) = \arg\min_{\theta} \frac{1}{N} \sum_{i=1}^{N} \ell(f(x_i; \theta), y_i)$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( \theta \) = model parameters (weights), \( \ell \) = loss per sample, \( f \) = model
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Challenges in Deep Learning Optimization</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>High dimensionality:</strong> Millions to billions of parameters</li>
+                    <li><strong>Non-convexity:</strong> Many local minima, saddle points</li>
+                    <li><strong>Computational cost:</strong> Computing full gradient over entire dataset is expensive</li>
+                    <li><strong>Ill-conditioning:</strong> Different parameters need different learning rates</li>
+                    <li><strong>Noisy gradients:</strong> Stochastic estimates from mini-batches</li>
+                </ul>
+            </div>
+
+            <div class="formula-box">
+                <div class="label">General Update Rule</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$\theta_{t+1} = \theta_t - \eta \cdot g_t$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( \eta \) = learning rate, \( g_t \) = update direction (depends on optimizer)
+                </div>
+            </div>
+        </div>
+
+        <!-- Stochastic Gradient Descent -->
+        <div class="section">
+            <h3>1. Stochastic Gradient Descent (SGD)</h3>
+
+            <p>The foundational optimization algorithm that updates parameters using the gradient of the loss with respect to a mini-batch of data.</p>
+
+            <div class="formula-box">
+                <div class="label">SGD Update Rule</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$\theta_{t+1} = \theta_t - \eta \nabla_\theta \mathcal{L}(\theta_t; x_{batch}, y_{batch})$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Gradient computed on a mini-batch (e.g., 32, 64, 256 samples)
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Simple:</strong> Easy to implement and understand</li>
+                    <li><strong>Noisy updates:</strong> Gradient variance from mini-batches helps escape local minima</li>
+                    <li><strong>Fixed learning rate:</strong> Same \( \eta \) for all parameters</li>
+                    <li><strong>Slow convergence:</strong> Can oscillate in ravines (high curvature regions)</li>
+                    <li><strong>Sensitive to \( \eta \):</strong> Requires careful tuning</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import numpy as np
+
+# Vanilla SGD implementation
+class SGD:
+    def __init__(self, learning_rate=0.01):
+        self.lr = learning_rate
+
+    def update(self, params, grads):
+        """
+        Update parameters using SGD.
+
+        Args:
+            params: Dictionary of parameters {name: array}
+            grads: Dictionary of gradients {name: array}
+        """
+        for key in params:
+            params[key] -= self.lr * grads[key]
+
+        return params
+
+# Example usage with PyTorch
+import torch
+import torch.nn as nn
+import torch.optim as optim
+
+# Define model
+model = nn.Sequential(
+    nn.Linear(784, 256),
+    nn.ReLU(),
+    nn.Linear(256, 10)
+)
+
+# SGD optimizer
+optimizer = optim.SGD(model.parameters(), lr=0.01)
+
+# Training loop
+for epoch in range(num_epochs):
+    for batch_x, batch_y in train_loader:
+        # Forward pass
+        outputs = model(batch_x)
+        loss = nn.CrossEntropyLoss()(outputs, batch_y)
+
+        # Backward pass
+        optimizer.zero_grad()
+        loss.backward()
+
+        # Update parameters
+        optimizer.step()
+</div>
+        </div>
+
+        <!-- SGD with Momentum -->
+        <div class="section">
+            <h3>2. SGD with Momentum</h3>
+
+            <p>Momentum accelerates SGD by accumulating a velocity vector in the direction of persistent gradient descent, dampening oscillations.</p>
+
+            <div class="formula-box">
+                <div class="label">Momentum Update Rule</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$v_t = \beta v_{t-1} + \nabla_\theta \mathcal{L}(\theta_t)$$
+                </div>
+                <div style="margin-top: 10px;">
+                    $$\theta_{t+1} = \theta_t - \eta v_t$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( \beta \) (typically 0.9) = momentum coefficient, \( v_t \) = velocity
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Intuition</h4>
+                <p>Think of a ball rolling down a hill:</p>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Accumulates velocity:</strong> Builds up speed in consistent directions</li>
+                    <li><strong>Dampens oscillations:</strong> Opposing gradients cancel out in velocity</li>
+                    <li><strong>Crosses shallow local minima:</strong> Momentum carries it through</li>
+                    <li><strong>Faster convergence:</strong> Especially in ravines and valleys</li>
+                </ul>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 Key Benefit:</strong> Momentum can accelerate convergence by 10-100× compared to vanilla SGD, especially in directions with consistent gradients.
+            </div>
+
+            <div class="code-box">import numpy as np
+
+# SGD with Momentum implementation
+class SGDMomentum:
+    def __init__(self, learning_rate=0.01, momentum=0.9):
+        self.lr = learning_rate
+        self.momentum = momentum
+        self.velocity = {}  # Velocity for each parameter
+
+    def update(self, params, grads):
+        """Update parameters using momentum."""
+        for key in params:
+            # Initialize velocity if needed
+            if key not in self.velocity:
+                self.velocity[key] = np.zeros_like(params[key])
+
+            # Update velocity
+            self.velocity[key] = self.momentum * self.velocity[key] + grads[key]
+
+            # Update parameters
+            params[key] -= self.lr * self.velocity[key]
+
+        return params
+
+# PyTorch usage
+import torch.optim as optim
+
+optimizer = optim.SGD(
+    model.parameters(),
+    lr=0.01,
+    momentum=0.9  # Add momentum
+)
+</div>
+        </div>
+
+        <!-- Nesterov Momentum -->
+        <div class="section">
+            <h3>3. Nesterov Accelerated Gradient (NAG)</h3>
+
+            <p>Nesterov momentum is a slight variation that computes the gradient at the "look-ahead" position, providing better convergence guarantees.</p>
+
+            <div class="formula-box">
+                <div class="label">Nesterov Momentum Update</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$v_t = \beta v_{t-1} + \nabla_\theta \mathcal{L}(\theta_t - \beta v_{t-1})$$
+                </div>
+                <div style="margin-top: 10px;">
+                    $$\theta_{t+1} = \theta_t - \eta v_t$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Gradient computed at "look-ahead" position \( \theta_t - \beta v_{t-1} \)
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Difference from Standard Momentum</h4>
+                <p><strong>Standard Momentum:</strong> Compute gradient at current position, add to velocity, move</p>
+                <p><strong>Nesterov:</strong> Move with current velocity first, compute gradient there, correct velocity</p>
+                <p style="margin-top: 15px;"><strong>Benefit:</strong> "Look before you leap" - gradient at anticipated position provides better correction, especially near minima.</p>
+            </div>
+
+            <div class="code-box">import torch.optim as optim
+
+# Nesterov momentum in PyTorch
+optimizer = optim.SGD(
+    model.parameters(),
+    lr=0.01,
+    momentum=0.9,
+    nesterov=True  # Enable Nesterov momentum
+)
+</div>
+        </div>
+
+        <!-- AdaGrad -->
+        <div class="section">
+            <h3>4. AdaGrad (Adaptive Gradient)</h3>
+
+            <p>AdaGrad adapts the learning rate for each parameter based on historical gradient magnitudes - parameters with large gradients get smaller updates.</p>
+
+            <div class="formula-box">
+                <div class="label">AdaGrad Update Rule</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$G_t = G_{t-1} + g_t \odot g_t$$
+                </div>
+                <div style="margin-top: 10px;">
+                    $$\theta_{t+1} = \theta_t - \frac{\eta}{\sqrt{G_t + \epsilon}} \odot g_t$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( G_t \) = sum of squared gradients, \( \epsilon \) ≈ 10⁻⁸ (numerical stability), \( \odot \) = element-wise
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Per-parameter learning rates:</strong> Each weight has its own adaptive rate</li>
+                    <li><strong>Good for sparse data:</strong> Infrequent features get larger updates</li>
+                    <li><strong>No learning rate tuning:</strong> Less sensitive to initial \( \eta \)</li>
+                    <li><strong>Problem:</strong> Learning rate monotonically decreases → can stop learning too early</li>
+                    <li><strong>Use case:</strong> NLP, sparse features (less common for deep learning)</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import numpy as np
+
+class AdaGrad:
+    def __init__(self, learning_rate=0.01, epsilon=1e-8):
+        self.lr = learning_rate
+        self.eps = epsilon
+        self.G = {}  # Accumulated squared gradients
+
+    def update(self, params, grads):
+        """Update parameters using AdaGrad."""
+        for key in params:
+            # Initialize G if needed
+            if key not in self.G:
+                self.G[key] = np.zeros_like(params[key])
+
+            # Accumulate squared gradients
+            self.G[key] += grads[key] ** 2
+
+            # Update parameters with adapted learning rate
+            params[key] -= self.lr * grads[key] / (np.sqrt(self.G[key]) + self.eps)
+
+        return params
+
+# PyTorch usage
+import torch.optim as optim
+
+optimizer = optim.Adagrad(model.parameters(), lr=0.01)
+</div>
+        </div>
+
+        <!-- RMSprop -->
+        <div class="section">
+            <h3>5. RMSprop (Root Mean Square Propagation)</h3>
+
+            <p>RMSprop fixes AdaGrad's aggressive learning rate decay by using an exponentially decaying average of squared gradients instead of accumulating all past gradients.</p>
+
+            <div class="formula-box">
+                <div class="label">RMSprop Update Rule</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    $$E[g^2]_t = \beta E[g^2]_{t-1} + (1 - \beta) g_t^2$$
+                </div>
+                <div style="margin-top: 10px;">
+                    $$\theta_{t+1} = \theta_t - \frac{\eta}{\sqrt{E[g^2]_t + \epsilon}} g_t$$
+                </div>
+                <div style="margin-top: 10px; color: #666;">
+                    Where \( \beta \) (typically 0.9) = decay rate, \( E[g^2]_t \) = exponential moving average of squared gradients
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Properties</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Solves AdaGrad's decay:</strong> Uses moving average, not accumulation</li>
+                    <li><strong>Works well in practice:</strong> Good default for RNNs and non-stationary problems</li>
+                    <li><strong>Adaptive per-parameter rates:</strong> Like AdaGrad</li>
+                    <li><strong>Hyperparameters:</strong> \( \eta \) = 0.001, \( \beta \) = 0.9 (typical defaults)</li>
+                    <li><strong>Limitation:</strong> No bias correction (unlike Adam)</li>
+                </ul>
+            </div>
+
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; margin: 20px 0;">
+                <strong style="color: #2e7d32;">💡 RMSprop was introduced by Geoffrey Hinton in his Coursera course</strong> and has become widely used, especially for RNNs.
+            </div>
+
+            <div class="code-box">import numpy as np
+
+class RMSprop:
+    def __init__(self, learning_rate=0.001, decay_rate=0.9, epsilon=1e-8):
+        self.lr = learning_rate
+        self.decay_rate = decay_rate
+        self.eps = epsilon
+        self.cache = {}  # Moving average of squared gradients
+
+    def update(self, params, grads):
+        """Update parameters using RMSprop."""
+        for key in params:
+            # Initialize cache if needed
+            if key not in self.cache:
+                self.cache[key] = np.zeros_like(params[key])
+
+            # Update moving average of squared gradients
+            self.cache[key] = (self.decay_rate * self.cache[key] +
+                              (1 - self.decay_rate) * grads[key]**2)
+
+            # Update parameters
+            params[key] -= self.lr * grads[key] / (np.sqrt(self.cache[key]) + self.eps)
+
+        return params
+
+# PyTorch usage
+import torch.optim as optim
+
+optimizer = optim.RMSprop(
+    model.parameters(),
+    lr=0.001,
+    alpha=0.9,    # Decay rate (beta)
+    eps=1e-8
+)
+</div>
+        </div>
+
+        <!-- Adam -->
+        <div class="section">
+            <h3>6. Adam (Adaptive Moment Estimation)</h3>
+
+            <p>Adam combines the best of momentum (first moment) and RMSprop (second moment) with bias correction. It's currently the most popular optimizer for deep learning.</p>
+
+            <div class="formula-box">
+                <div class="label">Adam Update Rule</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>First moment (momentum):</strong>
+                    $$m_t = \beta_1 m_{t-1} + (1 - \beta_1) g_t$$
+                </div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>Second moment (RMSprop):</strong>
+                    $$v_t = \beta_2 v_{t-1} + (1 - \beta_2) g_t^2$$
+                </div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>Bias correction:</strong>
+                    $$\hat{m}_t = \frac{m_t}{1 - \beta_1^t}, \quad \hat{v}_t = \frac{v_t}{1 - \beta_2^t}$$
+                </div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    <strong>Parameter update:</strong>
+                    $$\theta_{t+1} = \theta_t - \frac{\eta}{\sqrt{\hat{v}_t} + \epsilon} \hat{m}_t$$
+                </div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Default Hyperparameters (from paper)</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>\( \eta \) (learning rate):</strong> 0.001</li>
+                    <li><strong>\( \beta_1 \) (momentum):</strong> 0.9</li>
+                    <li><strong>\( \beta_2 \) (RMSprop decay):</strong> 0.999</li>
+                    <li><strong>\( \epsilon \):</strong> 10⁻⁸</li>
+                </ul>
+                <p style="margin-top: 15px;"><strong>Note:</strong> These defaults work well for most problems - rarely need tuning!</p>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Why Adam is Popular</h4>
+                <ul style="line-height: 1.8;">
+                    <li>✅ <strong>Combines best of both worlds:</strong> Momentum + adaptive learning rates</li>
+                    <li>✅ <strong>Bias correction:</strong> Corrects initialization bias in early iterations</li>
+                    <li>✅ <strong>Robust defaults:</strong> Works well out-of-the-box</li>
+                    <li>✅ <strong>Computationally efficient:</strong> Minimal overhead</li>
+                    <li>✅ <strong>Works for most architectures:</strong> CNNs, RNNs, Transformers</li>
+                    <li>⚠️ <strong>Can generalize worse than SGD+Momentum:</strong> Sometimes overfits more</li>
+                </ul>
+            </div>
+
+            <div class="code-box">import numpy as np
+
+class Adam:
+    def __init__(self, learning_rate=0.001, beta1=0.9, beta2=0.999, epsilon=1e-8):
+        self.lr = learning_rate
+        self.beta1 = beta1
+        self.beta2 = beta2
+        self.eps = epsilon
+        self.m = {}  # First moment
+        self.v = {}  # Second moment
+        self.t = 0   # Time step
+
+    def update(self, params, grads):
+        """Update parameters using Adam."""
+        self.t += 1
+
+        for key in params:
+            # Initialize moments if needed
+            if key not in self.m:
+                self.m[key] = np.zeros_like(params[key])
+                self.v[key] = np.zeros_like(params[key])
+
+            # Update biased first moment estimate
+            self.m[key] = self.beta1 * self.m[key] + (1 - self.beta1) * grads[key]
+
+            # Update biased second moment estimate
+            self.v[key] = self.beta2 * self.v[key] + (1 - self.beta2) * grads[key]**2
+
+            # Compute bias-corrected moments
+            m_hat = self.m[key] / (1 - self.beta1**self.t)
+            v_hat = self.v[key] / (1 - self.beta2**self.t)
+
+            # Update parameters
+            params[key] -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+
+        return params
+
+# PyTorch usage
+import torch
+import torch.optim as optim
+
+optimizer = optim.Adam(
+    model.parameters(),
+    lr=0.001,
+    betas=(0.9, 0.999),  # (beta1, beta2)
+    eps=1e-8
+)
+
+# Training loop
+for epoch in range(num_epochs):
+    for batch_x, batch_y in train_loader:
+        optimizer.zero_grad()
+        outputs = model(batch_x)
+        loss = criterion(outputs, batch_y)
+        loss.backward()
+        optimizer.step()
+</div>
+        </div>
+
+        <!-- Adam Variants -->
+        <div class="section">
+            <h3>7. Adam Variants</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">AdamW (Adam with Weight Decay)</h4>
+                <p>Fixes weight decay implementation in Adam by decoupling it from gradient-based update.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">AdamW Update</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\theta_{t+1} = \theta_t - \frac{\eta}{\sqrt{\hat{v}_t} + \epsilon} \hat{m}_t - \eta \lambda \theta_t$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Weight decay term \( \lambda \theta_t \) applied separately
+                    </div>
+                </div>
+
+                <p><strong>Why it matters:</strong> Standard Adam's L2 regularization interacts poorly with adaptive learning rates. AdamW fixes this and often works better.</p>
+
+                <div class="code-box" style="margin-top: 15px;">import torch.optim as optim
+
+optimizer = optim.AdamW(
+    model.parameters(),
+    lr=0.001,
+    betas=(0.9, 0.999),
+    weight_decay=0.01  # Decoupled weight decay
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">AMSGrad</h4>
+                <p>Addresses potential convergence issues in Adam by using the maximum of past second moments instead of exponential average.</p>
+
+                <div class="formula-box" style="margin: 15px 0;">
+                    <div class="label">AMSGrad Modification</div>
+                    <div style="font-size: 16px; margin: 15px 0;">
+                        $$\hat{v}_t = \max(\hat{v}_{t-1}, v_t)$$
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Ensures non-increasing step sizes (better convergence guarantees)
+                    </div>
+                </div>
+
+                <div class="code-box" style="margin-top: 15px;">import torch.optim as optim
+
+optimizer = optim.Adam(
+    model.parameters(),
+    lr=0.001,
+    amsgrad=True  # Enable AMSGrad variant
+)
+</div>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">NAdam (Nesterov-accelerated Adam)</h4>
+                <p>Incorporates Nesterov momentum into Adam for better convergence.</p>
+
+                <div class="code-box" style="margin-top: 15px;">import torch.optim as optim
+
+optimizer = optim.NAdam(
+    model.parameters(),
+    lr=0.001,
+    betas=(0.9, 0.999)
+)
+</div>
+            </div>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="section">
+            <h3>Optimizer Comparison</h3>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Optimizer</th>
+                            <th>Key Feature</th>
+                            <th>Learning Rate</th>
+                            <th>Memory</th>
+                            <th>Best For</th>
+                            <th>Typical LR</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>SGD</strong></td>
+                            <td>Vanilla gradient descent</td>
+                            <td>Fixed</td>
+                            <td>None</td>
+                            <td>Simple problems, baseline</td>
+                            <td>0.01 - 0.1</td>
+                        </tr>
+                        <tr>
+                            <td><strong>SGD + Momentum</strong></td>
+                            <td>Velocity accumulation</td>
+                            <td>Fixed</td>
+                            <td>1× params</td>
+                            <td>Best generalization (with tuning)</td>
+                            <td>0.01 - 0.1</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Nesterov</strong></td>
+                            <td>Look-ahead gradient</td>
+                            <td>Fixed</td>
+                            <td>1× params</td>
+                            <td>Convex optimization, fast convergence</td>
+                            <td>0.01 - 0.1</td>
+                        </tr>
+                        <tr>
+                            <td><strong>AdaGrad</strong></td>
+                            <td>Per-parameter rates</td>
+                            <td>Adaptive (decreasing)</td>
+                            <td>1× params</td>
+                            <td>Sparse data, NLP</td>
+                            <td>0.01</td>
+                        </tr>
+                        <tr>
+                            <td><strong>RMSprop</strong></td>
+                            <td>Moving avg squared grads</td>
+                            <td>Adaptive</td>
+                            <td>1× params</td>
+                            <td>RNNs, non-stationary</td>
+                            <td>0.001</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Adam</strong></td>
+                            <td>Momentum + RMSprop</td>
+                            <td>Adaptive</td>
+                            <td>2× params</td>
+                            <td>Default choice, transformers</td>
+                            <td>0.001</td>
+                        </tr>
+                        <tr>
+                            <td><strong>AdamW</strong></td>
+                            <td>Adam + proper weight decay</td>
+                            <td>Adaptive</td>
+                            <td>2× params</td>
+                            <td>Transformers, regularization</td>
+                            <td>0.001</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Learning Rate Scheduling -->
+        <div class="section">
+            <h3>8. Learning Rate Scheduling</h3>
+
+            <p>Varying the learning rate during training can improve convergence and final performance.</p>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Common Schedules</h4>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">1. Step Decay</h5>
+                <p>Reduce LR by factor every N epochs (e.g., ×0.1 every 30 epochs)</p>
+                <div class="code-box" style="margin: 10px 0;">scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=30, gamma=0.1)</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">2. Exponential Decay</h5>
+                <p>Multiply LR by decay factor every epoch: \( \eta_t = \eta_0 \cdot \gamma^t \)</p>
+                <div class="code-box" style="margin: 10px 0;">scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.95)</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">3. Cosine Annealing</h5>
+                <p>Follow a cosine curve from max to min LR over training</p>
+                <div class="code-box" style="margin: 10px 0;">scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=100)</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">4. ReduceLROnPlateau</h5>
+                <p>Reduce LR when validation metric stops improving</p>
+                <div class="code-box" style="margin: 10px 0;">scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min',
+                                           factor=0.5, patience=5)</div>
+
+                <h5 style="color: #2c3e50; margin-top: 20px;">5. Warmup + Decay</h5>
+                <p>Linearly increase LR for first few epochs, then decay (common in transformers)</p>
+            </div>
+
+            <div class="code-box">import torch.optim as optim
+from torch.optim.lr_scheduler import CosineAnnealingLR, ReduceLROnPlateau
+
+# Example: Cosine annealing
+optimizer = optim.Adam(model.parameters(), lr=0.001)
+scheduler = CosineAnnealingLR(optimizer, T_max=100, eta_min=1e-6)
+
+for epoch in range(num_epochs):
+    train(...)
+    val_loss = validate(...)
+
+    # Step scheduler
+    scheduler.step()
+
+    print(f"Epoch {epoch}, LR: {optimizer.param_groups[0]['lr']:.6f}")
+
+# Example: Reduce on plateau
+scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=5)
+
+for epoch in range(num_epochs):
+    train_loss = train(...)
+    val_loss = validate(...)
+
+    # Step with validation loss
+    scheduler.step(val_loss)
+</div>
+        </div>
+
+        <!-- Practical Guidelines -->
+        <div class="section">
+            <h3>9. Practical Guidelines</h3>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Which Optimizer to Choose?</h4>
+
+                <p><strong>🏆 Default recommendation: Adam or AdamW</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Works well out-of-the-box for most architectures</li>
+                    <li>Robust to hyperparameter choices</li>
+                    <li>Fast convergence</li>
+                </ul>
+
+                <p style="margin-top: 20px;"><strong>🎯 For best final performance: SGD + Momentum</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Often generalizes better than Adam (less overfitting)</li>
+                    <li>Requires careful learning rate tuning</li>
+                    <li>Common in computer vision (ResNets, etc.)</li>
+                    <li>Use with learning rate scheduling</li>
+                </ul>
+
+                <p style="margin-top: 20px;"><strong>📚 For NLP/Transformers: AdamW</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Standard in BERT, GPT, T5, etc.</li>
+                    <li>Proper weight decay regularization</li>
+                    <li>Often with warmup + linear decay schedule</li>
+                </ul>
+
+                <p style="margin-top: 20px;"><strong>🔄 For RNNs: RMSprop or Adam</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Handles non-stationary objectives well</li>
+                    <li>Adaptive rates help with gradient scaling issues</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Learning Rate Selection</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Too high:</strong> Loss diverges or oscillates wildly</li>
+                    <li><strong>Too low:</strong> Training is very slow, may get stuck</li>
+                    <li><strong>LR range test:</strong> Start small (1e-6), increase exponentially, plot loss</li>
+                    <li><strong>Rule of thumb:</strong> Choose LR just before loss starts oscillating</li>
+                </ul>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 25px; border-radius: 8px; margin-top: 20px;">
+                <h4 style="margin-top: 0; color: #2c3e50;">Common Pitfalls</h4>
+                <ul style="line-height: 1.8;">
+                    <li>❌ <strong>Not tuning LR:</strong> Single biggest factor in training success</li>
+                    <li>❌ <strong>Same LR for all optimizers:</strong> Adam needs ~10× smaller LR than SGD</li>
+                    <li>❌ <strong>No gradient clipping:</strong> Can help stabilize training (especially RNNs)</li>
+                    <li>❌ <strong>Ignoring batch size:</strong> Larger batches may need larger LR (linear scaling rule)</li>
+                    <li>❌ <strong>Not using warmup:</strong> Important for large models (transformers)</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Complete Example -->
+        <div class="section">
+            <h3>Complete Training Example</h3>
+
+            <div class="code-box">import torch
+import torch.nn as nn
+import torch.optim as optim
+from torch.optim.lr_scheduler import CosineAnnealingLR
+from torch.utils.data import DataLoader
+
+# Define model
+model = nn.Sequential(
+    nn.Linear(784, 512),
+    nn.ReLU(),
+    nn.Dropout(0.2),
+    nn.Linear(512, 256),
+    nn.ReLU(),
+    nn.Dropout(0.2),
+    nn.Linear(256, 10)
+)
+
+# Loss function
+criterion = nn.CrossEntropyLoss()
+
+# Optimizer comparison
+def train_with_optimizer(optimizer_name):
+    if optimizer_name == 'sgd':
+        optimizer = optim.SGD(model.parameters(), lr=0.01, momentum=0.9, nesterov=True)
+    elif optimizer_name == 'adam':
+        optimizer = optim.Adam(model.parameters(), lr=0.001)
+    elif optimizer_name == 'adamw':
+        optimizer = optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.01)
+    elif optimizer_name == 'rmsprop':
+        optimizer = optim.RMSprop(model.parameters(), lr=0.001)
+
+    # Optional: Learning rate scheduler
+    scheduler = CosineAnnealingLR(optimizer, T_max=100)
+
+    # Training loop
+    num_epochs = 50
+    for epoch in range(num_epochs):
+        model.train()
+        train_loss = 0.0
+
+        for batch_x, batch_y in train_loader:
+            # Forward pass
+            outputs = model(batch_x)
+            loss = criterion(outputs, batch_y)
+
+            # Backward pass
+            optimizer.zero_grad()
+            loss.backward()
+
+            # Gradient clipping (optional, helps stability)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+
+            # Update parameters
+            optimizer.step()
+
+            train_loss += loss.item()
+
+        # Step scheduler
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_loss = 0.0
+        correct = 0
+        total = 0
+
+        with torch.no_grad():
+            for batch_x, batch_y in val_loader:
+                outputs = model(batch_x)
+                loss = criterion(outputs, batch_y)
+                val_loss += loss.item()
+
+                _, predicted = torch.max(outputs.data, 1)
+                total += batch_y.size(0)
+                correct += (predicted == batch_y).sum().item()
+
+        accuracy = 100 * correct / total
+
+        print(f"Epoch [{epoch+1}/{num_epochs}], "
+              f"Train Loss: {train_loss/len(train_loader):.4f}, "
+              f"Val Loss: {val_loss/len(val_loader):.4f}, "
+              f"Val Acc: {accuracy:.2f}%, "
+              f"LR: {optimizer.param_groups[0]['lr']:.6f}")
+
+# Train with different optimizers
+for opt in ['sgd', 'adam', 'adamw', 'rmsprop']:
+    print(f"\nTraining with {opt.upper()}:")
+    train_with_optimizer(opt)
+</div>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-top: 40px;">
+            <h3 style="margin-top: 0; color: white;">Key Takeaways</h3>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">🎯 Quick Reference</h4>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Just starting?</strong> Use Adam (lr=0.001)</li>
+                    <li><strong>Want best performance?</strong> SGD + Momentum (lr=0.01-0.1) + LR scheduling</li>
+                    <li><strong>Training transformers?</strong> AdamW (lr=0.001) + warmup + decay</li>
+                    <li><strong>Working with RNNs?</strong> RMSprop or Adam</li>
+                    <li><strong>Sparse features?</strong> AdaGrad or Adam</li>
+                </ul>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="color: #fff; margin-bottom: 15px;">⚡ Evolution Summary</h4>
+                <p style="line-height: 1.8;">
+                    SGD → <strong>+Momentum</strong> (faster) → <strong>+Nesterov</strong> (better) →
+                    <strong>AdaGrad</strong> (adaptive per-param) → <strong>RMSprop</strong> (fixes decay) →
+                    <strong>Adam</strong> (combines all) → <strong>AdamW</strong> (proper regularization)
+                </p>
+            </div>
+
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.3);">
+                <strong>💡 Remember:</strong> The learning rate is often more important than the choice of optimizer. Always tune it!
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>
